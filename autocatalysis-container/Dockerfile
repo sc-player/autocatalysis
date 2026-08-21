@@ -1,5 +1,4 @@
 # Autocatalysis - Step 1 container
-# See ../step-1/container-spec.md
 #
 # NOTE: verify the exact Claude Code CLI package name/version and the current
 # recommended install method against docs.claude.com before first build —
@@ -45,6 +44,11 @@ RUN npm install -g \
 RUN npm install -g playwright \
     && npx --yes playwright install --with-deps chromium
 
+# --- claude-run: routes CLAUDE_AUTH_TOKEN (API key or OAuth token) to the
+# correct env var before invoking claude. See container/bin/claude-run.sh. --
+COPY container/bin/claude-run.sh /usr/local/bin/claude-run
+RUN chmod 0755 /usr/local/bin/claude-run
+
 # --- Non-root user -----------------------------------------------------------
 RUN useradd --create-home --shell /bin/bash dev
 USER dev
@@ -52,7 +56,7 @@ WORKDIR /workspace
 
 # agents/, workflows/, and workspace/ are bind-mounted at run time (see
 # docker-compose.yml) rather than baked in here — that's what makes this the
-# "local" image. Step 2's cloud image variant bakes agents/workflows into the
-# image instead; see ../step-2/container-spec.md.
+# "local" image. A future cloud image variant would bake agents/workflows
+# into the image instead of mounting them.
 
 CMD ["bash"]

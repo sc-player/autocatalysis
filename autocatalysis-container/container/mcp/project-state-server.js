@@ -1,21 +1,20 @@
 #!/usr/bin/env node
 /**
- * Autocatalysis — local Step 1 MCP server (stdio transport, local-file state).
+ * Autocatalysis — local MCP server (stdio transport, local-file state).
  *
- * Implements the Step 2 "event-driven" tool surface (see
- * ../../step-2/container-spec.md, "MCP Tools (Event-Driven Model)") against
- * local JSON files instead of PostgreSQL, plus a 14th `requestEscalation`
- * tool. See ../README.md ("Deliberate deviations") for why.
+ * Implements a 14-tool event-driven surface (5 event tools, 3 context tools,
+ * 5 file-op tools, plus `requestEscalation`) against local JSON files. A
+ * future cloud deployment can keep the same tool contract and swap only what
+ * each event-tool handler does internally (e.g. also call a remote API),
+ * without agents needing to change. See ../README.md ("Design notes").
  *
  * State files (both under WORKSPACE_DIR, default /workspace):
  *   .spec.json            - project specification (written before container start)
  *   .project-state.json   - status, progress, and execution history
  *   .session-log.jsonl     - append-only event log, one JSON object per line
  *
- * NOTE: pin/verify @modelcontextprotocol/sdk's exact API surface (McpServer,
- * tool registration shape, StdioServerTransport) against the installed
- * version before first run — written against the documented 1.x pattern but
- * not executed against a live SDK install in this sandbox.
+ * Runtime-verified against @modelcontextprotocol/sdk 1.30.0 — see
+ * ../container-tests/mcp/smoke-test.mjs and ../IMPLEMENTATION-STATUS.md.
  */
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Autocatalysis local Step 1 MCP server (stdio). See ../../step-1/mcp-server-spec.md and ../../step-2/container-spec.md for the tool contract this implements.",
+  "description": "Autocatalysis local MCP server (stdio). See ../../README.md for the tool contract this implements.",
   "main": "project-state-server.js",
   "scripts": {
     "start": "node project-state-server.js"

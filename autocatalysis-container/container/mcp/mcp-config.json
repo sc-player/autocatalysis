@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "project-state": {
+      "command": "node",
+      "args": ["/mcp/project-state-server.js"],
+      "env": {
+        "WORKSPACE_DIR": "/workspace"
+      }
+    }
+  }
+}

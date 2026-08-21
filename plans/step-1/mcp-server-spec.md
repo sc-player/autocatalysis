@@ -31,7 +31,7 @@ With MCP, agents have **structured tools** for all communication needs.
 ## MCP Tools for Agents
 
 > **Note:** This section describes the original Step 1 design (7 tools). The
-> actual local MCP server (`autocatalysis-container/mcp/project-state-server.js`)
+> actual local MCP server (`autocatalysis-container/container/mcp/project-state-server.js`)
 > implements a richer surface instead — the 13-tool event-driven model from
 > `step-2/container-spec.md` ("MCP Tools (Event-Driven Model)"), plus a 14th
 > `requestEscalation` tool, adopted early so agents don't need rewriting when

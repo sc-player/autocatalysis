@@ -5,13 +5,12 @@ services:
     env_file:
       - .env
     volumes:
-      - ./agents:/agents
-      - ./workflows:/workflows
+      - ./container/agents:/agents
+      - ./container/workflows:/workflows
       - ./workspace:/workspace
-      - ./mcp:/mcp
+      - ./container/mcp:/mcp
     stdin_open: true
     tty: true
     # Local MCP server runs inside the container over stdio — started by
     # the Claude Code CLI itself via --mcp-config, not as a separate
-    # compose service. See mcp/project-state-server.js and
-    # ../step-1/mcp-server-spec.md.
+    # compose service. See container/mcp/project-state-server.js.

@@ -251,5 +251,5 @@ Agents will be written during Step 1b execution using this spec as guidance. Sta
 6. Deployment Planner / Deployment Executor
 7. Project Manager
 
-Note: `autocatalysis-container/agents/infrastructure/deployment-agent.md` currently
+Note: `autocatalysis-container/container/agents/infrastructure/deployment-agent.md` currently
 implements this as a single combined agent, pending the split described above.

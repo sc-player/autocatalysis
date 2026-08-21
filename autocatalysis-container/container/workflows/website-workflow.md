@@ -110,4 +110,5 @@ Project is complete when:
 - [ ] All E2E tests passing
 - [ ] Deployed to a working staging URL
 - [ ] `.session-log.jsonl` reflects the full run
-- [ ] Ready for review (`../step-1/testing-plan.md` validation checklist)
+- [ ] Ready for review against the project's validation checklist (functional,
+      technical, quality, and requirements criteria)

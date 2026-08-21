@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Smoke test for project-state-server.js — connects a real MCP client over
-// stdio, exercises the tool surface against a scratch workspace, and prints
-// pass/fail per tool. Run with `node smoke-test.mjs`. Does not exercise
-// git_commit (needs a git-initialized workspace).
+// Smoke test for ../../container/mcp/project-state-server.js — connects a
+// real MCP client over stdio, exercises the tool surface against a scratch
+// workspace, and prints pass/fail per tool. Run with `node smoke-test.mjs`
+// (requires its own `npm install` in this directory — separate deps from
+// container/mcp/, since this is a client, not the server). Does not
+// exercise git_commit (needs a git-initialized workspace).
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -21,7 +23,7 @@ await fs.writeFile(
 
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: [path.join(__dirname, "project-state-server.js")],
+  args: [path.join(__dirname, "..", "..", "container", "mcp", "project-state-server.js")],
   env: { ...process.env, WORKSPACE_DIR: workspace },
 });
 

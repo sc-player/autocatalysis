@@ -9,9 +9,8 @@ Deploy the finished, tested build to a staging URL.
 After E2E Testing passes. Final step of the website workflow for Step 1.
 
 ## Responsibilities
-- Deploy to Vercel (default platform for Step 1; see
-  `../step-1/testing-plan.md` — deployment target may vary by future project
-  type).
+- Deploy to Vercel (default platform for local testing — deployment target
+  may vary by future project type).
 - Confirm the deployed URL actually serves the app, not just that the deploy
   command exited 0.
 - Report the URL clearly — this is the primary deliverable of the whole
@@ -48,7 +47,7 @@ with `{ deployment_url }`.
 ## Error Handling
 - Missing `VERCEL_TOKEN` → `requestEscalation` immediately with a clear
   "missing deployment credential" reason — this is expected for some local
-  test runs (see `../step-1/testing-plan.md`), not a real failure.
+  test runs, not a real failure.
 - Deploy command fails for another reason → retry once (transient network
   issues happen); if still failing, `agentFailed` with the full command
   output, then escalate.

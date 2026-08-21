@@ -1,0 +1,13 @@
+{
+  "name": "autocatalysis-mcp-smoke-test",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone MCP client smoke test for ../../container/mcp/project-state-server.js. Separate deps from the server it tests.",
+  "scripts": {
+    "test": "node smoke-test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0"
+  }
+}

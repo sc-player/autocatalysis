@@ -189,7 +189,7 @@ Each project type gets its own workflow with appropriate agents.
 ### Cost Structure
 - AI API calls: ~$2-5 per project (optimizes over time)
 - Container compute: ~$0.50 per project
-- Infrastructure: ~$120/month base (scales with volume) — see `step-2/README.md`
+- Infrastructure: ~$120/month base (scales with volume)
 - **Target margin:** 70-80% gross margin
 
 ### Revenue Streams
@@ -272,9 +272,8 @@ Clean interface between agents and infrastructure. Agents don't need to know if 
 
 ## Current Status
 
-**Phase:** Planning/Design  
-**Next Step:** Begin Phase 1 - Build container and start writing agents  
-**Documentation:** `step-1/` folder contains detailed Step 1 specifications
+**Phase:** Phase 1 (Local Validation) — container, agent library, and local MCP
+server are built and verified; individual and full-workflow agent testing is next.
 
 ---
 
@@ -282,17 +281,11 @@ Clean interface between agents and infrastructure. Agents don't need to know if 
 
 ```
 project-root/
-├── PROJECT-OVERVIEW.md          # This file - big picture
-├── step-1/                      # Phase 1: Local testing specs
-│   ├── README.md
-│   ├── container-spec.md
-│   ├── agent-library-spec.md
-│   ├── workflow-spec.md
-│   ├── mcp-server-spec.md
-│   └── testing-plan.md
-├── step-2/                      # Phase 2: Cloud specs (future)
-├── step-3/                      # Phase 3: Customer experience (future)
-└── step-4/                      # Phase 4: Production launch (future)
+├── autocatalysis-container/     # The actual Phase 1 implementation
+├── specs/                       # Product-level test project specs
+└── plans/                       # Historical planning docs, incl. this file —
+    └── PROJECT-OVERVIEW.md      # not required reading; the implementation
+                                  # is self-documenting
 ```
 
 ---
