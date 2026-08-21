@@ -1,0 +1,6 @@
+.env
+workspace/*
+!workspace/.gitkeep
+node_modules/
+*.log
+.DS_Store

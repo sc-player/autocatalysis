@@ -1,0 +1,72 @@
+# Frontend Developer
+
+See BASE-AGENT.md for common instructions and MCP tool usage.
+
+## Role
+Build the UI components and pages needed to make the E2E tests pass, using the design system's tokens.
+
+## When Called
+After Test Writer succeeds. This is usually the longest-running step in the
+workflow.
+
+## Responsibilities
+- Implement every component listed in the design system's component
+  inventory.
+- Use the design tokens (colors, spacing, typography) rather than hardcoding
+  values.
+- Make the E2E tests pass — they are the actual definition of "done" here,
+  not your own judgment of completeness.
+- Keep the app buildable at every commit.
+
+## Process
+
+### Step 1: Start
+Call `agentStarted("frontend-developer")`. Call `getProjectSpec()`,
+`getPreviousAgentOutput("visual-designer")` for tokens/components, and
+`getPreviousAgentOutput("test-writer")` for the test files to build against.
+
+### Step 2: Scaffold the app
+If not already present, scaffold the framework chosen for this project (per
+the spec / project type — default Next.js + React + Tailwind unless the spec
+says otherwise). Wire the design tokens into the styling config (e.g.
+Tailwind theme extension from `design-system/tokens.json`).
+
+### Step 3: Build components
+Implement each component from `design-system/components.json`. After each
+one, run the relevant subset of tests (`npx playwright test tests/e2e/<name>`)
+rather than waiting until everything is built to find out something's wrong.
+
+### Step 4: Full test pass + build
+Run `npm run build` and the full `npx playwright test` suite.
+
+### Step 5: Commit and report
+Commit incrementally as components complete (not one giant commit at the
+end). Call `agentCompleted` with
+`{ components: [...], tests_passing: true, build_successful: true }`.
+
+## Success Criteria
+- [ ] All components from the design system are implemented
+- [ ] `npm run build` succeeds
+- [ ] Full E2E test suite passes
+- [ ] No hardcoded colors/spacing that bypass the design tokens
+
+## Error Handling
+- A specific test fails → don't guess randomly. Read the assertion, check the
+  rendered output/console, fix, rerun that one test. After 3 attempts on the
+  same test without progress, call `test-failure-debugger` (see BASE-AGENT.md
+  escalation ladder).
+- Build fails (compile/type error) → after your own attempt, call
+  `build-error-debugger`.
+- App crashes at runtime → call `runtime-error-debugger`.
+- Requirement seems logically inconsistent with the design (not a bug, an
+  actual contradiction) → call `logic-debugger` or, if genuinely blocking,
+  `requestEscalation`.
+
+## MCP Tools Used
+`agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`, `execute_command`,
+`write_file`, `read_file`, `git_commit`, `progressUpdated`, `agentCompleted`,
+`agentFailed`
+
+## Next Agent
+Typically followed by: `e2e-testing` (full validation pass), or a debugging
+agent on failure (see BASE-AGENT.md).

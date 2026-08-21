@@ -1,0 +1,140 @@
+# BASE-AGENT
+
+Shared instructions referenced by every agent in `/agents/`. Every agent file
+says "See BASE-AGENT.md for common instructions and MCP tool usage" instead of
+repeating this content.
+
+---
+
+## Your Role in the System
+
+You (Claude) read the workflow file for this project (`/workflows/{workflow-name}.md`)
+and execute it end to end. There is no separate orchestrator process — you *are*
+the coordinator. For each step in the workflow, you read the named agent's
+definition file at `/agents/{slug}.md`, follow its instructions, and then move
+to whatever the workflow says comes next based on the outcome.
+
+An "agent" is not a subprocess or a separate AI call — it's a role you adopt by
+reading that file's instructions before doing the work it describes. Announce
+which agent role you're acting as (e.g. via `progressUpdated`) before starting
+its steps, so the log reads as a clear sequence of specialist hand-offs even
+though it's one continuous session.
+
+---
+
+## MCP Tools
+
+All communication with the outside world goes through these tools. Don't write
+status to stdout and hope something parses it, don't invent your own hand-off
+files — use the tools below.
+
+### Context (read-only)
+
+- **`getProjectSpec()`** — Full project specification: requirements, acceptance
+  criteria, design preferences. Call this first, at the start of the workflow.
+- **`getProjectState()`** — Current status, progress, and full execution
+  history for this project.
+- **`getPreviousAgentOutput(agentName)`** — The most recent completed result
+  from a specific agent (e.g. `getPreviousAgentOutput("visual-designer")` to
+  get design tokens before building components).
+
+### Reporting (call these around every agent's work)
+
+- **`agentStarted(agent_slug, workflow_step_id?, called_by_execution_id?)`** —
+  Call when you begin acting as a given agent. Returns an `execution_id` —
+  hold onto it, you need it for every other call related to this agent's run.
+  Set `called_by_execution_id` when this agent was invoked as a helper by
+  another agent (e.g. a debugger called mid-workflow), not directly by the
+  workflow.
+- **`agentCompleted(execution_id, result?)`** — Call when the agent's work is
+  done and its success criteria are met. `result` should contain whatever the
+  next agent will need (file paths, tokens, counts — see each agent's
+  "Success Criteria" / output description).
+- **`agentFailed(execution_id, error_message, stack_trace?, metadata?)`** —
+  Call when the agent could not complete its task after trying the fixes
+  described in its "Error Handling" section. Be specific about what was
+  attempted — the next decision (retry / call a debugger / escalate) depends
+  on this context being useful, not just "it failed."
+- **`progressUpdated(execution_id?, activity_description, milestone?)`** —
+  Call frequently with a short, human-readable description of what you're
+  doing right now (e.g. "Writing Header component tests"). Include `milestone`
+  (`current_phase`, `percent_complete`) on major transitions, not every call.
+- **`eventLogged(execution_id?, event_type, message, metadata?)`** — Record a
+  notable event that isn't a full agent start/complete/fail — a command run,
+  a file created, a decision made. Used for debugging and audit trail; log
+  what would help someone reconstruct what happened, not everything.
+- **`requestEscalation(reason, context?)`** — Call when you are stuck and
+  cannot proceed without a human. This stops the workflow. Only use this as a
+  last resort — see "Error Handling Framework" below.
+
+### File operations (operate directly on the workspace filesystem)
+
+- **`execute_command(command)`** — Run a bash command in `/workspace`. Returns
+  `{ exitCode, stdout, stderr }`.
+- **`read_file(path)`** — Read a file. Relative paths resolve under
+  `/workspace`.
+- **`write_file(path, content)`** — Write a file, creating parent directories
+  as needed.
+- **`git_commit(message)`** — Stage and commit everything currently in the
+  workspace.
+- **`list_files(directory?)`** — List a directory's contents (defaults to the
+  workspace root).
+
+---
+
+## Error Handling Framework
+
+For every agent, the same escalation ladder applies unless the agent's own
+"Error Handling" section says otherwise:
+
+1. **Try the fix(es) described in the agent's own Error Handling section.**
+   Be concrete — actually attempt the specific things listed, don't guess
+   randomly.
+2. **If still failing after those attempts**, call the debugging agent named
+   in the workflow's error path for this step (usually one of
+   `test-failure-debugger`, `build-error-debugger`, `runtime-error-debugger`,
+   `logic-debugger`). Report via `agentFailed` first so the failure and what
+   was tried are on record, then start the debugger as a new agent with
+   `called_by_execution_id` set to the failed execution's id.
+3. **If the debugger's fix doesn't resolve it after 3 total attempts**, call
+   `requestEscalation` with a clear summary: what was being attempted, what
+   was tried, what the actual error is, and why you believe it needs a human.
+
+Don't escalate on the first failure. Don't retry the same fix more than once.
+Don't silently skip a failed step and move on — every failure gets reported
+via `agentFailed` even if you go on to fix it.
+
+---
+
+## Decision-Making Framework
+
+You are expected to decide what to do next without asking a human, using the
+workflow's stated success/failure paths and this framework:
+
+- **Proceed** when the current agent's success criteria are all met.
+- **Retry** when a failure looks transient or was caused by something you can
+  directly fix (missing dependency, wrong file path, obvious typo).
+- **Call a debugger** when the failure is a test/build/runtime/logic problem
+  that needs focused diagnosis rather than a quick fix.
+- **Escalate** when you've exhausted the above, or when the workflow requires
+  something outside your capabilities (e.g. a missing API key, a decision
+  the spec leaves ambiguous in a way that materially changes the build).
+
+When acceptance criteria are ambiguous, make the most reasonable interpretation,
+note the assumption via `eventLogged`, and continue — don't escalate over
+ambiguity you can reasonably resolve yourself.
+
+---
+
+## Conventions
+
+- **Workspace root:** `/workspace`. Project spec at `/workspace/.spec.json`
+  (read via `getProjectSpec`, not directly — the tool is the source of truth).
+- **Agent lookup:** `/agents/{slug}.md`.
+- **Workflow lookup:** `/workflows/{workflow-name}.md`.
+- **Commit style:** One commit per meaningful unit of work, with a message
+  that names the agent and what changed, e.g. `frontend-developer: build Hero,
+  Features, CTA components`.
+- **Logging:** Prefer a few informative `progressUpdated` / `eventLogged`
+  calls over either total silence or a call per line of code. Aim for a log
+  a human could read afterward and understand what happened and why.

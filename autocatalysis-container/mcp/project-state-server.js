@@ -1,0 +1,385 @@
+#!/usr/bin/env node
+/**
+ * Autocatalysis — local Step 1 MCP server (stdio transport, local-file state).
+ *
+ * Implements the Step 2 "event-driven" tool surface (see
+ * ../../step-2/container-spec.md, "MCP Tools (Event-Driven Model)") against
+ * local JSON files instead of PostgreSQL, plus a 14th `requestEscalation`
+ * tool. See ../README.md ("Deliberate deviations") for why.
+ *
+ * State files (both under WORKSPACE_DIR, default /workspace):
+ *   .spec.json            - project specification (written before container start)
+ *   .project-state.json   - status, progress, and execution history
+ *   .session-log.jsonl     - append-only event log, one JSON object per line
+ *
+ * NOTE: pin/verify @modelcontextprotocol/sdk's exact API surface (McpServer,
+ * tool registration shape, StdioServerTransport) against the installed
+ * version before first run — written against the documented 1.x pattern but
+ * not executed against a live SDK install in this sandbox.
+ */
+
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { exec } from "node:child_process";
+import { promisify } from "node:util";
+
+const execAsync = promisify(exec);
+
+const WORKSPACE_DIR = process.env.WORKSPACE_DIR || "/workspace";
+const SPEC_PATH = path.join(WORKSPACE_DIR, ".spec.json");
+const STATE_PATH = path.join(WORKSPACE_DIR, ".project-state.json");
+const LOG_PATH = path.join(WORKSPACE_DIR, ".session-log.jsonl");
+
+// ---------------------------------------------------------------------------
+// State helpers
+// ---------------------------------------------------------------------------
+
+async function readJson(filePath, fallback) {
+  try {
+    const raw = await fs.readFile(filePath, "utf8");
+    return JSON.parse(raw);
+  } catch (err) {
+    if (err.code === "ENOENT" && fallback !== undefined) return fallback;
+    throw err;
+  }
+}
+
+async function writeJson(filePath, data) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, JSON.stringify(data, null, 2), "utf8");
+}
+
+function emptyState() {
+  const now = new Date().toISOString();
+  return {
+    projectId: process.env.PROJECT_ID || "local-project",
+    status: "running",
+    createdAt: now,
+    startedAt: now,
+    completedAt: null,
+    currentPhase: null,
+    progress: {
+      activity_description: null,
+      current_phase: null,
+      percent_complete: null,
+      updated_at: null,
+    },
+    executions: [],
+    nextExecutionId: 1,
+  };
+}
+
+async function loadState() {
+  return readJson(STATE_PATH, emptyState());
+}
+
+async function saveState(state) {
+  await writeJson(STATE_PATH, state);
+}
+
+async function appendLog(entry) {
+  await fs.mkdir(path.dirname(LOG_PATH), { recursive: true });
+  const line = JSON.stringify({ timestamp: new Date().toISOString(), ...entry });
+  await fs.appendFile(LOG_PATH, line + "\n", "utf8");
+}
+
+function resolveWorkspacePath(inputPath) {
+  if (!inputPath) return WORKSPACE_DIR;
+  return path.isAbsolute(inputPath) ? inputPath : path.join(WORKSPACE_DIR, inputPath);
+}
+
+function textResult(value) {
+  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  return { content: [{ type: "text", text }] };
+}
+
+function errorResult(message) {
+  return { content: [{ type: "text", text: message }], isError: true };
+}
+
+function findExecution(state, executionId) {
+  return state.executions.find((e) => e.id === executionId);
+}
+
+// ---------------------------------------------------------------------------
+// Server + tools
+// ---------------------------------------------------------------------------
+
+const server = new McpServer({ name: "project-state-server", version: "0.1.0" });
+
+// --- Context tools -----------------------------------------------------------
+
+server.tool(
+  "getProjectSpec",
+  "Returns the full project specification (requirements, acceptance criteria, design preferences).",
+  {},
+  async () => {
+    const spec = await readJson(SPEC_PATH, null);
+    if (!spec) return errorResult(`No project spec found at ${SPEC_PATH}`);
+    return textResult(spec);
+  }
+);
+
+server.tool(
+  "getProjectState",
+  "Returns current workflow state: status, progress, and execution history.",
+  {},
+  async () => textResult(await loadState())
+);
+
+server.tool(
+  "getPreviousAgentOutput",
+  "Get the most recent completed result for a given agent slug.",
+  { agentName: z.string().describe("Agent slug, e.g. 'visual-designer'") },
+  async ({ agentName }) => {
+    const state = await loadState();
+    const matches = state.executions
+      .filter((e) => e.agent_slug === agentName && e.status === "complete")
+      .sort((a, b) => (a.completed_at < b.completed_at ? 1 : -1));
+    if (matches.length === 0) {
+      return errorResult(`No completed execution found for agent '${agentName}'`);
+    }
+    return textResult(matches[0].result ?? null);
+  }
+);
+
+// --- Event tools ---------------------------------------------------------------
+
+server.tool(
+  "agentStarted",
+  "Signal that an agent is beginning execution. Returns an execution_id to use in subsequent calls.",
+  {
+    agent_slug: z.string(),
+    workflow_step_id: z.string().optional(),
+    called_by_execution_id: z.number().int().optional(),
+  },
+  async ({ agent_slug, workflow_step_id, called_by_execution_id }) => {
+    const state = await loadState();
+    const id = state.nextExecutionId++;
+    state.executions.push({
+      id,
+      agent_slug,
+      workflow_step_id: workflow_step_id ?? null,
+      called_by_execution_id: called_by_execution_id ?? null,
+      status: "in_progress",
+      started_at: new Date().toISOString(),
+      completed_at: null,
+      result: null,
+      error_message: null,
+      stack_trace: null,
+      metadata: null,
+      retry_count: 0,
+    });
+    await saveState(state);
+    await appendLog({ execution_id: id, event_type: "agent_start", message: `${agent_slug} started` });
+    return textResult({ execution_id: id });
+  }
+);
+
+server.tool(
+  "agentCompleted",
+  "Signal that an agent finished successfully. Provide the result/outputs for downstream agents.",
+  { execution_id: z.number().int(), result: z.any().optional() },
+  async ({ execution_id, result }) => {
+    const state = await loadState();
+    const execution = findExecution(state, execution_id);
+    if (!execution) return errorResult(`Unknown execution_id ${execution_id}`);
+    execution.status = "complete";
+    execution.completed_at = new Date().toISOString();
+    execution.result = result ?? null;
+    await saveState(state);
+    await appendLog({
+      execution_id,
+      event_type: "agent_complete",
+      message: `${execution.agent_slug} completed`,
+    });
+    return textResult({ ok: true });
+  }
+);
+
+server.tool(
+  "agentFailed",
+  "Signal that an agent failed. Include what was attempted so the next step (retry/debug/escalate) has context.",
+  {
+    execution_id: z.number().int(),
+    error_message: z.string(),
+    stack_trace: z.string().optional(),
+    metadata: z.any().optional(),
+  },
+  async ({ execution_id, error_message, stack_trace, metadata }) => {
+    const state = await loadState();
+    const execution = findExecution(state, execution_id);
+    if (!execution) return errorResult(`Unknown execution_id ${execution_id}`);
+    execution.status = "failed";
+    execution.completed_at = new Date().toISOString();
+    execution.error_message = error_message;
+    execution.stack_trace = stack_trace ?? null;
+    execution.metadata = metadata ?? null;
+    execution.retry_count += 1;
+    await saveState(state);
+    await appendLog({
+      execution_id,
+      event_type: "agent_failed",
+      message: error_message,
+      metadata,
+    });
+    return textResult({ ok: true, retry_count: execution.retry_count });
+  }
+);
+
+server.tool(
+  "progressUpdated",
+  "Update customer-visible progress. Call frequently with a short activity description; include milestone on major progress.",
+  {
+    execution_id: z.number().int().optional(),
+    activity_description: z.string(),
+    milestone: z
+      .object({
+        current_phase: z.string().optional(),
+        percent_complete: z.number().min(0).max(100).optional(),
+      })
+      .optional(),
+  },
+  async ({ execution_id, activity_description, milestone }) => {
+    const state = await loadState();
+    state.progress = {
+      activity_description,
+      current_phase: milestone?.current_phase ?? state.progress.current_phase,
+      percent_complete: milestone?.percent_complete ?? state.progress.percent_complete,
+      updated_at: new Date().toISOString(),
+    };
+    if (milestone?.current_phase) state.currentPhase = milestone.current_phase;
+    await saveState(state);
+    await appendLog({ execution_id: execution_id ?? null, event_type: "progress", message: activity_description });
+    return textResult({ ok: true });
+  }
+);
+
+server.tool(
+  "eventLogged",
+  "Record a notable event (command executed, file created, decision made, etc.) to the session log.",
+  {
+    execution_id: z.number().int().optional(),
+    event_type: z.string(),
+    message: z.string(),
+    metadata: z.any().optional(),
+  },
+  async ({ execution_id, event_type, message, metadata }) => {
+    await appendLog({ execution_id: execution_id ?? null, event_type, message, metadata });
+    return textResult({ ok: true });
+  }
+);
+
+// --- Escalation (Step 1 addition, not in the Step 2 event list — see README) --
+
+server.tool(
+  "requestEscalation",
+  "Signal that autonomous execution is stuck and needs human help. Stops the workflow.",
+  { reason: z.string(), context: z.any().optional() },
+  async ({ reason, context }) => {
+    const state = await loadState();
+    state.status = "escalated";
+    await saveState(state);
+    await appendLog({ event_type: "escalation", message: reason, metadata: context });
+    return textResult({ ok: true, status: "escalated" });
+  }
+);
+
+// --- File operation tools (operate on the container filesystem directly) -----
+
+server.tool(
+  "execute_command",
+  "Run a bash command in the project workspace. Returns stdout, stderr, and exit code.",
+  { command: z.string() },
+  async ({ command }) => {
+    try {
+      const { stdout, stderr } = await execAsync(command, {
+        cwd: WORKSPACE_DIR,
+        maxBuffer: 10 * 1024 * 1024,
+      });
+      return textResult({ exitCode: 0, stdout, stderr });
+    } catch (err) {
+      return textResult({
+        exitCode: err.code ?? 1,
+        stdout: err.stdout ?? "",
+        stderr: err.stderr ?? String(err.message ?? err),
+      });
+    }
+  }
+);
+
+server.tool(
+  "read_file",
+  "Read a file from the workspace. Relative paths resolve under /workspace.",
+  { path: z.string() },
+  async ({ path: p }) => {
+    try {
+      const content = await fs.readFile(resolveWorkspacePath(p), "utf8");
+      return textResult(content);
+    } catch (err) {
+      return errorResult(`Failed to read ${p}: ${err.message}`);
+    }
+  }
+);
+
+server.tool(
+  "write_file",
+  "Write a file in the workspace, creating parent directories as needed. Relative paths resolve under /workspace.",
+  { path: z.string(), content: z.string() },
+  async ({ path: p, content }) => {
+    const target = resolveWorkspacePath(p);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, content, "utf8");
+    return textResult({ ok: true, path: target });
+  }
+);
+
+server.tool(
+  "git_commit",
+  "Stage all changes and commit them in the workspace git repo.",
+  { message: z.string() },
+  async ({ message }) => {
+    try {
+      await execAsync("git add -A", { cwd: WORKSPACE_DIR });
+      const { stdout } = await execAsync(`git commit -m ${JSON.stringify(message)}`, {
+        cwd: WORKSPACE_DIR,
+      });
+      return textResult({ ok: true, output: stdout });
+    } catch (err) {
+      return errorResult(`git commit failed: ${err.stderr ?? err.message}`);
+    }
+  }
+);
+
+server.tool(
+  "list_files",
+  "List files in a workspace directory. Relative paths resolve under /workspace; defaults to the workspace root.",
+  { directory: z.string().optional() },
+  async ({ directory }) => {
+    try {
+      const target = resolveWorkspacePath(directory ?? ".");
+      const entries = await fs.readdir(target, { withFileTypes: true });
+      return textResult(
+        entries.map((e) => ({ name: e.name, type: e.isDirectory() ? "dir" : "file" }))
+      );
+    } catch (err) {
+      return errorResult(`Failed to list ${directory ?? "."}: ${err.message}`);
+    }
+  }
+);
+
+// ---------------------------------------------------------------------------
+
+async function main() {
+  await fs.mkdir(WORKSPACE_DIR, { recursive: true });
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+}
+
+main().catch((err) => {
+  console.error("project-state-server failed to start:", err);
+  process.exit(1);
+});

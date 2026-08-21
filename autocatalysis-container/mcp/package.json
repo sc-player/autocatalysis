@@ -1,0 +1,15 @@
+{
+  "name": "autocatalysis-mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Autocatalysis local Step 1 MCP server (stdio). See ../../step-1/mcp-server-spec.md and ../../step-2/container-spec.md for the tool contract this implements.",
+  "main": "project-state-server.js",
+  "scripts": {
+    "start": "node project-state-server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.23.8"
+  }
+}
