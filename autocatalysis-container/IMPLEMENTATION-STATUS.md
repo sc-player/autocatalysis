@@ -9,7 +9,7 @@ obvious what's real vs. still to do.
 
 ## Agent Build Progress
 
-**12 of 39 planned agents built.** ✅ = built (`container/agents/{path}.md`
+**12 of 40 planned agents built.** ✅ = built (`container/agents/{path}.md`
 exists). ❌ = not yet. Source of the 39-agent list:
 `plans/step-1/AGENT-LIST.md`. Update this table whenever an agent is added.
 
@@ -33,7 +33,7 @@ exist), advisor consultation is judgment-based, not tier-gated — see
 `container-tests/TESTING-CONVENTIONS.md`, "Testing Dev Advisors." Nothing
 is lost by batching them at T5: it doesn't reset complexity, it accumulates
 everything from T1–T4, so every advisor's domain still has real material to
-work with there. Current spread: **T1: 11, T2: 6, T3: 6, T4: 3, T5: 13.**
+work with there. Current spread: **T1: 11, T2: 7, T3: 6, T4: 3, T5: 13.**
 
 | Category (planned)     |                            |                               |                             |                            |                          |                        |                          |                   |                        |
 |------------------------|----------------------------|-------------------------------|-----------------------------|----------------------------|--------------------------|------------------------|--------------------------|-------------------|------------------------|
@@ -41,7 +41,7 @@ work with there. Current spread: **T1: 11, T2: 6, T3: 6, T4: 3, T5: 13.**
 | **Develop (4)**        | Test Writer T1 ✅           | Frontend Developer T1 ✅       | Integration Developer T2 ❌  | Backend Developer T3 ❌     |                          |                        |                          |                   |                        |
 | **Dev Advisors (9)**   | Performance Expert T5 ❌    | Responsive Design Expert T5 ❌ | Accessibility Expert T5 ❌   | Node.js Expert T5 ❌        | Security Expert T5 ❌     | SQL Expert T5 ❌        | API Design Expert T5 ❌   | React Expert T5 ❌ | TypeScript Expert T5 ❌ |
 | **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ❌ | Logic Debugger T3 ❌        |                          |                        |                          |                   |                        |
-| **Design (4)**         | Visual Designer T1 ✅       | UX Designer T2 ❌              | Data Model Designer T3 ❌    | Architecture Designer T3 ❌ |                          |                        |                          |                   |                        |
+| **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ❌            | UX Designer T2 ❌              | Data Model Designer T3 ❌    | Architecture Designer T3 ❌ |                        |                          |                   |                        |
 | **Management (5)**     | Project Manager T1 ✅       | Session Logger T4 ❌           | Workflow Coordinator T4 ❌   | Stuck Detector T4 ❌        | Reporting T5 ❌           |                        |                          |                   |                        |
 | **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ❌      | Accessibility Testing T2 ❌ | Functional Testing T3 ❌  | Security Audit T3 ❌    | Requirements Tracer T5 ❌ |                   |                        |
 
@@ -77,12 +77,30 @@ every domain they cover already coexists.
   enough. `Reporting` pushed one further, to T5, since a genuinely
   comprehensive final report matters most at max complexity. All four are
   genuinely arguable as tier-agnostic and buildable any time.
+- `Image Curator` (new, added 2026-08-22) → T2 (built and first exercised
+  there), matching `plans/step-1/testing-plan.md`'s explicit "Image
+  galleries" requirement for the Multi-Page Marketing Site test project.
+  T1's own results are the clearest early signal it's needed soon: every T1
+  spec shipped with no real imagery, and `photography-studio` — an
+  image-forward business by definition — is the one visibly weak spot
+  across all 3 T1 runs (its Gallery section has nothing real to show).
+  Considered folding a single hero/background image pick into `Visual
+  Designer`'s existing scope instead of building a dedicated agent —
+  rejected: once `Image Curator` exists, every image need should route
+  through it, a single hero image included, rather than splitting sourcing
+  logic across two agents for no real benefit.
 
 **What to build next** is generally: whatever the current test run actually
 needs (see `container-tests/TEST-LOG.md`), informed by this table — not
-dictated by it in isolation. At T1, the remaining candidates are
-`Build Error Debugger`, `Performance Testing`, and finishing the
-`Deployment Planner`/`Executor` split.
+dictated by it in isolation. T1 is now fully built (11/11) *and* validated
+live (3/3 T1 specs passed — see `container-tests/HANDOFF-T1-TESTING.md` and
+the per-spec `REPORT.md` files under `../autocatalysis-runs/`). Moving to
+T2: `Image Curator` (new, see above) is the leading candidate, alongside
+whichever of `UX Designer` / `Integration Developer` / `Process Manager` /
+`Runtime Error Debugger` / `Visual Validation` / `Accessibility Testing` a
+real T2 spec (multi-page marketing site) ends up exercising first — build
+against encountered need, same discipline as T1. No T2 spec exists yet
+under `specs/`; write one before building agents against it.
 
 ---
 
@@ -203,18 +221,39 @@ dictated by it in isolation. At T1, the remaining candidates are
    `deployment-planner`, `deployment-executor`, `build-error-debugger`,
    `performance-testing`. T1 is now fully built (11 of 11). None of these
    4 have actually been run yet, though — written but unverified.
-8. **Next:** run the 3 `specs/tier-1-simple-static-page/` variants
-   (`artisan-bakery.json`, `fitness-studio.json`, `photography-studio.json`)
-   — this both completes test project #1's 3 required runs (per
-   `container-tests/TESTING-CONVENTIONS.md`, not 3x the same spec) and is
-   the first real exercise of all 4 new agents, especially
-   `deployment-planner`→`frontend-developer`'s new hand-off and
-   `photography-studio.json`'s deliberate performance stress against
-   `performance-testing`.
-9. Continue through test projects #3–#5, adding agents as each one's
-   requirements demand them (auth, database/CRUD, search) — build agents
-   against real, encountered need rather than writing all remaining agents
-   speculatively.
+8. ~~Run the 3 `specs/tier-1-simple-static-page/` variants
+   (`artisan-bakery.json`, `fitness-studio.json`, `photography-studio.json`)~~
+   — **done 2026-08-22**: all 3 passed (zero retries/escalations on
+   artisan-bakery and fitness-studio; photography-studio hit an external
+   Claude Code session-limit interruption mid-run, resumed cleanly with no
+   rework once the limit reset — the MCP-persisted project state survived
+   the interruption). 9 of T1's 11 agents got real live exercise;
+   `test-failure-debugger`/`build-error-debugger` still haven't
+   triggered — every real failure so far (Lighthouse `/dev/shm` tracing, a
+   contact-form `fetch()` hang) got self-resolved inside
+   `frontend-developer` without a hand-off. See
+   `container-tests/HANDOFF-T1-TESTING.md` and the per-spec `REPORT.md`
+   files under `../autocatalysis-runs/`.
+9. ~~Fix recurring container infra friction found across all 3 T1 runs~~ —
+   **done 2026-08-22**: `/opt/playwright-browsers` was chmod'd read-only
+   for the `dev` user (EACCES on every no-op `playwright install` retry)
+   and Docker's default 64MB `/dev/shm` broke Lighthouse tracing (forcing
+   `--disable-dev-shm-usage` rediscovery each run). Both fixed at the
+   `Dockerfile`/`docker-compose.yml` level (`chown` the browsers dir to
+   `dev`; `shm_size: 1gb`) and verified inside a fresh container.
+10. **Next:** test project #2 (T2, Multi-Page Marketing Site — navigation,
+    multiple pages, image galleries). `Image Curator` (added to the plan
+    2026-08-22, see the agent-roster table above) is a leading candidate
+    for T2's first new agent, alongside whichever of `UX Designer` /
+    `Integration Developer` / `Process Manager` / `Runtime Error
+    Debugger` / `Visual Validation` / `Accessibility Testing` a real T2
+    spec ends up needing first. No T2 spec exists yet under `specs/`; write
+    one before building agents against it, same discipline as T1's
+    `TESTING-CONVENTIONS.md` spec-variety approach.
+11. Continue through test projects #3–#5, adding agents as each one's
+    requirements demand them (auth, database/CRUD, search) — build agents
+    against real, encountered need rather than writing all remaining agents
+    speculatively.
 
 ## Open questions for a future cloud deployment
 

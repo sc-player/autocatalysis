@@ -1,6 +1,6 @@
 # Agent List - Website Project Type
 
-**Total: 39 agents across 7 categories**
+**Total: 40 agents across 7 categories**
 
 ---
 
@@ -47,9 +47,10 @@
 
 ---
 
-## 5. Design (4 agents)
+## 5. Design (5 agents)
 
 - Visual Designer
+- Image Curator
 - UX Designer
 - Data Model Designer
 - Architecture Designer
@@ -137,6 +138,8 @@
 ### Design
 
 **Visual Designer** - Define design system (colors, typography, components)
+
+**Image Curator** - Source real photography (stock APIs) or generated imagery for galleries, hero sections, and other photo-driven content; hands off image paths, alt text, and licensing/attribution info alongside Visual Designer's design tokens.
 
 **UX Designer** - Design user flows and interaction patterns
 
