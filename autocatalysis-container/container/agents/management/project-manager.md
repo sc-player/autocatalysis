@@ -39,11 +39,13 @@ definition, execute it, act on its outcome per the workflow's stated
 success/failure path.
 
 ### Step 3: Stuck detection
-If the same agent has failed 3 times on the same underlying issue, or if
-you notice you're repeating the same fix attempt without new information,
-stop and call `requestEscalation` rather than continuing to retry — don't
-let BASE-AGENT.md's "3 attempts" ladder become an excuse to loop indefinitely
-across agents on what's really the same problem.
+If you notice the same underlying issue keeps coming back across agents —
+or you're about to try something and realize it's not actually meaningfully
+different from what already failed — stop and call `requestEscalation`
+rather than continuing to retry. There's no attempt count that makes this
+okay: BASE-AGENT.md's escalation ladder is about running out of distinct
+ideas, not about permission to loop a fixed number of times across agents
+on what's really the same problem.
 
 ### Step 4: Completion
 When the workflow's completion checklist is fully met, call `progressUpdated`

@@ -9,6 +9,35 @@ FROM ubuntu:22.04
 
 ARG NODE_MAJOR=22
 ENV DEBIAN_FRONTEND=noninteractive
+ENV NEEDRESTART_MODE=a
+ENV NEEDRESTART_SUSPEND=1
+
+# Playwright defaults to caching browsers under the current user's home dir
+# (~/.cache/ms-playwright). The global install below runs as root (before
+# `USER dev`), so without this, the browsers land in /root/.cache — invisible
+# to the `dev` user who actually runs everything at runtime, and every
+# workspace-local `npm install` (test-writer, frontend-developer, etc.) would
+# need to re-download the ~100MB Chromium binary from scratch on every fresh
+# container. A shared, explicit path — baked into the image, readable by any
+# user — fixes both: one download at build time, found regardless of who's
+# asking or which ephemeral container instance they're in.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright-browsers
+
+# --- Prevent apt-get from ever hanging on an interactive prompt ------------
+# Ubuntu 22.04's `needrestart` package prompts interactively ("which
+# services should be restarted?") during apt-get install of service-
+# affecting libraries — exactly the kind of packages Playwright's
+# `--with-deps` installer pulls in (libx11, xvfb, fonts, etc). This
+# container is fully autonomous/non-interactive (no tty, nothing to answer
+# a prompt), and DEBIAN_FRONTEND=noninteractive does not reliably survive a
+# `su root -c "..."` privilege escalation (which is exactly how Playwright's
+# own install script escalates, since sudo isn't installed here) — so
+# without this, apt-get can hang forever with zero automatic recovery.
+# Config file (not just env vars) because it's read directly by needrestart
+# regardless of how the environment got there.
+RUN mkdir -p /etc/needrestart/conf.d \
+    && printf '%s\n' "\$nrconf{restart} = 'a';" "\$nrconf{ucodehint} = 0;" \
+        > /etc/needrestart/conf.d/no-prompt.conf
 
 # --- Base OS + build essentials ---------------------------------------------
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -42,7 +71,8 @@ RUN npm install -g \
 
 # --- Playwright + Chromium ------------------------------------------------
 RUN npm install -g playwright \
-    && npx --yes playwright install --with-deps chromium
+    && npx --yes playwright install --with-deps chromium \
+    && chmod -R a+rX /opt/playwright-browsers
 
 # --- claude-run: routes CLAUDE_AUTH_TOKEN (API key or OAuth token) to the
 # correct env var before invoking claude. See container/bin/claude-run.sh. --
@@ -52,6 +82,16 @@ RUN chmod 0755 /usr/local/bin/claude-run
 # --- Non-root user -----------------------------------------------------------
 RUN useradd --create-home --shell /bin/bash dev
 USER dev
+
+# /workspace is bind-mounted from the host, so its owning UID won't match
+# `dev` inside the container — git refuses to operate on such directories by
+# default ("dubious ownership"). Pre-approving it, and setting a default
+# committer identity, means environment-validator's `git init` succeeds on
+# the first try instead of every agent run needing to rediscover this fix.
+RUN git config --global --add safe.directory /workspace \
+    && git config --global user.name "Autocatalysis Agent" \
+    && git config --global user.email "agent@autocatalysis.local"
+
 WORKDIR /workspace
 
 # agents/, workflows/, and workspace/ are bind-mounted at run time (see

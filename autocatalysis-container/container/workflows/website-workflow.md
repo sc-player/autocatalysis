@@ -4,16 +4,20 @@
 website
 
 ## Overview
-Build a complete website from specification to deployment, using the 7
-agents currently implemented in `/agents/`. This covers the first of the 5
-Step 1 test projects (Simple Static Page); later test projects (auth,
-database-backed CRUD, etc.) will need additional agents not yet written —
-see `../IMPLEMENTATION-STATUS.md`.
+Build a complete website from specification to deployment, using the 6-step
+sequence below plus `test-failure-debugger` on the error path. This covers
+the first of the 5 Step 1 test projects (Simple Static Page); later test
+projects (auth, database-backed CRUD, etc.) will need additional agents not
+yet written — see `../IMPLEMENTATION-STATUS.md`.
 
 ## Prerequisites
 - Container running with healthy environment
 - Project spec at `/workspace/.spec.json`
 - `/agents` and `/workflows` mounted/accessible
+- Before starting step 1, read `/agents/management/project-manager.md` — it
+  documents the coordinating role you hold for the entire session (stuck
+  detection across agents, completion tracking), distinct from and in
+  addition to `BASE-AGENT.md`'s per-agent framework.
 
 ## Agent Sequence
 
@@ -53,10 +57,12 @@ see `../IMPLEMENTATION-STATUS.md`.
 
 **On Success:** Proceed to E2E Testing
 **On Failure:** Call the appropriate debugger per BASE-AGENT.md's error
-handling framework (`test-failure-debugger`, `build-error-debugger`,
-`runtime-error-debugger`, or `logic-debugger` — not yet written, see
+handling framework. `test-failure-debugger` is written (see
+`/agents/debug/test-failure-debugger.md`). `build-error-debugger`,
+`runtime-error-debugger`, and `logic-debugger` are not yet written — see
 IMPLEMENTATION-STATUS.md; until they exist, Frontend Developer should
-self-debug using its own Error Handling section and escalate if stuck).
+self-debug build/runtime/logic issues using its own Error Handling section
+and escalate if stuck.
 
 ### Phase 3: Validation & Deployment
 
@@ -70,7 +76,9 @@ self-debug using its own Error Handling section and escalate if stuck).
 - No layout breakage at 375px / 768px / 1920px
 
 **On Success:** Proceed to Deployment Agent
-**On Failure:** Back to Frontend Developer with the specific failure details.
+**On Failure:** `test-failure-debugger` directly if the failure matches a
+diagnosis Frontend Developer already logged for it; otherwise back to
+Frontend Developer with the specific failure details.
 
 #### 6. Deployment Agent
 **Purpose:** Deploy to Vercel.
@@ -87,11 +95,16 @@ Error Handling section).
 ### After Frontend Developer:
 - Tests passing and build succeeds → Continue to E2E Testing
 - Tests failing → Debug (see Phase 2, step 4), retry Frontend Developer
-- Stuck after 3 total attempts on the same underlying issue → Escalate
+- Out of meaningfully different things to try on the same underlying issue
+  (not a fixed attempt count — see BASE-AGENT.md's escalation ladder) →
+  Escalate
 
 ### After E2E Testing:
 - All checks pass → Proceed to Deployment
-- Quality issues (test/build/console/responsive) → Back to Frontend Developer
+- A failing test matches a diagnosis Frontend Developer already logged →
+  `test-failure-debugger` directly (don't re-diagnose what's already known)
+- Other quality issues (build/console/responsive, or an undiagnosed test
+  failure) → Back to Frontend Developer
 - Issue looks architectural rather than component-level → escalate for now
   (`architecture-designer` isn't written yet — see IMPLEMENTATION-STATUS.md)
 

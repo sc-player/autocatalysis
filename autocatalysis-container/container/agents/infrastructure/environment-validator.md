@@ -31,14 +31,19 @@ Run each of these via `execute_command` and confirm a zero exit code:
 - `npx playwright --version`
 
 ### Step 3: Check environment variables
-Confirm Anthropic auth is configured — either `ANTHROPIC_API_KEY` or
-`CLAUDE_CODE_OAUTH_TOKEN` (`execute_command("test -n \"$ANTHROPIC_API_KEY\" -o -n \"$CLAUDE_CODE_OAUTH_TOKEN\" && echo present")`).
-The container's `claude-run` wrapper sets exactly one of these from
-`CLAUDE_AUTH_TOKEN` depending on its prefix — see `container/bin/claude-run.sh` — so
-only one will ever be set at a time; that's expected, not an error.
-`GITHUB_TOKEN` and `VERCEL_TOKEN` are optional at this stage — note if missing
-via `eventLogged`, don't fail on them (deployment/GitHub agents will fail
-clearly later if they're actually needed and absent).
+Anthropic auth (`ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN`) does **not**
+need checking here: it lives in the environment of the `claude` process
+itself, and Claude Code deliberately does not pass that credential through to
+spawned MCP servers (so it won't be visible via `execute_command`, even
+though it's genuinely set — this is intentional credential isolation, not a
+misconfiguration). More fundamentally, if this agent's instructions are
+executing at all, Claude's own auth has already succeeded — there's nothing
+further to verify.
+
+Only check `GITHUB_TOKEN` and `VERCEL_TOKEN`, and both are optional at this
+stage — note if missing via `eventLogged`, don't fail on them
+(deployment/GitHub agents will fail clearly later if they're actually needed
+and absent).
 
 ### Step 4: Check workspace
 - `execute_command("test -w /workspace && echo writable")`
@@ -52,15 +57,12 @@ exactly which check failed and its output.
 
 ## Success Criteria
 - [ ] Node, git, gh, vercel, playwright all present and versioned
-- [ ] `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` present
 - [ ] `/workspace` writable and git-initialized
 
 ## Error Handling
 - Missing tool → this is a container build problem, not something to work
   around. `agentFailed` with the specific missing tool, then
   `requestEscalation` immediately — there's no productive retry here.
-- Neither `ANTHROPIC_API_KEY` nor `CLAUDE_CODE_OAUTH_TOKEN` set → same:
-  escalate immediately, nothing else can run without one of them.
 - Workspace not writable → escalate; likely a volume-mount misconfiguration.
 
 ## MCP Tools Used

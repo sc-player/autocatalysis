@@ -52,7 +52,13 @@ breakpoint.
 - [ ] No layout breakage at 375px / 768px / 1920px
 
 ## Error Handling
-- Any failure here sends the workflow back to Frontend Developer with the
+- A failing test matches a diagnosis Frontend Developer already logged for
+  it (check via `getPreviousAgentOutput("frontend-developer")` before
+  reporting) → call `test-failure-debugger` directly, with
+  `called_by_execution_id` set to this execution. Don't route back through
+  Frontend Developer just to have it re-diagnose something already
+  diagnosed — that wastes a full cycle on no new information.
+- Any other failure sends the workflow back to Frontend Developer with the
   specific failure details (per the workflow's decision points) — this agent
   does not fix issues itself, it reports them precisely.
 - If the failure looks like an architecture problem rather than a component
@@ -64,5 +70,6 @@ breakpoint.
 `agentFailed`, `eventLogged`
 
 ## Next Agent
-On success: `deployment-agent`. On failure: `frontend-developer` (with the
-failure details attached).
+On success: `deployment-agent`. On failure: `test-failure-debugger` directly
+if the failure matches an already-logged diagnosis, otherwise
+`frontend-developer` (with the failure details attached).

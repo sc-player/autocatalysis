@@ -90,18 +90,28 @@ For every agent, the same escalation ladder applies unless the agent's own
 1. **Try the fix(es) described in the agent's own Error Handling section.**
    Be concrete — actually attempt the specific things listed, don't guess
    randomly.
-2. **If still failing after those attempts**, call the debugging agent named
-   in the workflow's error path for this step (usually one of
-   `test-failure-debugger`, `build-error-debugger`, `runtime-error-debugger`,
-   `logic-debugger`). Report via `agentFailed` first so the failure and what
-   was tried are on record, then start the debugger as a new agent with
-   `called_by_execution_id` set to the failed execution's id.
-3. **If the debugger's fix doesn't resolve it after 3 total attempts**, call
-   `requestEscalation` with a clear summary: what was being attempted, what
-   was tried, what the actual error is, and why you believe it needs a human.
+2. **When you can't think of anything else meaningfully different to try**,
+   call the debugging agent named in the workflow's error path for this
+   step (usually one of `test-failure-debugger`, `build-error-debugger`,
+   `runtime-error-debugger`, `logic-debugger`). Report via `agentFailed`
+   first so the failure and what was tried are on record, then start the
+   debugger as a new agent with `called_by_execution_id` set to the failed
+   execution's id. There's no fixed attempt count for this — the trigger is
+   running out of distinct ideas, not hitting a number. If you've proven
+   (e.g. via an isolated repro) that the failure can't be fixed by anything
+   you'd do next, that's reason enough to stop immediately, even on a first
+   attempt — don't manufacture more attempts just to seem thorough.
+3. **If the debugger also runs out of meaningfully different things to
+   try**, call `requestEscalation` with a clear summary: what was being
+   attempted, what was tried (and why each thing was actually different
+   from the last, not a repeat), what the actual error is, and why you
+   believe it needs a human.
 
-Don't escalate on the first failure. Don't retry the same fix more than once.
-Don't silently skip a failed step and move on — every failure gets reported
+Don't escalate on the first failure without having actually tried something.
+Don't retry the same fix more than once — a second attempt only counts if
+it's meaningfully different from the first, not the same fix repeated hoping
+for a different result. Don't silently skip a failed step and move on —
+every failure gets reported
 via `agentFailed` even if you go on to fix it.
 
 ---
@@ -138,3 +148,9 @@ ambiguity you can reasonably resolve yourself.
 - **Logging:** Prefer a few informative `progressUpdated` / `eventLogged`
   calls over either total silence or a call per line of code. Aim for a log
   a human could read afterward and understand what happened and why.
+- **Playwright's system dependencies are already installed globally in this
+  image** (Chromium + all its OS-level libraries, at build time). A
+  workspace-local `npx playwright install chromium` is enough — never add
+  `--with-deps`. That flag re-triggers a system-level `apt-get install`,
+  which is both unnecessary here and a known source of indefinite hangs in
+  this container (see `IMPLEMENTATION-STATUS.md`).
