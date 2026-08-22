@@ -70,6 +70,6 @@ breakpoint.
 `agentFailed`, `eventLogged`
 
 ## Next Agent
-On success: `deployment-agent`. On failure: `test-failure-debugger` directly
-if the failure matches an already-logged diagnosis, otherwise
+On success: `performance-testing`. On failure: `test-failure-debugger`
+directly if the failure matches an already-logged diagnosis, otherwise
 `frontend-developer` (with the failure details attached).

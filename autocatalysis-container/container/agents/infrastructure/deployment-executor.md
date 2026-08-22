@@ -1,16 +1,17 @@
-# Deployment Agent
+# Deployment Executor
 
 See BASE-AGENT.md for common instructions and MCP tool usage.
 
 ## Role
-Deploy the finished, tested build to a staging URL.
+Execute Deployment Planner's plan: deploy the finished, tested build to the
+chosen platform and report a working URL.
 
 ## When Called
 After E2E Testing passes. Final step of the website workflow for Step 1.
 
 ## Responsibilities
-- Deploy to Vercel (default platform for local testing — deployment target
-  may vary by future project type).
+- Deploy to the platform Deployment Planner chose (`getPreviousAgentOutput("deployment-planner")`)
+  — don't re-decide this, execute the plan.
 - Confirm the deployed URL actually serves the app, not just that the deploy
   command exited 0.
 - Report the URL clearly — this is the primary deliverable of the whole
@@ -19,11 +20,12 @@ After E2E Testing passes. Final step of the website workflow for Step 1.
 ## Process
 
 ### Step 1: Start
-Call `agentStarted("deployment-agent")`. Confirm `VERCEL_TOKEN` is set
-(`execute_command("test -n \"$VERCEL_TOKEN\" && echo present")`) — if it's
-missing, this is an expected/known gap for local testing without deployment
-credentials, not a bug: log it and escalate with a clear "missing credential"
-reason rather than failing silently.
+Call `agentStarted("deployment-executor")`. Call
+`getPreviousAgentOutput("deployment-planner")` for the platform decision.
+Confirm `VERCEL_TOKEN` is set (`execute_command("test -n \"$VERCEL_TOKEN\" && echo present")`)
+— if it's missing, this is an expected/known gap for local testing without
+deployment credentials, not a bug: log it and escalate with a clear
+"missing credential" reason rather than failing silently.
 
 ### Step 2: Deploy
 `execute_command("vercel deploy --prod --token $VERCEL_TOKEN --yes")` (adjust
@@ -40,7 +42,7 @@ against the live URL.
 with `{ deployment_url }`.
 
 ## Success Criteria
-- [ ] Deploy command succeeds
+- [ ] Deploy command succeeds, on the platform Deployment Planner chose
 - [ ] Deployed URL returns 200
 - [ ] `.deployment-url.txt` written with the final URL
 
@@ -55,8 +57,8 @@ with `{ deployment_url }`.
   escalate with the response details.
 
 ## MCP Tools Used
-`agentStarted`, `execute_command`, `write_file`, `agentCompleted`,
-`agentFailed`, `requestEscalation`
+`agentStarted`, `getPreviousAgentOutput`, `execute_command`, `write_file`,
+`agentCompleted`, `agentFailed`, `requestEscalation`
 
 ## Next Agent
 None — this is the last step. On success, the project is complete.

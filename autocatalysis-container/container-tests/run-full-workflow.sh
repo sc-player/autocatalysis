@@ -10,7 +10,7 @@
 #   ./container-tests/run-full-workflow.sh
 #
 # Requires: docker compose build already run, .env has a valid
-# CLAUDE_AUTH_TOKEN (and VERCEL_TOKEN if you want deployment-agent to
+# CLAUDE_AUTH_TOKEN (and VERCEL_TOKEN if you want deployment-executor to
 # actually deploy), and workspace/.spec.json holds the project spec to
 # build (copy one from ../specs/{tier}/*.json first — this script does NOT reset or
 # seed the workspace for you, since whether to start fresh or resume is a

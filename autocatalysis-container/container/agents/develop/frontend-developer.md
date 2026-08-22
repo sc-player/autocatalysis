@@ -22,14 +22,16 @@ workflow.
 
 ### Step 1: Start
 Call `agentStarted("frontend-developer")`. Call `getProjectSpec()`,
+`getPreviousAgentOutput("deployment-planner")` for the framework decision,
 `getPreviousAgentOutput("visual-designer")` for tokens/components, and
 `getPreviousAgentOutput("test-writer")` for the test files to build against.
 
 ### Step 2: Scaffold the app
-If not already present, scaffold the framework chosen for this project (per
-the spec / project type — default Next.js + React + Tailwind unless the spec
-says otherwise). Wire the design tokens into the styling config (e.g.
-Tailwind theme extension from `design-system/tokens.json`).
+If not already present, scaffold the framework Deployment Planner chose —
+don't re-decide this yourself; if for some reason that output is missing,
+fall back to Next.js + React + Tailwind and log why via `eventLogged`. Wire
+the design tokens into the styling config (e.g. Tailwind theme extension
+from `design-system/tokens.json`).
 
 ### Step 3: Build components
 Implement each component from `design-system/components.json`. After each

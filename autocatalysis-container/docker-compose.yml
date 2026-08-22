@@ -9,6 +9,12 @@ services:
       - ./container/workflows:/workflows
       - ./workspace:/workspace
       - ./container/mcp:/mcp
+    # Docker's default /dev/shm is 64MB — too small for headless Chrome's
+    # tracing (Lighthouse via performance-testing/e2e-testing), causing
+    # NO_TRACING_STARTED failures. Every T1 run needed the
+    # --disable-dev-shm-usage workaround flag to route around it; raising
+    # the actual limit here removes the need to rediscover that flag.
+    shm_size: '1gb'
     stdin_open: true
     tty: true
     # Local MCP server runs inside the container over stdio — started by

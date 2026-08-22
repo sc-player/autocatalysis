@@ -81,6 +81,17 @@ RUN chmod 0755 /usr/local/bin/claude-run
 
 # --- Non-root user -----------------------------------------------------------
 RUN useradd --create-home --shell /bin/bash dev
+
+# Playwright's browsers dir was installed as root at build time and only
+# chmod'd a+rX above (read/execute, no write). dev can run the pre-installed
+# Chromium fine, but any agent that runs `npx playwright install chromium`
+# (harmless no-op when already cached) hits EACCES writing the lock file at
+# /opt/playwright-browsers/__dirlock, sending agents on an unnecessary
+# diagnostic detour every run (cost ~8min in T1's fitness-studio run — see
+# container-tests/ run reports). Chowning to dev makes the no-op an actual
+# no-op instead of a false alarm.
+RUN chown -R dev:dev /opt/playwright-browsers
+
 USER dev
 
 # /workspace is bind-mounted from the host, so its owning UID won't match

@@ -365,3 +365,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Test-run archives (see autocatalysis-container/container-tests/reset-workspace.sh) —
+# belong in the sibling ../autocatalysis-runs/ directory outside this repo, never inside it.
+/autocatalysis-runs/

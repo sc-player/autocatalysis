@@ -1,6 +1,6 @@
 # Implementation Status — Autocatalysis
 
-**Last updated:** 2026-08-21
+**Last updated:** 2026-08-22
 
 This tracks what's actually been built in `autocatalysis-container/`, so it's
 obvious what's real vs. still to do.
@@ -9,7 +9,7 @@ obvious what's real vs. still to do.
 
 ## Agent Build Progress
 
-**8 of 39 planned agents built.** ✅ = built (`container/agents/{path}.md`
+**12 of 39 planned agents built.** ✅ = built (`container/agents/{path}.md`
 exists). ❌ = not yet. Source of the 39-agent list:
 `plans/step-1/AGENT-LIST.md`. Update this table whenever an agent is added.
 
@@ -37,18 +37,13 @@ work with there. Current spread: **T1: 11, T2: 6, T3: 6, T4: 3, T5: 13.**
 
 | Category (planned)     |                            |                               |                             |                            |                          |                        |                          |                   |                        |
 |------------------------|----------------------------|-------------------------------|-----------------------------|----------------------------|--------------------------|------------------------|--------------------------|-------------------|------------------------|
-| **Infrastructure (6)** | Environment Validator T1 ✅ | Deployment Planner T1 ❌*      | Deployment Executor T1 ❌*   | Process Manager T2 ❌       | Dependency Resolver T5 ❌ | OS Troubleshooter T5 ❌ |                          |                   |                        |
+| **Infrastructure (6)** | Environment Validator T1 ✅ | Deployment Planner T1 ✅       | Deployment Executor T1 ✅    | Process Manager T2 ❌       | Dependency Resolver T5 ❌ | OS Troubleshooter T5 ❌ |                          |                   |                        |
 | **Develop (4)**        | Test Writer T1 ✅           | Frontend Developer T1 ✅       | Integration Developer T2 ❌  | Backend Developer T3 ❌     |                          |                        |                          |                   |                        |
 | **Dev Advisors (9)**   | Performance Expert T5 ❌    | Responsive Design Expert T5 ❌ | Accessibility Expert T5 ❌   | Node.js Expert T5 ❌        | Security Expert T5 ❌     | SQL Expert T5 ❌        | API Design Expert T5 ❌   | React Expert T5 ❌ | TypeScript Expert T5 ❌ |
-| **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ❌     | Runtime Error Debugger T2 ❌ | Logic Debugger T3 ❌        |                          |                        |                          |                   |                        |
+| **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ❌ | Logic Debugger T3 ❌        |                          |                        |                          |                   |                        |
 | **Design (4)**         | Visual Designer T1 ✅       | UX Designer T2 ❌              | Data Model Designer T3 ❌    | Architecture Designer T3 ❌ |                          |                        |                          |                   |                        |
 | **Management (5)**     | Project Manager T1 ✅       | Session Logger T4 ❌           | Workflow Coordinator T4 ❌   | Stuck Detector T4 ❌        | Reporting T5 ❌           |                        |                          |                   |                        |
-| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ❌      | Visual Validation T2 ❌      | Accessibility Testing T2 ❌ | Functional Testing T3 ❌  | Security Audit T3 ❌    | Requirements Tracer T5 ❌ |                   |                        |
-
-\* `infrastructure/deployment-agent.md` exists as a single combined agent
-covering both roles informally — not yet split into the two planned agents,
-so both are marked ❌ here for accuracy. See `plans/step-1/agent-library-spec.md`'s
-note on this.
+| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ❌      | Accessibility Testing T2 ❌ | Functional Testing T3 ❌  | Security Audit T3 ❌    | Requirements Tracer T5 ❌ |                   |                        |
 
 **T5 agents:** `Dependency Resolver`, `OS Troubleshooter`, `Reporting`,
 `Requirements Tracer` — none of these have been needed *in-workflow* even
@@ -115,8 +110,9 @@ dictated by it in isolation. At T1, the remaining candidates are
 - **`container/agents/BASE-AGENT.md`** — Shared MCP tool reference, error
   handling ladder, decision framework, conventions.
 - **7 priority agents**: `environment-validator`, `visual-designer`,
-  `test-writer`, `frontend-developer`, `e2e-testing`, `deployment-agent`,
-  `project-manager`.
+  `test-writer`, `frontend-developer`, `e2e-testing`, `deployment-agent`
+  (originally combined; split 2026-08-22 into `deployment-planner` +
+  `deployment-executor` — see below), `project-manager`.
 - **`container/agents/debug/test-failure-debugger.md`** — First debugging
   agent, added 2026-08-22 after chained testing hit a real case for it (see
   `container-tests/TEST-LOG.md`, Step 5). Classifies a failing test as an
@@ -124,9 +120,26 @@ dictated by it in isolation. At T1, the remaining candidates are
   reachable from `frontend-developer` (out of ideas) or directly from
   `e2e-testing` (previously-diagnosed failure, skips a pointless bounce
   through `frontend-developer`).
-- **`container/workflows/website-workflow.md`** — Wires the 7 priority
-  agents into a sequence, plus `test-failure-debugger` on the error path,
-  covering test project #1 only (see below).
+- **4 more T1 agents, 2026-08-22:**
+  `container/agents/infrastructure/deployment-planner.md` (new — decides
+  platform/framework early, before design/implementation start; Frontend
+  Developer now reads its decision instead of silently defaulting) and
+  `deployment-executor.md` (the old `deployment-agent.md`'s content,
+  executing the planner's decision) replace the single combined
+  `deployment-agent.md`. `container/agents/debug/build-error-debugger.md`
+  (new — same isolated-repro discipline as `test-failure-debugger`, scoped
+  to compile/build failures; already referenced in `frontend-developer.md`).
+  `container/agents/validation/performance-testing.md` (new — a mandatory
+  gate, not an optional consult like the Dev Advisors: Core Web Vitals,
+  bundle size, image optimization, deliberately deeper than the pass/fail
+  Lighthouse check already in the E2E suite). None of these 4 have been run
+  yet — written but unverified.
+- **`container/workflows/website-workflow.md`** — Now an 8-step sequence
+  (was 6): `environment-validator` → `deployment-planner` → `visual-designer`
+  → `test-writer` → `frontend-developer` → `e2e-testing` →
+  `performance-testing` → `deployment-executor`, plus `test-failure-debugger`
+  and `build-error-debugger` on the error path. Covers test project #1 only
+  (see below).
 - **`specs/`** (repo root) — reorganized 2026-08-22 into
   `specs/tier-0-smoke-test/consulting-firm.json` (the original spec, 2
   successful runs so far — see `container-tests/TEST-LOG.md` — kept as a
@@ -143,16 +156,14 @@ dictated by it in isolation. At T1, the remaining candidates are
 
 ## Explicitly NOT built yet
 
-- **31 of 39 planned agents.** Still missing: 3 of 4 debugging agents
-  (`build-error-debugger`, `runtime-error-debugger`, `logic-debugger` —
-  `website-workflow.md` still defers those to Frontend Developer's own
-  self-debugging until they're written). Missing entirely: backend/
-  integration developer, all 9 dev advisors, UX/data-model/architecture
-  designers, session-logger/workflow-coordinator/stuck-detector/reporting,
-  and 6 of 7 validation agents (visual/performance/security/accessibility/
-  requirements-tracer). Also outstanding: splitting the single
-  `deployment-agent.md` into separate Deployment Planner / Deployment
-  Executor agents.
+- **27 of 39 planned agents.** Still missing: 2 of 4 debugging agents
+  (`runtime-error-debugger`, `logic-debugger` — `website-workflow.md` still
+  defers those to Frontend Developer's own self-debugging until they're
+  written). Missing entirely: backend/integration developer, all 9 dev
+  advisors, UX/data-model/architecture designers,
+  session-logger/workflow-coordinator/stuck-detector/reporting, and 5 of 7
+  validation agents (visual/security/accessibility/functional/
+  requirements-tracer).
 - **Test project specs #2–#5** (multi-page marketing site, portfolio+admin,
   SaaS app, community forum) — only #1 exists.
 - **Consistency reruns.** Test project #1 has now passed fully twice — once
@@ -188,12 +199,19 @@ dictated by it in isolation. At T1, the remaining candidates are
    correctly fixing a genuinely new bug (Lighthouse/Chrome tracing failure
    from the container's small `/dev/shm`) entirely on its own. See
    `container-tests/TEST-LOG.md`, "Run 2."
-7. **Next:** run the 2 new spec variants (`artisan-bakery.json`,
-   `fitness-studio.json`) — per the updated Phase C interpretation
-   (`container-tests/TESTING-CONVENTIONS.md`), that's what completes test
-   project #1's 3 required runs, not 3x the same spec. Or move on to test
-   project #2 — user's call.
-8. Continue through test projects #3–#5, adding agents as each one's
+7. ~~Write the remaining T1 agents~~ — **done 2026-08-22**:
+   `deployment-planner`, `deployment-executor`, `build-error-debugger`,
+   `performance-testing`. T1 is now fully built (11 of 11). None of these
+   4 have actually been run yet, though — written but unverified.
+8. **Next:** run the 3 `specs/tier-1-simple-static-page/` variants
+   (`artisan-bakery.json`, `fitness-studio.json`, `photography-studio.json`)
+   — this both completes test project #1's 3 required runs (per
+   `container-tests/TESTING-CONVENTIONS.md`, not 3x the same spec) and is
+   the first real exercise of all 4 new agents, especially
+   `deployment-planner`→`frontend-developer`'s new hand-off and
+   `photography-studio.json`'s deliberate performance stress against
+   `performance-testing`.
+9. Continue through test projects #3–#5, adding agents as each one's
    requirements demand them (auth, database/CRUD, search) — build agents
    against real, encountered need rather than writing all remaining agents
    speculatively.
