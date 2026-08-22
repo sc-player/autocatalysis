@@ -80,9 +80,15 @@ docker compose run --rm dev bash
 # Inside the container — use claude-run, not claude directly, so
 # CLAUDE_AUTH_TOKEN gets routed to the right auth env var (see
 # container/bin/claude-run.sh). Don't add --bare: it strictly requires
-# ANTHROPIC_API_KEY and never reads an OAuth token.
-claude-run --bg \
-  --system-prompt "Execute the website workflow for the project at /workspace/.spec.json" \
+# ANTHROPIC_API_KEY and never reads an OAuth token. Don't add --bg either:
+# it returns immediately after spawning a detached process, and
+# `docker compose run --rm` tears the container down as soon as its
+# foreground command exits — killing the detached agent mid-work. Use
+# plain -p (synchronous, blocks until actually done) instead; background
+# the whole `docker compose run` at the shell level if you want this to
+# not block your terminal. See container-tests/run-full-workflow.sh.
+claude-run -p "Execute the website workflow for the project at /workspace/.spec.json" \
+  --mcp-config /mcp/mcp-config.json \
   --add-dir /workspace --add-dir /agents --add-dir /workflows
 ```
 

@@ -1,0 +1,40 @@
+{
+  "project_id": "test-simple-static-page-fitness",
+  "project_type": "website",
+  "requirements": {
+    "description": "A single-page homepage for a boutique fitness studio, with a hero section, a features section highlighting class types, a membership pricing section, a call-to-action to book a trial class, and a contact form for membership inquiries (no database).",
+    "pages": [
+      {
+        "name": "Home",
+        "path": "/",
+        "sections": ["Hero", "Features", "Pricing", "CTA", "ContactForm"]
+      },
+      {
+        "name": "Spec Verification",
+        "path": "/spec-input",
+        "sections": ["RawSpecDump"]
+      }
+    ],
+    "design_preferences": {
+      "tone": "bold, energetic, motivating",
+      "brand_colors": null,
+      "references": "Aesthetic like a modern boutique fitness brand (think Peloton or Barry's) — high contrast, bold sans-serif type, strong action-oriented imagery over soft/pastel styling"
+    }
+  },
+  "acceptance_criteria": [
+    "Homepage loads at / and renders without console errors",
+    "Hero section displays a headline, subheadline, and a primary call-to-action button",
+    "Features section displays at least 5 class/feature items, each with a title and short description",
+    "Pricing section displays at least 2 membership tiers, each with a name, price, and short list of what's included",
+    "CTA section displays a secondary call-to-action distinct from the hero's",
+    "Contact form has fields for name, email, and message, with client-side validation on required fields",
+    "Submitting the contact form sends an email notification (or, if no email provider is configured, clearly logs the submission and shows a success message to the user)",
+    "Page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": {
+    "business_name": "Ignite Fitness Studio",
+    "contact_email": "hello@ignitefitness.example"
+  }
+}

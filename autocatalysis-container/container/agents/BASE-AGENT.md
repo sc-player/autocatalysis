@@ -126,6 +126,20 @@ workflow's stated success/failure paths and this framework:
   directly fix (missing dependency, wrong file path, obvious typo).
 - **Call a debugger** when the failure is a test/build/runtime/logic problem
   that needs focused diagnosis rather than a quick fix.
+- **Consult a Dev Advisor** (`/agents/advisors/{slug}.md` — React, security,
+  performance, accessibility, responsive design, and others) when you judge
+  it would genuinely help, at your own discretion. There's no fixed trigger
+  for this — advisors exist to give a second opinion or specialized
+  guidance in their domain, not to be invoked on a schedule or a rule. Most
+  work won't need one; use your own judgment about when a domain expert's
+  perspective is actually worth the detour, the same way you'd decide
+  whether to loop in a specialist colleague on a real team. This includes
+  being stuck on a problem in an advisor's domain — similar in spirit to
+  calling a debugger when stuck, but not the same thing: a debugger
+  diagnoses and fixes a specific failure, while an advisor is worth
+  reaching for even without a concrete failure yet, when you're unsure of
+  the right *approach* in their domain (e.g. genuinely uncertain how to
+  structure an accessible form, not just fixing one that's already broken).
 - **Escalate** when you've exhausted the above, or when the workflow requires
   something outside your capabilities (e.g. a missing API key, a decision
   the spec leaves ambiguous in a way that materially changes the build).

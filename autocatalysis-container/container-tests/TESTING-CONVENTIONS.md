@@ -1,0 +1,118 @@
+# Testing Conventions
+
+Conventions for how test projects (under `../../specs/`) are authored,
+distinct from the actual container/agent implementation. Agent instructions
+should never need to know a build is a "test" — every convention here works
+by being a normal spec requirement, indistinguishable from any other page a
+customer might ask for. Real customer specs simply won't include it.
+
+## Input verification page
+
+**Testing only — a spec-authoring convention, not an agent capability.**
+Every test spec should include, as an ordinary page requirement (in
+`requirements.pages`, same as any other page), a page that renders the full
+spec JSON so a human can directly compare the live site against its input
+without digging through logs.
+
+**How:** add a page to the spec like any other, e.g.:
+```json
+{
+  "name": "Spec Verification",
+  "path": "/spec-input",
+  "sections": ["RawSpecDump"]
+}
+```
+and an acceptance criterion describing it, e.g.: *"A page at `/spec-input`
+renders the complete project spec JSON exactly as provided; it does not
+need to be linked from site navigation, just reachable by URL."*
+
+That's it — no flag, no testing-mode field, no agent file needs to change.
+`frontend-developer` already implements every page listed in the spec; this
+is just one more page requirement like any other.
+
+All current and future test specs under `../../specs/` should include this.
+
+## Spec variety within a test tier
+
+**Every test tier gets 3 distinct spec variants, not just 3 identical
+reruns.** `plans/step-1/testing-plan.md`'s Phase C calls for running each
+test project 3 times "for consistency" — but running the exact same spec
+3 times only proves the pipeline is *repeatable*, not that it *generalizes*.
+A pipeline can look perfectly consistent while actually being overfit to
+one specific spec's wording, structure, or content.
+
+**How:** each tier gets its own subfolder — `specs/{tier-name}/` — holding
+3 spec variants with the *same structural complexity* (same rough page
+count, section types, acceptance-criteria shape) but genuinely different
+content: different business type, tone, and at least one deliberately
+varied field per variant (e.g. explicit `brand_colors` vs. `null`, a higher
+item count than the "at least N" minimum, `customer_info` populated vs.
+`null`). The goal is to exercise paths a single fixed spec never would.
+
+## Tier 0 vs. Tier 1 within "Simple Static Page"
+
+**`specs/tier-0-smoke-test/`** holds one spec (`consulting-firm.json`) kept
+separate as a minimal, already-proven pipeline sanity check — the thing to
+run first when validating a container/agent change, not meant to exercise
+T1's full agent roster. **`specs/tier-1-simple-static-page/`** holds the 3
+variants meant to actually exercise T1 (per `IMPLEMENTATION-STATUS.md`'s
+tier-mapping table). This split lives *within* the "Simple Static Page"
+project type — it is not a 6th tier alongside T1–T5.
+
+**Example — `specs/tier-1-simple-static-page/`:** audited against what
+`visual-designer.md` actually reads (`design_preferences`: brand colors,
+tone, references) and what `test-writer`/`frontend-developer` have to
+build (the spec's `pages[].sections`), not just varied arbitrarily:
+- `artisan-bakery.json` — warm/cozy tone, explicit `brand_colors` (tests
+  the "spec provides colors" path), adds a `Testimonials` section (a
+  component type `consulting-firm.json`, the T0 control, never requires).
+- `fitness-studio.json` — bold/energetic tone, no brand colors but an
+  explicit `references` field (tests the one `design_preferences` field
+  the others never use), adds a `Pricing` section, 5 features (scaling
+  past the minimum), `customer_info` populated.
+- `photography-studio.json` — elegant/minimal tone, explicit `brand_colors`,
+  adds a `Gallery` section with real image assets (genuine performance
+  stress, not just text/CSS) and a stricter Lighthouse bar (95 instead of
+  90) — specifically closing the gap that `Performance Expert`/
+  `Performance Testing` had never been given real work to do across the
+  other variants, where Lighthouse always passed comfortably.
+
+Together the 3 variants exercise every field `visual-designer.md` reads
+(`brand_colors` present/absent, `tone` always different, `references`
+present/absent), give `test-writer`/`frontend-developer` 3 distinct
+component sets to build instead of reworded text for identical structure,
+and put real performance pressure on the pipeline for the first time.
+
+Consistency testing (Phase C's "run 3x") means: run all 3 variants within
+a tier, not the same variant 3 times. If you want *both* generalization and
+repeatability confidence, running each variant more than once is fine — just
+don't treat 3 runs of one variant as equivalent to testing 3 variants.
+
+## Testing Dev Advisors: two separate concerns, not one
+
+Dev Advisors (`/agents/advisors/`) are consulted organically, at another
+agent's discretion (see `BASE-AGENT.md`'s Decision-Making Framework) —
+deliberately no fixed trigger condition, so there's no spec field or
+workflow hook to point at and say "this exercises the advisor." A
+performance-heavy spec like `photography-studio.json` can only increase
+the odds of a real performance problem occurring; it can't make anything
+consult `Performance Expert`, because whether to consult one is left
+entirely to the calling agent's own judgment. That means testing an
+advisor is genuinely two different questions, not one:
+
+1. **Does the advisor agent itself work correctly when invoked?** Test this
+   directly and deliberately, the same way as any other agent — via
+   `container-tests/run-single-agent.sh advisors/{slug}`, feeding it a
+   scenario in the workspace that matches its domain. This validates the
+   advisor's own instructions/judgment in isolation, independent of whether
+   anything would ever organically call it.
+2. **Does the *system* organically reach for advisors when it should?**
+   This is a property of the full autonomous workflow, not of any single
+   agent — and can't be forced by spec design. Test it by running full
+   workflows (`container-tests/run-full-workflow.sh`) across a variety of
+   specs and *observing* whether/when Claude chooses to consult an advisor,
+   rather than engineering a spec to guarantee it does. A workflow that
+   never once reaches for an advisor across many varied runs is itself a
+   real finding — either the "organic discovery" framing isn't working, or
+   the situations it's meant for haven't come up yet — not something to
+   paper over with an explicit trigger rule.

@@ -7,7 +7,7 @@
 #
 # Requires: docker compose build already run, .env has a valid
 # CLAUDE_AUTH_TOKEN, and workspace/.spec.json holds the project spec to test
-# against (copy one from ../specs/ first).
+# against (copy one from ../specs/{tier}/*.json first).
 #
 # Uses --allowedTools scoped to exactly the MCP tools this project's agents
 # use, rather than --permission-mode bypassPermissions — narrower, and

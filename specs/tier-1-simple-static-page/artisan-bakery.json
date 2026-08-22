@@ -1,0 +1,36 @@
+{
+  "project_id": "test-simple-static-page-bakery",
+  "project_type": "website",
+  "requirements": {
+    "description": "A single-page homepage for a small artisan bakery, with a hero section, a features section highlighting bestselling products, a customer testimonials section, a call-to-action to visit or order, and a contact form for catering inquiries (no database).",
+    "pages": [
+      {
+        "name": "Home",
+        "path": "/",
+        "sections": ["Hero", "Features", "Testimonials", "CTA", "ContactForm"]
+      },
+      {
+        "name": "Spec Verification",
+        "path": "/spec-input",
+        "sections": ["RawSpecDump"]
+      }
+    ],
+    "design_preferences": {
+      "tone": "warm, cozy, inviting",
+      "brand_colors": { "primary": "#8B4513", "accent": "#D2691E" }
+    }
+  },
+  "acceptance_criteria": [
+    "Homepage loads at / and renders without console errors",
+    "Hero section displays a headline, subheadline, and a primary call-to-action button",
+    "Features section displays at least 3 product items, each with a title and short description",
+    "Testimonials section displays at least 2 customer quotes, each with the customer's name",
+    "CTA section displays a secondary call-to-action distinct from the hero's",
+    "Contact form has fields for name, email, and message, with client-side validation on required fields",
+    "Submitting the contact form sends an email notification (or, if no email provider is configured, clearly logs the submission and shows a success message to the user)",
+    "Page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}

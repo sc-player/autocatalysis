@@ -289,9 +289,26 @@ server.tool(
 
 // --- File operation tools (operate on the container filesystem directly) -----
 
+// Long-running autonomous sessions call execute_command many times across
+// many agents in one continuous conversation (npm installs, test runs,
+// builds...) — returning full, unbounded output every time burns context
+// fast for little benefit, since what actually matters is usually "did it
+// work, and if not, why" rather than every line. Keep head (what the
+// command was doing) + tail (where results/errors usually land) and note
+// what was cut, rather than truncating blindly from one end.
+const MAX_COMMAND_OUTPUT_CHARS = Number(process.env.MAX_COMMAND_OUTPUT_CHARS) || 8000;
+
+function capOutput(text, maxChars = MAX_COMMAND_OUTPUT_CHARS) {
+  if (!text || text.length <= maxChars) return text;
+  const headChars = Math.floor(maxChars * 0.25);
+  const tailChars = maxChars - headChars;
+  const omitted = text.length - maxChars;
+  return `${text.slice(0, headChars)}\n\n... [${omitted} more characters omitted] ...\n\n${text.slice(-tailChars)}`;
+}
+
 server.tool(
   "execute_command",
-  "Run a bash command in the project workspace. Returns stdout, stderr, and exit code.",
+  "Run a bash command in the project workspace. Returns stdout, stderr, and exit code. Output over ~8000 characters is truncated (head + tail kept) to avoid burning context on long-running sessions.",
   { command: z.string() },
   async ({ command }) => {
     try {
@@ -299,12 +316,12 @@ server.tool(
         cwd: WORKSPACE_DIR,
         maxBuffer: 10 * 1024 * 1024,
       });
-      return textResult({ exitCode: 0, stdout, stderr });
+      return textResult({ exitCode: 0, stdout: capOutput(stdout), stderr: capOutput(stderr) });
     } catch (err) {
       return textResult({
         exitCode: err.code ?? 1,
-        stdout: err.stdout ?? "",
-        stderr: err.stderr ?? String(err.message ?? err),
+        stdout: capOutput(err.stdout ?? ""),
+        stderr: capOutput(err.stderr ?? String(err.message ?? err)),
       });
     }
   }

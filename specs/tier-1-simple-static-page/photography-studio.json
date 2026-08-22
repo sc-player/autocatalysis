@@ -1,0 +1,36 @@
+{
+  "project_id": "test-simple-static-page-photography",
+  "project_type": "website",
+  "requirements": {
+    "description": "A single-page homepage for a freelance photography studio, with a hero section, an image gallery showcasing recent work, a features section describing shoot packages, a call-to-action to book a session, and a contact form for booking inquiries (no database).",
+    "pages": [
+      {
+        "name": "Home",
+        "path": "/",
+        "sections": ["Hero", "Gallery", "Features", "CTA", "ContactForm"]
+      },
+      {
+        "name": "Spec Verification",
+        "path": "/spec-input",
+        "sections": ["RawSpecDump"]
+      }
+    ],
+    "design_preferences": {
+      "tone": "elegant, minimal, image-forward — let the photography be the focus, not the UI",
+      "brand_colors": { "primary": "#1A1A1A", "accent": "#C9A876" }
+    }
+  },
+  "acceptance_criteria": [
+    "Homepage loads at / and renders without console errors",
+    "Hero section displays a headline, subheadline, and a primary call-to-action button",
+    "Gallery section displays at least 6 images in a responsive grid, each with descriptive alt text",
+    "Features section displays at least 3 shoot package items, each with a title and short description",
+    "CTA section displays a secondary call-to-action distinct from the hero's",
+    "Contact form has fields for name, email, and message, with client-side validation on required fields",
+    "Submitting the contact form sends an email notification (or, if no email provider is configured, clearly logs the submission and shows a success message to the user)",
+    "Page is responsive with no layout breakage at 375px, 768px, and 1920px widths, including the image grid reflowing appropriately",
+    "Lighthouse performance and accessibility scores are both above 95 — a stricter bar than usual specifically because the image gallery makes performance genuinely harder to get right (lazy loading, sizing, format all matter here)",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}

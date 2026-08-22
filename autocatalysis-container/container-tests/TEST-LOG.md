@@ -7,7 +7,12 @@ see `../../plans/step-1/testing-plan.md` and the architecture discussion in
 project notes for why this is a stricter test than the real continuous-session
 autonomous run).
 
-**Spec under test:** `../../specs/simple-static-page.json`
+**Spec under test:** `../../specs/simple-static-page.json` at the time —
+path is now `../../specs/tier-0-smoke-test/consulting-firm.json` after two
+reorgs (2026-08-22): first into per-tier variant folders, then split further
+into a T0 smoke-test spec (this one) vs. T1 specs actually designed to
+exercise T1's agent roster. Same file content throughout, just relocated.
+See `TESTING-CONVENTIONS.md`, "Tier 0 vs. Tier 1 within Simple Static Page."
 **Started:** 2026-08-21 (autonomous session, unattended)
 
 Each entry below is written immediately after that agent's run completes, in
@@ -308,5 +313,63 @@ implicit (whole-session coordination) — not separately tested here.
 2 more times for consistency before test project #1 is considered fully
 validated. Next: test project #2 (multi-page marketing site), or the
 consistency reruns — user's call.
+
+---
+
+## Run 2: Full autonomous unattended run — PASS, zero manual intervention
+
+**The real target design, finally exercised.** Everything above was me
+manually invoking one agent at a time via `container-tests/run-single-agent.sh`
+(separate `claude -p` process per agent). This run instead used the new
+`container-tests/run-full-workflow.sh`: one continuous session, given only
+`/workflows/website-workflow.md` and told to self-orchestrate the entire
+6-step sequence autonomously. Preceded by two changes made specifically to
+de-risk this: (1) `execute_command` output capped at ~8000 chars (head+tail)
+to control context growth across a long multi-agent session, verified with
+a standalone truncation check; (2) archived the prior manual-chain run's
+workspace to `../../../autocatalysis-runs/` and started this run from a
+genuinely blank workspace, so this is a real test of full-sequence
+orchestration, not resumption of already-completed work. Also fixed:
+`README.md`'s example command used `--bg`, which would have killed the run
+the moment it returned (since `docker compose run --rm` tears the container
+down as soon as its foreground process exits) — switched to plain `-p`.
+
+**Result: all 6 steps completed, zero failures, zero escalations, zero
+manual intervention.** `environment-validator` → `visual-designer` →
+`test-writer` → `frontend-developer` → `e2e-testing` → `deployment-agent`,
+all `agentCompleted`, no debugger agent needed.
+
+**A genuinely new bug, found and fixed correctly, unprompted:**
+`frontend-developer` hit `lighthouse.spec.ts` scoring performance 0.
+Isolated repro (running the Lighthouse CLI by hand) proved this was
+`NO_TRACING_STARTED` — a Chrome tracing failure caused by the container's
+`/dev/shm` being only 64MB (a known Docker+Chrome issue), not an actually
+slow page (accessibility scored 100 the whole time). Fixed by adding
+`--disable-dev-shm-usage` to the Lighthouse Chrome flags, *and* added an
+explicit `runtimeError` assertion so this fails loudly instead of silently
+reporting a misleading low score if it recurs elsewhere. Re-verified
+manually before committing: performance 0.98, accessibility 1.0, no error.
+
+**The new `/spec-input` testing convention worked exactly as designed:**
+`test-writer` wrote a test for it (from the spec's own acceptance criterion,
+no special-casing needed) and `frontend-developer` built it as an ordinary
+page (from the spec's own page list). **Verified independently, live:**
+`curl` to `/spec-input` on the production URL returns 200 and contains the
+real spec content (`test-simple-static-page`). Confirms the whole point of
+this convention — no agent file needed to know about "testing mode" for it
+to work; it was indistinguishable from any other page requirement.
+
+**Deployed to the same production URL as Run 1** (same Vercel project name,
+`--prod` promotes the new build to the existing alias — expected, not a
+bug): https://workspace-wine-omega-70.vercel.app — verified both `/` and
+`/spec-input` return 200 with live, current content.
+
+**Open question this raises:** the `/dev/shm` size issue could in principle
+affect other Chrome-based tooling in this container beyond Lighthouse
+(Playwright's own browser launches didn't hit it here, but might under
+different load). Worth considering `shm_size: 1gb` in `docker-compose.yml`
+as a container-level root-cause fix later, matching how we fixed `apt-get`
+and Chromium's path — not urgent since the agent's own fix already works
+and fails loudly if it recurs.
 
 ---

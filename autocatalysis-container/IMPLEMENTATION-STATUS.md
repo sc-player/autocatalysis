@@ -13,26 +13,81 @@ obvious what's real vs. still to do.
 exists). ❌ = not yet. Source of the 39-agent list:
 `plans/step-1/AGENT-LIST.md`. Update this table whenever an agent is added.
 
-| Category (planned) | | | | | | | | | |
-|---|---|---|---|---|---|---|---|---|---|
-| **Infrastructure (6)** | Environment Validator ✅ | OS Troubleshooter ❌ | Dependency Resolver ❌ | Process Manager ❌ | Deployment Planner ❌* | Deployment Executor ❌* | | | |
-| **Develop (4)** | Test Writer ✅ | Frontend Developer ✅ | Backend Developer ❌ | Integration Developer ❌ | | | | | |
-| **Dev Advisors (9)** | Node.js Expert ❌ | React Expert ❌ | TypeScript Expert ❌ | SQL Expert ❌ | Responsive Design Expert ❌ | Security Expert ❌ | Performance Expert ❌ | Accessibility Expert ❌ | API Design Expert ❌ |
-| **Debugging (4)** | Test Failure Debugger ✅ | Build Error Debugger ❌ | Runtime Error Debugger ❌ | Logic Debugger ❌ | | | | | |
-| **Design (4)** | Visual Designer ✅ | UX Designer ❌ | Data Model Designer ❌ | Architecture Designer ❌ | | | | | |
-| **Management (5)** | Project Manager ✅ | Session Logger ❌ | Workflow Coordinator ❌ | Stuck Detector ❌ | Reporting ❌ | | | | |
-| **Validation (7)** | Functional Testing ❌ | E2E Testing ✅ | Visual Validation ❌ | Performance Testing ❌ | Security Audit ❌ | Accessibility Testing ❌ | Requirements Tracer ❌ | | |
+Each cell also carries **T1–T5**: the tier (`plans/step-1/testing-plan.md`'s
+5 test projects — T1 Simple Static Page, T2 Multi-Page Marketing Site, T3
+Portfolio+Admin, T4 Simple SaaS App, T5 Community/Forum) where that agent's
+role is genuinely likely to get *exercised*, not just where it's technically
+possible to build it. **Not the same thing as `specs/tier-0-smoke-test/` vs.
+`specs/tier-1-simple-static-page/`** below — that's a split *within* T1
+(a minimal pipeline sanity check vs. specs meant to actually exercise T1's
+agent roster), not a 6th entry in this 5-tier ladder.
+
+Revised 2026-08-22: an earlier pass tagged 28 of 39
+agents T1, which crammed almost everything into the simplest tier with no
+real chance most of them would ever actually trigger there — advisory and
+deep-dive agents especially only earn real exercise once their domain has
+real stakes. Revised again 2026-08-22: all 9 Dev Advisors moved to T5.
+Unlike agents such as `Backend Developer` (genuinely needs a database to
+exist), advisor consultation is judgment-based, not tier-gated — see
+`BASE-AGENT.md`'s Decision-Making Framework, "Consult a Dev Advisor," and
+`container-tests/TESTING-CONVENTIONS.md`, "Testing Dev Advisors." Nothing
+is lost by batching them at T5: it doesn't reset complexity, it accumulates
+everything from T1–T4, so every advisor's domain still has real material to
+work with there. Current spread: **T1: 11, T2: 6, T3: 6, T4: 3, T5: 13.**
+
+| Category (planned)     |                            |                               |                             |                            |                          |                        |                          |                   |                        |
+|------------------------|----------------------------|-------------------------------|-----------------------------|----------------------------|--------------------------|------------------------|--------------------------|-------------------|------------------------|
+| **Infrastructure (6)** | Environment Validator T1 ✅ | Deployment Planner T1 ❌*      | Deployment Executor T1 ❌*   | Process Manager T2 ❌       | Dependency Resolver T5 ❌ | OS Troubleshooter T5 ❌ |                          |                   |                        |
+| **Develop (4)**        | Test Writer T1 ✅           | Frontend Developer T1 ✅       | Integration Developer T2 ❌  | Backend Developer T3 ❌     |                          |                        |                          |                   |                        |
+| **Dev Advisors (9)**   | Performance Expert T5 ❌    | Responsive Design Expert T5 ❌ | Accessibility Expert T5 ❌   | Node.js Expert T5 ❌        | Security Expert T5 ❌     | SQL Expert T5 ❌        | API Design Expert T5 ❌   | React Expert T5 ❌ | TypeScript Expert T5 ❌ |
+| **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ❌     | Runtime Error Debugger T2 ❌ | Logic Debugger T3 ❌        |                          |                        |                          |                   |                        |
+| **Design (4)**         | Visual Designer T1 ✅       | UX Designer T2 ❌              | Data Model Designer T3 ❌    | Architecture Designer T3 ❌ |                          |                        |                          |                   |                        |
+| **Management (5)**     | Project Manager T1 ✅       | Session Logger T4 ❌           | Workflow Coordinator T4 ❌   | Stuck Detector T4 ❌        | Reporting T5 ❌           |                        |                          |                   |                        |
+| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ❌      | Visual Validation T2 ❌      | Accessibility Testing T2 ❌ | Functional Testing T3 ❌  | Security Audit T3 ❌    | Requirements Tracer T5 ❌ |                   |                        |
 
 \* `infrastructure/deployment-agent.md` exists as a single combined agent
 covering both roles informally — not yet split into the two planned agents,
 so both are marked ❌ here for accuracy. See `plans/step-1/agent-library-spec.md`'s
 note on this.
 
+**T5 agents:** `Dependency Resolver`, `OS Troubleshooter`, `Reporting`,
+`Requirements Tracer` — none of these have been needed *in-workflow* even
+once so far (the one real OS-level issue we hit, the `apt-get`/`needrestart`
+hang, was fixed externally in the `Dockerfile`, not by an agent), so pushing
+them to the tier with the most moving parts gives them the best real chance
+of actually triggering, rather than sitting unused at T1 indefinitely.
+**Plus all 9 Dev Advisors** — confirmed zero of them built yet, and zero
+references to any advisor anywhere in the built agents (`grep`-checked).
+Consulting one is a judgment call at another agent's discretion (no fixed
+trigger — see `BASE-AGENT.md`), so there's no spec design that can force
+their use, only increase the odds a relevant situation comes up. T5 batches
+them together rather than spreading them thin across T1–T4, since by T5
+every domain they cover already coexists.
+
+**Closer judgment calls, worth a second opinion:**
+- `Backend Developer` → T3, not T1, even though `frontend-developer` already
+  writes real server-side code at T1 (the `/api/contact` route — see the
+  contact-form discussion above). The call: a single route folded into
+  Frontend Developer's own work doesn't yet justify a *separate* agent;
+  real CRUD + database access at T3 is where the concerns genuinely diverge.
+- `Integration Developer` → T2, not T1, on the reasoning that a marketing
+  site's newsletter signup / analytics embeds are a more natural first real
+  integration than completing T1's already-present (but unconfigured) email
+  hook — but that hook could just as easily justify T1 if we wrote a spec
+  variant with real email credentials.
+- `Session Logger` / `Workflow Coordinator` / `Stuck Detector` → T4, on the
+  reasoning that dedicated coordination/logging discipline only earns its
+  keep once a workflow is complex enough (more steps, more branches, longer
+  sessions) that ad-hoc `eventLogged` calls plus one Claude session aren't
+  enough. `Reporting` pushed one further, to T5, since a genuinely
+  comprehensive final report matters most at max complexity. All four are
+  genuinely arguable as tier-agnostic and buildable any time.
+
 **What to build next** is generally: whatever the current test run actually
-needs (see `container-tests/TEST-LOG.md`) — not this table in isolation.
-The 3 remaining Debugging agents are the next likely real need, since
-`website-workflow.md` already routes to them on Frontend Developer failures
-that aren't test-authoring bugs.
+needs (see `container-tests/TEST-LOG.md`), informed by this table — not
+dictated by it in isolation. At T1, the remaining candidates are
+`Build Error Debugger`, `Performance Testing`, and finishing the
+`Deployment Planner`/`Executor` split.
 
 ---
 
@@ -72,8 +127,15 @@ that aren't test-authoring bugs.
 - **`container/workflows/website-workflow.md`** — Wires the 7 priority
   agents into a sequence, plus `test-failure-debugger` on the error path,
   covering test project #1 only (see below).
-- **`specs/simple-static-page.json`** (repo root) — Test project #1, "Simple
-  Static Page", spec'd out and ready to run once the container builds.
+- **`specs/`** (repo root) — reorganized 2026-08-22 into
+  `specs/tier-0-smoke-test/consulting-firm.json` (the original spec, 2
+  successful runs so far — see `container-tests/TEST-LOG.md` — kept as a
+  pure pipeline sanity check, not meant to exercise the full T1 agent
+  roster) and `specs/tier-1-simple-static-page/` (3 variants designed to
+  actually exercise T1's agents — `artisan-bakery.json`,
+  `fitness-studio.json`, `photography-studio.json`; none run yet). See
+  `container-tests/TESTING-CONVENTIONS.md`, "Spec variety within a test
+  tier," for the reasoning.
 - **`container-tests/run-single-agent.sh`** — Reusable Phase A test runner:
   `./container-tests/run-single-agent.sh infrastructure/environment-validator`
   runs one agent standalone against the live MCP server via `claude-run`,
@@ -93,18 +155,11 @@ that aren't test-authoring bugs.
   Executor agents.
 - **Test project specs #2–#5** (multi-page marketing site, portfolio+admin,
   SaaS app, community forum) — only #1 exists.
-- **Consistency reruns.** Test project #1 passed fully once, chained
-  through individual agent invocations (see
-  `container-tests/TEST-LOG.md`). `plans/step-1/testing-plan.md`'s Phase C
-  calls for 3 total runs before considering a test project fully validated
-  — only 1 done so far.
-- **A real unattended run.** Everything so far was me manually invoking one
-  agent at a time in sequence. Nobody has yet handed `claude-run --bg` the
-  workflow file itself and let Claude self-orchestrate all steps
-  autonomously in one continuous session, which is the actual target
-  design (see `BASE-AGENT.md` — "there is no separate orchestrator
-  process"). The manual chain was deliberately stricter (separate
-  processes per agent, no shared conversation) to de-risk this first.
+- **Consistency reruns.** Test project #1 has now passed fully twice — once
+  manually chained (Run 1), once as a full autonomous unattended run (Run
+  2, see below) — both in `container-tests/TEST-LOG.md`.
+  `plans/step-1/testing-plan.md`'s Phase C calls for 3 total runs before
+  considering a test project fully validated — 2 of 3 done.
 
 ## Recommended next steps, in order
 
@@ -126,11 +181,19 @@ that aren't test-authoring bugs.
    infra bugs found and fixed along the way). Done as a manual chain
    (separate `claude -p` invocation per agent), not yet as one unattended
    autonomous session.
-6. **Next:** either (a) rerun test project #1 two more times via a real
-   unattended `claude-run --bg` session reading `website-workflow.md`
-   directly (the actual target design, and the Phase C consistency
-   requirement), or (b) move on to test project #2's spec — user's call.
-7. Continue through test projects #3–#5, adding agents as each one's
+6. ~~Run a real unattended autonomous session (not a manual chain)~~ —
+   **done 2026-08-22**: `container-tests/run-full-workflow.sh`, one
+   continuous session given only the workflow file, self-orchestrated all
+   6 steps with **zero manual intervention** — including finding and
+   correctly fixing a genuinely new bug (Lighthouse/Chrome tracing failure
+   from the container's small `/dev/shm`) entirely on its own. See
+   `container-tests/TEST-LOG.md`, "Run 2."
+7. **Next:** run the 2 new spec variants (`artisan-bakery.json`,
+   `fitness-studio.json`) — per the updated Phase C interpretation
+   (`container-tests/TESTING-CONVENTIONS.md`), that's what completes test
+   project #1's 3 required runs, not 3x the same spec. Or move on to test
+   project #2 — user's call.
+8. Continue through test projects #3–#5, adding agents as each one's
    requirements demand them (auth, database/CRUD, search) — build agents
    against real, encountered need rather than writing all remaining agents
    speculatively.

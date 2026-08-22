@@ -8,6 +8,11 @@
         "name": "Home",
         "path": "/",
         "sections": ["Hero", "Features", "CTA", "ContactForm"]
+      },
+      {
+        "name": "Spec Verification",
+        "path": "/spec-input",
+        "sections": ["RawSpecDump"]
       }
     ],
     "design_preferences": {
@@ -23,7 +28,8 @@
     "Contact form has fields for name, email, and message, with client-side validation on required fields",
     "Submitting the contact form sends an email notification (or, if no email provider is configured, clearly logs the submission and shows a success message to the user)",
     "Page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
-    "Lighthouse performance and accessibility scores are both above 90"
+    "Lighthouse performance and accessibility scores are both above 90",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
   ],
   "customer_info": null
 }
