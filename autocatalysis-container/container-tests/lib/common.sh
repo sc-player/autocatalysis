@@ -2,7 +2,7 @@
 # Shared setup for container-tests/run-*.sh launcher scripts. Source this,
 # don't execute it directly: `source "$(dirname "$0")/lib/common.sh"`.
 
-export ALLOWED_TOOLS="mcp__project-state__agentStarted,mcp__project-state__getProjectSpec,mcp__project-state__getProjectState,mcp__project-state__getPreviousAgentOutput,mcp__project-state__execute_command,mcp__project-state__read_file,mcp__project-state__write_file,mcp__project-state__git_commit,mcp__project-state__list_files,mcp__project-state__eventLogged,mcp__project-state__progressUpdated,mcp__project-state__agentCompleted,mcp__project-state__agentFailed,mcp__project-state__requestEscalation"
+export ALLOWED_TOOLS="mcp__project-state__agentStarted,mcp__project-state__getProjectSpec,mcp__project-state__getProjectState,mcp__project-state__getPreviousAgentOutput,mcp__project-state__execute_command,mcp__project-state__set_env_var,mcp__project-state__read_file,mcp__project-state__write_file,mcp__project-state__git_commit,mcp__project-state__list_files,mcp__project-state__eventLogged,mcp__project-state__progressUpdated,mcp__project-state__agentCompleted,mcp__project-state__agentFailed,mcp__project-state__requestEscalation"
 
 # container/mcp/ is bind-mounted from the host (docker-compose.yml), not baked
 # into the image, so its node_modules must exist on the host filesystem. It's

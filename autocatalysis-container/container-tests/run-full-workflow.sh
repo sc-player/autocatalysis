@@ -15,7 +15,11 @@
 # build (copy one from ../specs/{tier}/*.json first — this script does NOT
 # reset or seed the workspace for you, since whether to start fresh or
 # resume is a real decision, not a default). MCP server dependencies
-# (container/mcp/node_modules) are installed automatically if missing.
+# (container/mcp/node_modules) are installed automatically if missing. If
+# .env also has NEON_API_KEY/NEON_PROJECT_ID, deployment-planner provisions a
+# fresh isolated Neon branch for this run itself, mid-workflow (see
+# container/agents/infrastructure/deployment-planner.md) — this script stays
+# a plain test harness that just kicks off the workflow.
 #
 # Deliberately does NOT use `claude-run --bg`: --bg returns immediately
 # after spawning a detached process, and `docker compose run --rm` tears

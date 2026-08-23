@@ -40,12 +40,37 @@ may turn out not worth doing on review.
   Validation was (that sweep found 3 genuinely duplicated patterns before
   any file was written) — do that check first rather than assuming the
   parallel holds.
-- **T3 testing against the same real database accumulates state across
-  runs.** Only `reset-workspace.sh`'s local-only reset happens between
-  attempts; the actual Neon database doesn't get reset. Resolved gracefully
-  on the aldercrest retry (a schema mismatch from the hung first attempt),
-  but that's not guaranteed on a future run with bigger drift. Decide
-  whether T3 testing needs an actual "reset the database" step.
+- **Per-project deployment/database isolation — built and live-validated
+  (2026-08-23).** `deployment-executor.md` links to a Vercel project named
+  after the spec's `project_id` instead of the shared `workspace` default.
+  `deployment-planner.md`'s Step 4a provisions a fresh Neon branch the same
+  way, via a new `set_env_var` MCP tool that mutates the MCP server's own
+  long-lived `process.env` — every later `execute_command` call inherits it
+  (confirmed live: a probe session called `set_env_var` then
+  `execute_command("echo $VAR")` and got the new value back). Deliberately
+  agent-driven, not a launcher-script pre-flight step, so
+  `container-tests/*.sh` stay plain test harnesses that just kick off the
+  workflow. Live-verified through the real MCP protocol via
+  `run-single-agent.sh infrastructure/deployment-planner` against the
+  aldercrest T3 spec: it correctly detected `NEON_API_KEY`/`NEON_PROJECT_ID`,
+  provisioned a real branch, and pointed `DATABASE_URL` at it — branch
+  deleted afterward via Neon's API. Not yet exercised inside an actual full
+  `run-full-workflow.sh` run (still only isolated single-agent testing).
+  **No cleanup story exists** — every real run leaves its branch and Vercel
+  project behind; fine at current low volume, but will need a decision
+  (manual periodic sweep vs. an automated step) if run volume grows.
+  **Found and fixed a real contamination bug the same day**: Neon branches
+  are copy-on-write from whatever branch is named as `parent_id` at creation
+  time; Step 4a's first version didn't specify one, so it silently used the
+  project's default branch — which by then already had `Project`/
+  `_prisma_migrations` tables from the original (pre-isolation) aldercrest
+  run. Every "fresh" branch would have silently inherited that. Fixed by
+  creating a dedicated, permanently-empty `template` branch
+  (`br-winter-recipe-ayehnwta`) that Step 4a now explicitly parents every
+  new branch to, with a logged (not silent) fallback if `template` is ever
+  missing. **Keep `template` genuinely empty going forward** — nothing
+  should ever migrate schema onto it directly; its only job is being the
+  stable, clean parent every isolated branch copies from.
 - **Run the other 2 T3 spec variants** — `marlowe-finch-law-partners.json`
   (real FK relationship, rich-text XSS surface) and
   `salt-and-ember-supper-club.json` (independent resources, explicit

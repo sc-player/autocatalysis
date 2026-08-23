@@ -2,8 +2,9 @@
 /**
  * Autocatalysis — local MCP server (stdio transport, local-file state).
  *
- * Implements a 14-tool event-driven surface (5 event tools, 3 context tools,
- * 5 file-op tools, plus `requestEscalation`) against local JSON files. A
+ * Implements a 15-tool event-driven surface (5 event tools, 3 context tools,
+ * 6 file/process-op tools, plus `requestEscalation`) against local JSON
+ * files. A
  * future cloud deployment can keep the same tool contract and swap only what
  * each event-tool handler does internally (e.g. also call a remote API),
  * without agents needing to change. See ../README.md ("Design notes").
@@ -360,6 +361,34 @@ server.tool(
         stderr: capOutput(err.stderr ?? String(err.message ?? err)),
       });
     }
+  }
+);
+
+// Every execute_command call spawns a fresh child process via execAsync,
+// with no `env` option passed -- Node's child_process.exec inherits
+// process.env from the CALLING process (this MCP server, a single Node
+// process that stays alive for the whole session) fresh at call time, not
+// from a file or a shell variable. Mutating process.env here therefore
+// really does reach every later execute_command call in this same session
+// (including whatever Prisma CLI or the app itself does), unlike writing to
+// a workspace .env file (which nothing in this container automatically
+// sources) or exporting a shell variable (which dies with that call's
+// subshell -- see BASE-AGENT.md's "no state, including shell variables,
+// survives between calls"). Added 2026-08-23 so an agent (deployment-planner
+// provisioning a per-run Neon branch) can override a credential like
+// DATABASE_URL for the rest of its own session, without a host-level
+// launcher-script pre-flight step doing it instead -- see IMPLEMENTATION-
+// STATUS.md.
+server.tool(
+  "set_env_var",
+  "Set an environment variable for the rest of this session -- every later execute_command call (and anything it spawns, e.g. Prisma CLI, a dev server) will see the new value. Session-scoped only: not written to any file, doesn't survive a container restart. Use for a per-run credential/connection-string override (e.g. a freshly provisioned database branch's DATABASE_URL) that must reach real tooling, not just this MCP server's own bookkeeping.",
+  { name: z.string(), value: z.string() },
+  async ({ name, value }) => {
+    process.env[name] = value;
+    // Never log the value itself -- this exists specifically for
+    // connection strings/credentials.
+    await appendLog({ event_type: "env_var_set", message: `${name} set for the remainder of this session` });
+    return textResult({ ok: true, name });
   }
 );
 

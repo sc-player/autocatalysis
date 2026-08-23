@@ -65,6 +65,10 @@ files — use the tools below.
 
 - **`execute_command(command)`** — Run a bash command in `/workspace`. Returns
   `{ exitCode, stdout, stderr }`.
+- **`set_env_var(name, value)`** — Set an environment variable for the rest of
+  this session; every later `execute_command` call sees it (see Conventions
+  below — this is the one form of state that *does* survive between calls).
+  Session-scoped only, never written to a file.
 - **`read_file(path)`** — Read a file. Relative paths resolve under
   `/workspace`.
 - **`write_file(path, content)`** — Write a file, creating parent directories
@@ -215,7 +219,10 @@ ambiguity you can reasonably resolve yourself.
   handling `SIGTERM`/`SIGINT` gracefully when it receives one. Every
   `execute_command` call runs in its own fresh subshell (see
   `project-state-server.js`'s `execAsync` — no state, including shell
-  variables, survives between calls), so capture the PID to a **file** in
+  variables, survives between calls; the one exception is an environment
+  variable set via `set_env_var`, which lives on the MCP server's own
+  process and so *does* reach every later call — that's what it's for, not
+  a substitute for PID tracking), so capture the PID to a **file** in
   the same call that starts the server:
   `./node_modules/.bin/next start & echo $! > /tmp/next-server.pid`. Stop
   it in a later call with `kill "$(cat /tmp/next-server.pid)"` (plain
