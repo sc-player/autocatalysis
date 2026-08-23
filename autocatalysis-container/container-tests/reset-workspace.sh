@@ -4,10 +4,16 @@
 # Usage: ./reset-workspace.sh <archive-label>
 #   e.g. ./reset-workspace.sh tier1-artisan-bakery
 #
-# Archives to ../../autocatalysis-runs/run-<timestamp>-<label>/ (node_modules
-# excluded -- it's reproducible via `npm install` and isn't needed to verify
-# agent behavior; large symlink-heavy node_modules trees also don't survive
-# a plain `cp`/`rm` round-trip cleanly on Windows/WSL2 bind mounts).
+# Archives to <repo-parent>/autocatalysis-runs/run-<timestamp>-<label>/
+# (node_modules excluded -- it's reproducible via `npm install` and isn't
+# needed to verify agent behavior; large symlink-heavy node_modules trees
+# also don't survive a plain `cp`/`rm` round-trip cleanly on Windows/WSL2
+# bind mounts). <repo-parent> is resolved via `git rev-parse
+# --git-common-dir` rather than a fixed number of `../` hops, so this lands
+# in the same shared location whether run from the main checkout or a git
+# worktree (which sits deeper on disk, e.g. `.claude/worktrees/<name>/`) --
+# a fixed relative path silently split T2's archives from T1's on the first
+# worktree-based run before this fix.
 #
 # Then removes workspace/{node_modules,.next,.vercel,.git} and recreates an
 # empty workspace/ with just .gitkeep. node_modules/.next/.vercel/.git can
@@ -21,7 +27,10 @@ cd "$(dirname "$0")/.."   # -> autocatalysis-container/
 
 LABEL="${1:?usage: reset-workspace.sh <archive-label>}"
 TIMESTAMP=$(date +%Y-%m-%d_%H%M%S)
-ARCHIVE_DIR="../../autocatalysis-runs/run-${TIMESTAMP}-${LABEL}"
+MAIN_GIT_DIR="$(git rev-parse --path-format=absolute --git-common-dir)"
+REPO_ROOT="$(dirname "$MAIN_GIT_DIR")"
+RUNS_DIR="$(dirname "$REPO_ROOT")/autocatalysis-runs"
+ARCHIVE_DIR="${RUNS_DIR}/run-${TIMESTAMP}-${LABEL}"
 
 echo "==> Archiving workspace/ to $ARCHIVE_DIR (excluding node_modules)"
 mkdir -p "$ARCHIVE_DIR"

@@ -59,4 +59,4 @@ Call `agentCompleted` with `{ tokens_path: "design-system/tokens.json", componen
 `agentStarted`, `getProjectSpec`, `write_file`, `git_commit`, `agentCompleted`, `eventLogged`
 
 ## Next Agent
-Typically followed by: `test-writer`
+Typically followed by: `image-curator`

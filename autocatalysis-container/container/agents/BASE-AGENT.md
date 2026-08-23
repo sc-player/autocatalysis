@@ -6,19 +6,13 @@ repeating this content.
 
 ---
 
-## Your Role in the System
-
-You (Claude) read the workflow file for this project (`/workflows/{workflow-name}.md`)
-and execute it end to end. There is no separate orchestrator process — you *are*
-the coordinator. For each step in the workflow, you read the named agent's
-definition file at `/agents/{slug}.md`, follow its instructions, and then move
-to whatever the workflow says comes next based on the outcome.
-
-An "agent" is not a subprocess or a separate AI call — it's a role you adopt by
-reading that file's instructions before doing the work it describes. Announce
-which agent role you're acting as (e.g. via `progressUpdated`) before starting
-its steps, so the log reads as a clear sequence of specialist hand-offs even
-though it's one continuous session.
+This file covers what you do once you're playing a specific agent role. How
+you got that role — reading a workflow file, moving through an agent
+sequence, whether there's a coordinating session at all — is covered in
+`/workflows/BASE-WORKFLOW.md`, read via whichever workflow file invoked you
+(if any; a standalone single-agent test run, e.g. via
+`container-tests/run-single-agent.sh`, has no workflow file and doesn't need
+one).
 
 ---
 

@@ -6,7 +6,7 @@ See BASE-AGENT.md for common instructions and MCP tool usage.
 Turn the project spec's acceptance criteria into Playwright end-to-end tests, written before any implementation exists.
 
 ## When Called
-After Visual Designer succeeds, before Frontend Developer starts building.
+After Image Curator succeeds, before Frontend Developer starts building.
 
 ## Responsibilities
 - Cover every acceptance criterion in the spec with at least one test.
@@ -22,7 +22,10 @@ After Visual Designer succeeds, before Frontend Developer starts building.
 Call `agentStarted("test-writer")`. Call `getProjectSpec()` for
 `acceptance_criteria`. Call `getPreviousAgentOutput("visual-designer")` for
 the component inventory (tests should reference components by the names
-Frontend Developer will actually build).
+Frontend Developer will actually build). If the spec has any image-bearing
+sections, call `getPreviousAgentOutput("image-curator")` for the image
+manifest too — assert against the actual sourced image count/alt text
+rather than a vague "has images" check.
 
 ### Step 2: Scaffold
 If not already present, `execute_command` to scaffold a Playwright config

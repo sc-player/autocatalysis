@@ -1,0 +1,66 @@
+{
+  "project_id": "test-multi-page-marketing-aperture-photography",
+  "project_type": "website",
+  "requirements": {
+    "description": "A multi-page marketing site for Aperture & Co., a boutique photography studio, with site-wide navigation across a homepage, a full portfolio/gallery page, an about page, a services/pricing page, a static blog, and a contact page.",
+    "pages": [
+      {
+        "name": "Home",
+        "path": "/",
+        "sections": ["Nav", "Hero", "FeaturedWork", "CTA", "Footer"]
+      },
+      {
+        "name": "Portfolio",
+        "path": "/portfolio",
+        "sections": ["Nav", "Gallery", "Footer"]
+      },
+      {
+        "name": "About",
+        "path": "/about",
+        "sections": ["Nav", "AboutBio", "Footer"]
+      },
+      {
+        "name": "Services",
+        "path": "/services",
+        "sections": ["Nav", "Pricing", "Footer"]
+      },
+      {
+        "name": "Blog",
+        "path": "/blog",
+        "sections": ["Nav", "BlogList", "Footer"]
+      },
+      {
+        "name": "Contact",
+        "path": "/contact",
+        "sections": ["Nav", "ContactForm", "Footer"]
+      },
+      {
+        "name": "Spec Verification",
+        "path": "/spec-input",
+        "sections": ["RawSpecDump"]
+      }
+    ],
+    "design_preferences": {
+      "tone": "warm, editorial, image-forward — confident use of whitespace, photography does the talking",
+      "brand_colors": { "primary": "#2B2420", "accent": "#B5673A" }
+    }
+  },
+  "acceptance_criteria": [
+    "A persistent navigation bar appears on every page (except /spec-input) with working links to Home, Portfolio, About, Services, Blog, and Contact",
+    "Navigating between pages works via client-side routing with no full page reload where the framework supports it, and no broken links",
+    "Homepage Hero section displays a headline, subheadline, and a primary call-to-action button",
+    "Homepage FeaturedWork section teases the portfolio with at least 3 real images (not placeholders) and a link to the full /portfolio page",
+    "Portfolio page's Gallery section displays at least 10 real images in a responsive grid, each with descriptive alt text — this is the site's genuine image-gallery requirement, not decorative filler",
+    "About page includes studio bio copy and at least 1 real photo of the studio or team, with descriptive alt text",
+    "Services page lists at least 3 shoot packages, each with a title, price, and short description",
+    "Blog page lists at least 4 static posts, each with a title, publish date, and excerpt (no live CMS or database required — static content is sufficient)",
+    "Contact page has a form with fields for name, email, and message, with client-side validation on required fields, and submitting it sends an email notification or, if no email provider is configured, clearly logs the submission and shows a success message",
+    "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths, including the Portfolio grid reflowing appropriately",
+    "Lighthouse performance and accessibility scores are both above 90 on the homepage and the Portfolio page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": {
+    "business_name": "Aperture & Co.",
+    "contact_email": "hello@aperture-co.example"
+  }
+}

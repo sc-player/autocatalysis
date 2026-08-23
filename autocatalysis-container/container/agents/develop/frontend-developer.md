@@ -23,8 +23,10 @@ workflow.
 ### Step 1: Start
 Call `agentStarted("frontend-developer")`. Call `getProjectSpec()`,
 `getPreviousAgentOutput("deployment-planner")` for the framework decision,
-`getPreviousAgentOutput("visual-designer")` for tokens/components, and
-`getPreviousAgentOutput("test-writer")` for the test files to build against.
+`getPreviousAgentOutput("visual-designer")` for tokens/components,
+`getPreviousAgentOutput("image-curator")` for the image manifest (if any
+image-bearing sections exist), and `getPreviousAgentOutput("test-writer")`
+for the test files to build against.
 
 ### Step 2: Scaffold the app
 If not already present, scaffold the framework Deployment Planner chose —
@@ -34,9 +36,12 @@ the design tokens into the styling config (e.g. Tailwind theme extension
 from `design-system/tokens.json`).
 
 ### Step 3: Build components
-Implement each component from `design-system/components.json`. After each
-one, run the relevant subset of tests (`npx playwright test tests/e2e/<name>`)
-rather than waiting until everything is built to find out something's wrong.
+Implement each component from `design-system/components.json`. For any
+image-bearing component, use the actual paths/alt text from
+`design-system/images.json` — never a placeholder graphic when a real
+manifest entry exists for that section. After each one, run the relevant
+subset of tests (`npx playwright test tests/e2e/<name>`) rather than
+waiting until everything is built to find out something's wrong.
 
 ### Step 4: Full test pass + build
 Run `npm run build` and the full `npx playwright test` suite.

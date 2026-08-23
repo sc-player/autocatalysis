@@ -1,23 +1,24 @@
 # Website Workflow
 
+See BASE-WORKFLOW.md for common instructions (your role in the system,
+baseline prerequisites, error handling, and completion-checklist shape) —
+this file only covers what's specific to building a website.
+
 ## Project Type
 website
 
 ## Overview
-Build a complete website from specification to deployment, using the 8-step
-sequence below plus `test-failure-debugger` on the error path. This covers
-the first of the 5 Step 1 test projects (Simple Static Page); later test
-projects (auth, database-backed CRUD, etc.) will need additional agents not
-yet written — see `../IMPLEMENTATION-STATUS.md`.
+Build a complete website from specification to deployment, using the 9-step
+sequence below plus `test-failure-debugger` on the error path. Covers both
+single-page (T1) and multi-page-with-navigation (T2) sites — pages,
+sections, and images are all spec-driven throughout, so no separate
+multi-page workflow is needed; a spec with one page or eight pages runs the
+same sequence. Later test projects (auth, database-backed CRUD, etc.) will
+need additional agents not yet written — see `../IMPLEMENTATION-STATUS.md`.
 
 ## Prerequisites
-- Container running with healthy environment
-- Project spec at `/workspace/.spec.json`
-- `/agents` and `/workflows` mounted/accessible
-- Before starting step 1, read `/agents/management/project-manager.md` — it
-  documents the coordinating role you hold for the entire session (stuck
-  detection across agents, completion tracking), distinct from and in
-  addition to `BASE-AGENT.md`'s per-agent framework.
+See BASE-WORKFLOW.md's baseline Prerequisites — nothing website-specific to
+add on top of those.
 
 ## Agent Sequence
 
@@ -46,12 +47,26 @@ support isn't something to guess around.
 **Inputs:** Project spec design preferences
 **Outputs:** `design-system/` directory with `tokens.json` and `components.json`
 
-**On Success:** Proceed to Test Writer
+**On Success:** Proceed to Image Curator
 **On Failure:** Retry once, then escalate.
+
+#### 4. Image Curator
+**Purpose:** Source real photography (stock APIs) for every image-bearing
+section identified in the spec — galleries, hero/background images,
+about/team photos. Never placeholder graphics standing in for real photos.
+
+**Inputs:** Project spec, Visual Designer's component inventory
+**Outputs:** `design-system/images.json` manifest (paths, alt text,
+licensing/attribution) + downloaded files under `public/images/`
+
+**On Success:** Proceed to Test Writer
+**On Failure:** A missing stock-photo API key when the spec genuinely needs
+images is not retryable — escalate immediately (see the agent's own Error
+Handling). Otherwise retry once with broadened search terms, then escalate.
 
 ### Phase 2: Development
 
-#### 4. Test Writer
+#### 5. Test Writer
 **Purpose:** Write E2E tests for every acceptance criterion.
 
 **Inputs:** Project spec acceptance criteria, design system
@@ -60,7 +75,7 @@ support isn't something to guess around.
 **On Success:** Proceed to Frontend Developer
 **On Failure:** Retry once (usually a scaffolding issue), then escalate.
 
-#### 5. Frontend Developer
+#### 6. Frontend Developer
 **Purpose:** Build UI components to make the tests pass.
 
 **Inputs:** Deployment Planner's framework decision, tests, design system
@@ -76,7 +91,7 @@ using its own Error Handling section and escalate if stuck.
 
 ### Phase 3: Validation & Deployment
 
-#### 6. E2E Testing
+#### 7. E2E Testing
 **Purpose:** Run the complete test suite and quality checks.
 
 **Success Criteria:**
@@ -90,7 +105,7 @@ using its own Error Handling section and escalate if stuck.
 diagnosis Frontend Developer already logged for it; otherwise back to
 Frontend Developer with the specific failure details.
 
-#### 7. Performance Testing
+#### 8. Performance Testing
 **Purpose:** Deeper performance audit beyond E2E Testing's pass/fail
 Lighthouse score — Core Web Vitals, bundle size, image optimization.
 
@@ -99,7 +114,7 @@ Lighthouse score — Core Web Vitals, bundle size, image optimization.
 vague "performance could be better" — see the agent's own Error Handling
 for the distinction between a real finding and a measurement failure).
 
-#### 8. Deployment Executor
+#### 9. Deployment Executor
 **Purpose:** Execute Deployment Planner's plan — deploy to the chosen
 platform (Vercel, for website projects so far).
 
@@ -114,7 +129,7 @@ Error Handling section).
 
 ### After Frontend Developer:
 - Tests passing and build succeeds → Continue to E2E Testing
-- Tests failing → Debug (see Phase 2, step 5), retry Frontend Developer
+- Tests failing → Debug (see Phase 2, step 6), retry Frontend Developer
 - Out of meaningfully different things to try on the same underlying issue
   (not a fixed attempt count — see BASE-AGENT.md's escalation ladder) →
   Escalate
@@ -134,19 +149,11 @@ Error Handling section).
   with the finding
 
 ## Error Handling
-
-For each agent:
-1. Try to complete the task.
-2. If error, follow the agent's own Error Handling section.
-3. If still stuck after those attempts (and after calling a debugger, once
-   debuggers exist), escalate via `requestEscalation` — see BASE-AGENT.md.
+See BASE-WORKFLOW.md's baseline Error Handling — the Decision Points above
+already cover this workflow's specific routing (which debugger, when to go
+back to Frontend Developer, when to escalate).
 
 ## Workflow Completion
-
-Project is complete when:
-- [ ] All 8 agents above have executed successfully (`agentCompleted` reported for each)
+In addition to BASE-WORKFLOW.md's baseline completion criteria:
 - [ ] All E2E tests passing
 - [ ] Deployed to a working staging URL
-- [ ] `.session-log.jsonl` reflects the full run
-- [ ] Ready for review against the project's validation checklist (functional,
-      technical, quality, and requirements criteria)

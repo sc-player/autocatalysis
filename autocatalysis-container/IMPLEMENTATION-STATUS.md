@@ -9,7 +9,7 @@ obvious what's real vs. still to do.
 
 ## Agent Build Progress
 
-**12 of 40 planned agents built.** ✅ = built (`container/agents/{path}.md`
+**13 of 40 planned agents built.** ✅ = built (`container/agents/{path}.md`
 exists). ❌ = not yet. Source of the 39-agent list:
 `plans/step-1/AGENT-LIST.md`. Update this table whenever an agent is added.
 
@@ -41,7 +41,7 @@ work with there. Current spread: **T1: 11, T2: 7, T3: 6, T4: 3, T5: 13.**
 | **Develop (4)**        | Test Writer T1 ✅           | Frontend Developer T1 ✅       | Integration Developer T2 ❌  | Backend Developer T3 ❌     |                          |                        |                          |                   |                        |
 | **Dev Advisors (9)**   | Performance Expert T5 ❌    | Responsive Design Expert T5 ❌ | Accessibility Expert T5 ❌   | Node.js Expert T5 ❌        | Security Expert T5 ❌     | SQL Expert T5 ❌        | API Design Expert T5 ❌   | React Expert T5 ❌ | TypeScript Expert T5 ❌ |
 | **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ❌ | Logic Debugger T3 ❌        |                          |                        |                          |                   |                        |
-| **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ❌            | UX Designer T2 ❌              | Data Model Designer T3 ❌    | Architecture Designer T3 ❌ |                        |                          |                   |                        |
+| **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ✅            | UX Designer T2 ❌              | Data Model Designer T3 ❌    | Architecture Designer T3 ❌ |                        |                          |                   |                        |
 | **Management (5)**     | Project Manager T1 ✅       | Session Logger T4 ❌           | Workflow Coordinator T4 ❌   | Stuck Detector T4 ❌        | Reporting T5 ❌           |                        |                          |                   |                        |
 | **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ❌      | Accessibility Testing T2 ❌ | Functional Testing T3 ❌  | Security Audit T3 ❌    | Requirements Tracer T5 ❌ |                   |                        |
 
@@ -94,13 +94,17 @@ every domain they cover already coexists.
 needs (see `container-tests/TEST-LOG.md`), informed by this table — not
 dictated by it in isolation. T1 is now fully built (11/11) *and* validated
 live (3/3 T1 specs passed — see `container-tests/HANDOFF-T1-TESTING.md` and
-the per-spec `REPORT.md` files under `../autocatalysis-runs/`). Moving to
-T2: `Image Curator` (new, see above) is the leading candidate, alongside
-whichever of `UX Designer` / `Integration Developer` / `Process Manager` /
-`Runtime Error Debugger` / `Visual Validation` / `Accessibility Testing` a
-real T2 spec (multi-page marketing site) ends up exercising first — build
-against encountered need, same discipline as T1. No T2 spec exists yet
-under `specs/`; write one before building agents against it.
+the per-spec `REPORT.md` files under `../autocatalysis-runs/`). **T2's first
+spec passed live 2026-08-22** —
+`specs/tier-2-multi-page-marketing-site/aperture-photography-studio.json`,
+9/9 agents complete, zero escalations, `image-curator` validated live for
+the first time (12 real Pexels gallery images + 2 About images sourced) —
+see `../autocatalysis-runs/run-2026-08-22_170632-tier2-aperture-photography-SUCCESS/REPORT.md`.
+None of `UX Designer` / `Integration Developer` / `Process Manager` /
+`Runtime Error Debugger` / `Visual Validation` / `Accessibility Testing` were
+needed by this spec — T2's next agent is whichever of those a future T2
+variant ends up needing first; build against encountered need, same
+discipline as T1.
 
 ---
 
@@ -167,10 +171,48 @@ under `specs/`; write one before building agents against it.
   `fitness-studio.json`, `photography-studio.json`; none run yet). See
   `container-tests/TESTING-CONVENTIONS.md`, "Spec variety within a test
   tier," for the reasoning.
+- **`container/agents/design/image-curator.md`** — First T2 agent, added
+  2026-08-22. Sources real stock photography (`PEXELS_TOKEN` preferred —
+  keys issue instantly; `UNSPLASH_TOKEN` fallback, since Unsplash now
+  gates even Demo-tier keys behind a ~5-day review, discovered mid-session
+  when actually trying to register one) for every image-bearing spec
+  section instead of the placeholder graphics `frontend-developer` shipped
+  for T1's `photography-studio` gallery. Wired into `website-workflow.md`
+  right after `visual-designer`, before `test-writer` (now a 9-step
+  sequence); hands off `design-system/images.json` (paths, alt text,
+  licensing/attribution), which `test-writer` and `frontend-developer` were
+  both updated to read. `environment-validator` and `.env.example` updated
+  for the new optional `PEXELS_TOKEN`/`UNSPLASH_TOKEN`. **Validated live
+  2026-08-22** — see the T2 run result below.
+- **`specs/tier-2-multi-page-marketing-site/aperture-photography-studio.json`**
+  — First T2 spec, added 2026-08-22. 6 real pages + `/spec-input`
+  (Home/Portfolio/About/Services/Blog/Contact) with site-wide nav, a static
+  blog listing, and a genuine 10+ image Portfolio gallery specifically to
+  exercise `image-curator` and give `photography-studio`'s T1 weak spot a
+  real retry. **Passed live 2026-08-22** — 9/9 agents, zero escalations,
+  deployed to `workspace-wine-omega-70.vercel.app`; see
+  `../autocatalysis-runs/run-2026-08-22_170632-tier2-aperture-photography-SUCCESS/REPORT.md`.
 - **`container-tests/run-single-agent.sh`** — Reusable Phase A test runner:
   `./container-tests/run-single-agent.sh infrastructure/environment-validator`
   runs one agent standalone against the live MCP server via `claude-run`,
   with the correct scoped `--allowedTools` (see below).
+- **`container-tests/lib/common.sh`, `watch-run.sh`, `lib/format-log-line.mjs`**
+  — added 2026-08-22 during T2 debugging. `common.sh` (`ensure_mcp_deps`,
+  `run_claude`, `ALLOWED_TOOLS`) is now sourced by both `run-full-workflow.sh`
+  and `run-single-agent.sh`, deduping what used to be duplicated verbatim
+  across them. `watch-run.sh` tails `workspace/.session-log.jsonl` (through
+  `format-log-line.mjs`, since `jq` isn't assumed present) for live progress
+  — `claude -p` buffers all its own output (and any MCP server stderr) until
+  the whole session completes, so the session log file is the only channel
+  that actually updates live; run it in a separate terminal while a workflow
+  is in progress.
+- **`container/workflows/BASE-WORKFLOW.md`** — added 2026-08-22, parallel to
+  `BASE-AGENT.md`: holds the coordinator-role framing (moved out of
+  `BASE-AGENT.md`, since it's about workflow orchestration, not per-agent
+  behavior, and doesn't apply to a standalone single-agent test run) plus
+  baseline Prerequisites, Error Handling, and a Workflow Completion
+  template. `website-workflow.md` now points to it and only states what's
+  actually website-specific.
 
 ## Explicitly NOT built yet
 
@@ -241,15 +283,23 @@ under `specs/`; write one before building agents against it.
    `--disable-dev-shm-usage` rediscovery each run). Both fixed at the
    `Dockerfile`/`docker-compose.yml` level (`chown` the browsers dir to
    `dev`; `shm_size: 1gb`) and verified inside a fresh container.
-10. **Next:** test project #2 (T2, Multi-Page Marketing Site — navigation,
-    multiple pages, image galleries). `Image Curator` (added to the plan
-    2026-08-22, see the agent-roster table above) is a leading candidate
-    for T2's first new agent, alongside whichever of `UX Designer` /
-    `Integration Developer` / `Process Manager` / `Runtime Error
-    Debugger` / `Visual Validation` / `Accessibility Testing` a real T2
-    spec ends up needing first. No T2 spec exists yet under `specs/`; write
-    one before building agents against it, same discipline as T1's
-    `TESTING-CONVENTIONS.md` spec-variety approach.
+10. ~~Build `Image Curator`, a T2 spec that exercises it, and run it live~~
+    — **done 2026-08-22**: `image-curator.md` written and wired into
+    `website-workflow.md`; `specs/tier-2-multi-page-marketing-site/aperture-photography-studio.json`
+    written (1 variant, same "start with 1 to prove the pipeline" discipline
+    as T1) and **passed live** — 9/9 agents, zero escalations, 12 real
+    Pexels gallery images + 2 About images sourced, deployed to
+    `workspace-wine-omega-70.vercel.app`. Along the way: found and fixed a
+    real infra bug (`container/mcp/node_modules` missing in a fresh
+    worktree — see the session notes below), refactored the launcher
+    scripts and added `BASE-WORKFLOW.md`, and added `watch-run.sh` for
+    live-watching a run. Full account:
+    `../autocatalysis-runs/run-2026-08-22_170632-tier2-aperture-photography-SUCCESS/REPORT.md`.
+    This spec didn't need any agent beyond `image-curator` — `UX Designer` /
+    `Integration Developer` / `Process Manager` / `Runtime Error Debugger` /
+    `Visual Validation` / `Accessibility Testing` are still the other T2
+    candidates, none built yet; build the next one against whatever a
+    future T2 variant actually needs.
 11. Continue through test projects #3–#5, adding agents as each one's
     requirements demand them (auth, database/CRUD, search) — build agents
     against real, encountered need rather than writing all remaining agents
@@ -360,3 +410,55 @@ under `specs/`; write one before building agents against it.
   permission-escalation pattern); the scoped allowlist doesn't, and is more
   correct anyway — it enforces `BASE-AGENT.md`'s rule that agents only use
   MCP tools, never Claude's native Bash/Edit/Write.
+- **Root-caused 4 consecutive `run-full-workflow.sh` failures on the first
+  T2 attempt: `container/mcp/node_modules` doesn't exist in a fresh git
+  worktree.** `container/mcp/` is bind-mounted from the host
+  (`docker-compose.yml`), not baked into the image, and its `node_modules`
+  is (correctly) gitignored — a worktree only carries git-tracked files, so
+  it silently didn't come along, even though the main checkout's copy
+  (installed once on 2026-08-21) was fine. Every attempt died at the very
+  first MCP tool call any agent made (confirmed via the archived
+  `workspace/` snapshots after each attempt — none contain
+  `.project-state.json`, meaning `agentStarted` was never once successfully
+  called); the inner agent, unable to detect or report this via its own
+  (also-missing) MCP tools, improvised confusing native-tool fallbacks and
+  misdiagnosed it as a permissions issue each time. An isolated
+  `run-single-agent.sh` diagnostic misleadingly "worked" during
+  investigation — only because it happened to run from the main checkout,
+  not the broken worktree — which sent two rounds of `BASE-AGENT.md` edits
+  chasing the wrong theory (native-tool habits, then `ToolSearch`
+  discovery confusion) before the actual dependency gap was found and both
+  rounds of edits were reverted. Fixed two ways: `npm install --prefix
+  container/mcp` run once to unblock this worktree, and (the durable fix)
+  both launcher scripts now auto-install it via a shared `ensure_mcp_deps`
+  check before any container starts — see the scripts refactor below for
+  why this couldn't live in `environment-validator.md` instead (if the MCP
+  server never connects, Environment Validator's own reporting tools are
+  among the ones missing).
+- **Refactored `container-tests/run-*.sh` to dedupe shared setup, and added
+  `container/workflows/BASE-WORKFLOW.md`.** `ALLOWED_TOOLS`, the
+  `node_modules` pre-flight check, and the `docker compose run ... claude-run`
+  invocation shape were duplicated verbatim across both launcher scripts;
+  extracted into `container-tests/lib/common.sh` (`ensure_mcp_deps`,
+  `run_claude`), which both scripts now source — each script is now just
+  its own prompt text plus a couple of calls. Separately, `BASE-WORKFLOW.md`
+  now holds what's generic across any workflow (the "you ARE the
+  coordinator" framing — moved out of `BASE-AGENT.md`, since it's about
+  workflow orchestration, not per-agent behavior, and doesn't apply to a
+  standalone single-agent test run — plus baseline Prerequisites, Error
+  Handling, and a Workflow Completion template), parallel to how
+  `BASE-AGENT.md` is the shared base every agent file already points to.
+  `website-workflow.md` now points to it and only states what's actually
+  website-specific. Validated end-to-end via a real `run-single-agent.sh`
+  call post-refactor.
+- **Fixed a real (second occurrence of the same class of) secret-leak bug
+  in `environment-validator.md`.** Step 3 never specified an exact command
+  for checking optional env vars, so the agent improvised one each time —
+  twice now producing a command (`${VAR:-unset}`, then a similar variant)
+  that echoed the actual token values into tool output/logs instead of
+  just presence/absence. Fixed by specifying the exact safe command
+  (`env | grep -oE '^(NAME1|NAME2|...)=' | sed 's/=$//'`, which only ever
+  outputs matched variable *names*) directly in the agent's instructions,
+  with an explicit note not to improvise. If `GITHUB_TOKEN`/`VERCEL_TOKEN`/
+  `PEXELS_TOKEN` values were exposed in a retained log from either
+  occurrence, treat them as compromised and rotate.
