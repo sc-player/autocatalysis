@@ -9,7 +9,7 @@ obvious what's real vs. still to do.
 
 ## Agent Build Progress
 
-**13 of 40 planned agents built.** ✅ = built (`container/agents/{path}.md`
+**18 of 40 planned agents built.** ✅ = built (`container/agents/{path}.md`
 exists). ❌ = not yet. Source of the 39-agent list:
 `plans/step-1/AGENT-LIST.md`. Update this table whenever an agent is added.
 
@@ -33,24 +33,58 @@ exist), advisor consultation is judgment-based, not tier-gated — see
 `container-tests/TESTING-CONVENTIONS.md`, "Testing Dev Advisors." Nothing
 is lost by batching them at T5: it doesn't reset complexity, it accumulates
 everything from T1–T4, so every advisor's domain still has real material to
-work with there. Current spread: **T1: 11, T2: 7, T3: 6, T4: 3, T5: 13.**
+work with there. Revised again 2026-08-22 (later the same day): `Process
+Manager` moved T2 → T5 — unlike the other 5 T2 candidates, it has no
+spec-level trigger at all (it's about the build *process*, not site
+content — see the T5 agents note below), so it belongs with the other
+never-yet-needed infrastructure agents instead of sitting in T2 waiting for
+a spec that structurally can't reach it. **A deliberate exception to
+"build against encountered need," 2026-08-22:** the remaining 5 T2
+candidates (`UX Designer`, `Integration Developer`, `Runtime Error
+Debugger`, `Visual Validation`, `Accessibility Testing`) were all built
+*before* either new T2 spec variant was run, and `website-workflow.md` was
+rewired (9 steps → 13, 3 marked **candidate** — see the Project Manager
+restructuring note below) to actually call them — a conscious,
+explicit decision to deviate from the discipline used for every other agent
+in this table (including `Image Curator`, built off real T1 evidence but
+still validated live before being trusted), made after flagging the
+tradeoff: without wiring, the new specs' deliberately-engineered acceptance
+criteria (real 3rd-party integration, a multi-step flow, dynamic routes,
+masonry/sticky layout, explicit WCAG bar) would almost certainly have been
+absorbed entirely by Frontend Developer's existing general-purpose scope,
+the same way the aperture-photography run absorbed the contact form's
+email/log-fallback — meaning the 5 agents could sit unbuilt indefinitely
+with no workflow path that could ever reach them. Not yet validated against
+a real run — the two new specs are the first live test of all 5 at once.
+Current spread: **T1: 11, T2: 6, T3: 6, T4: 3, T5: 14.**
 
 | Category (planned)     |                            |                               |                             |                            |                          |                        |                          |                   |                        |
 |------------------------|----------------------------|-------------------------------|-----------------------------|----------------------------|--------------------------|------------------------|--------------------------|-------------------|------------------------|
-| **Infrastructure (6)** | Environment Validator T1 ✅ | Deployment Planner T1 ✅       | Deployment Executor T1 ✅    | Process Manager T2 ❌       | Dependency Resolver T5 ❌ | OS Troubleshooter T5 ❌ |                          |                   |                        |
-| **Develop (4)**        | Test Writer T1 ✅           | Frontend Developer T1 ✅       | Integration Developer T2 ❌  | Backend Developer T3 ❌     |                          |                        |                          |                   |                        |
+| **Infrastructure (6)** | Environment Validator T1 ✅ | Deployment Planner T1 ✅       | Deployment Executor T1 ✅    | Dependency Resolver T5 ❌       | OS Troubleshooter T5 ❌ | Process Manager T5 ❌ |                          |                   |                        |
+| **Develop (4)**        | Test Writer T1 ✅           | Frontend Developer T1 ✅       | Integration Developer T2 ✅  | Backend Developer T3 ❌     |                          |                        |                          |                   |                        |
 | **Dev Advisors (9)**   | Performance Expert T5 ❌    | Responsive Design Expert T5 ❌ | Accessibility Expert T5 ❌   | Node.js Expert T5 ❌        | Security Expert T5 ❌     | SQL Expert T5 ❌        | API Design Expert T5 ❌   | React Expert T5 ❌ | TypeScript Expert T5 ❌ |
-| **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ❌ | Logic Debugger T3 ❌        |                          |                        |                          |                   |                        |
-| **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ✅            | UX Designer T2 ❌              | Data Model Designer T3 ❌    | Architecture Designer T3 ❌ |                        |                          |                   |                        |
+| **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ✅ | Logic Debugger T3 ❌        |                          |                        |                          |                   |                        |
+| **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ✅            | UX Designer T2 ✅              | Data Model Designer T3 ❌    | Architecture Designer T3 ❌ |                        |                          |                   |                        |
 | **Management (5)**     | Project Manager T1 ✅       | Session Logger T4 ❌           | Workflow Coordinator T4 ❌   | Stuck Detector T4 ❌        | Reporting T5 ❌           |                        |                          |                   |                        |
-| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ❌      | Accessibility Testing T2 ❌ | Functional Testing T3 ❌  | Security Audit T3 ❌    | Requirements Tracer T5 ❌ |                   |                        |
+| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ✅      | Accessibility Testing T2 ✅ | Functional Testing T3 ❌  | Security Audit T3 ❌    | Requirements Tracer T5 ❌ |                   |                        |
 
-**T5 agents:** `Dependency Resolver`, `OS Troubleshooter`, `Reporting`,
-`Requirements Tracer` — none of these have been needed *in-workflow* even
-once so far (the one real OS-level issue we hit, the `apt-get`/`needrestart`
-hang, was fixed externally in the `Dockerfile`, not by an agent), so pushing
-them to the tier with the most moving parts gives them the best real chance
-of actually triggering, rather than sitting unused at T1 indefinitely.
+**T5 agents:** `Dependency Resolver`, `OS Troubleshooter`, `Process
+Manager`, `Reporting`, `Requirements Tracer` — none of these have been
+needed *in-workflow* even once so far (the one real OS-level issue we hit,
+the `apt-get`/`needrestart` hang, was fixed externally in the `Dockerfile`,
+not by an agent), so pushing them to the tier with the most moving parts
+gives them the best real chance of actually triggering, rather than sitting
+unused at T1 (or, for `Process Manager`, T2) indefinitely. `Process
+Manager` is a step further than the other four, though: monitoring/managing
+a running process (a hung dev server, a runaway build) is a distinct
+failure mode from `Project Manager`'s workflow-orchestration "stuck
+detection" (which requires the acting session to still be alive and
+reasoning) — and unlike the other T5 agents, it has *no* spec-level trigger
+at all, since it's about the build process, not site content. The
+`apt-get`/`needrestart` hang is exactly the class of problem it exists for;
+that one got fixed at its specific root cause instead, and
+`execute_command`'s lack of a general timeout (see "Deliberately not
+fixed" below) remains the concrete open gap it would eventually close.
 **Plus all 9 Dev Advisors** — confirmed zero of them built yet, and zero
 references to any advisor anywhere in the built agents (`grep`-checked).
 Consulting one is a judgment call at another agent's discretion (no fixed
@@ -102,9 +136,15 @@ the first time (12 real Pexels gallery images + 2 About images sourced) —
 see `../autocatalysis-runs/run-2026-08-22_170632-tier2-aperture-photography-SUCCESS/REPORT.md`.
 None of `UX Designer` / `Integration Developer` / `Process Manager` /
 `Runtime Error Debugger` / `Visual Validation` / `Accessibility Testing` were
-needed by this spec — T2's next agent is whichever of those a future T2
-variant ends up needing first; build against encountered need, same
-discipline as T1.
+needed by this spec. (`Process Manager` was reassigned T2 → T5 later the
+same day — see the roster table above — since it turned out to have no
+spec-level trigger at all; the remaining candidates are `UX Designer`,
+`Integration Developer`, `Runtime Error Debugger`, `Visual Validation`, and
+`Accessibility Testing`.) All 5 remaining candidates were subsequently
+built anyway, later the same day, as a deliberate exception to that
+discipline — see the "deliberate exception" note above the roster table
+for the reasoning, and the two new T2 spec variants (below) for what they
+were built against.
 
 ---
 
@@ -184,6 +224,97 @@ discipline as T1.
   both updated to read. `environment-validator` and `.env.example` updated
   for the new optional `PEXELS_TOKEN`/`UNSPLASH_TOKEN`. **Validated live
   2026-08-22** — see the T2 run result below.
+- **The remaining 5 T2 candidate agents, all added 2026-08-22 as a
+  deliberate exception to "build against encountered need"** (see the note
+  above the roster table) — `website-workflow.md` rewired from 9 steps to
+  13 (3 marked **candidate** — see the Project Manager restructuring note
+  below) to actually call them. **Validated live 2026-08-22** — 4 of the 5
+  (`UX Designer`, `Integration Developer`, `Visual Validation`,
+  `Accessibility Testing`) ran for the first time on the
+  `riverbend-conservation-trust` run and worked correctly, including
+  Accessibility Testing catching 2 genuine WCAG AA defects (a contrast
+  failure, a missing landmark) that were fixed and re-verified within the
+  same autonomous run — see
+  `../autocatalysis-runs/run-2026-08-22_231048-tier2-riverbend-conservation-trust/REPORT.md`.
+  `Runtime Error Debugger` still unexercised — no genuine runtime crash
+  occurred in that run.
+  - **`container/agents/design/ux-designer.md`** — candidate, after
+    Visual Designer, before Image Curator. Designs the concrete state
+    machine (steps, per-step validation, transitions) for any genuinely
+    multi-step/stateful flow the spec names, writing
+    `design-system/flows.json` (empty `flows` array — a valid, successful
+    result — when nothing qualifies, which is most specs including every
+    T1 run so far).
+  - **`container/agents/develop/integration-developer.md`** — candidate,
+    after Test Writer, before Frontend Developer. Connects a real named
+    third-party service (an ESP, an analytics embed — whatever the spec's
+    acceptance criteria specifically name) via a thin client wrapper under
+    `lib/integrations/`, applying the same missing-credential
+    log-fallback discipline already established for `ContactForm` rather
+    than treating it as a hard blocker. A generic contact-form
+    email/log-fallback doesn't qualify — that's Frontend Developer's own
+    existing pattern.
+  - **`container/agents/debug/runtime-error-debugger.md`** — reactive, not
+    a fixed workflow step (like `test-failure-debugger`/
+    `build-error-debugger`). Called by Frontend Developer's own existing
+    Error Handling entry ("app crashes at runtime") or by E2E Testing on an
+    already-diagnosed uncaught exception; classifies a crash as an app bug
+    vs. an environment/config issue and fixes whichever is actually true.
+    `website-workflow.md`'s step 8 no longer says this agent "isn't written
+    yet" (only `logic-debugger` remains in that state).
+  - **`container/agents/validation/visual-validation.md`** — core (always
+    runs), after E2E Testing (whose own bounding-box responsive check
+    explicitly disclaims being "a full visual regression tool"), before
+    Performance Testing. Depth scales with actual layout complexity — a
+    baseline smoke-test pass for every project, real depth only when the
+    component inventory has something worth checking (masonry/
+    variable-height grids, sticky-nav mobile collapse, lightbox/overlay
+    open-dismiss behavior, active-state visual distinction).
+  - **`container/agents/validation/accessibility-testing.md`** — core
+    (always runs), after Performance Testing, before Deployment Executor.
+    Same depth-scaling shape as Visual Validation: baseline contrast/
+    keyboard-nav/heading-structure checks for every project (not just
+    Lighthouse's aggregate score — the aperture run's Performance Testing
+    already found a real 3.48:1 pairing that passed anyway since the
+    aggregate score cleared 90), real depth only when the project has
+    custom interactive components or an explicit stricter accessibility
+    bar to check.
+- **Project Manager restructured as a `BASE-WORKFLOW.md` "base agent,"
+  2026-08-22 (prompted by the "candidate" tagging above needing an actual
+  decision-maker).** Previously scoped only implicitly via a Prerequisites
+  pointer in `website-workflow.md`; now declared in `BASE-WORKFLOW.md`'s
+  new "Base Agents" section as included in every workflow regardless of
+  project type — parallel to how `BASE-AGENT.md` is shared infrastructure,
+  except Project Manager stays a real, distinct, counted agent file (still
+  formally adopted as a role), not dissolved into prose the way an earlier
+  pass of this same change wrongly tried. `project-manager.md` gained the
+  actual step-selection responsibility: for each **candidate** step in a
+  workflow file's own Agent Sequence, judge it against its stated trigger
+  condition *before* adopting that role (before reading the full agent file
+  or calling `agentStarted`) — same judgment quality as the agent's own
+  self-check, since it's the same continuous session either way, just
+  skipping the cost of a full role adoption for a step that was never going
+  to do real work. Biased to invoke when uncertain (a wrongly-invoked
+  candidate costs one cheap self-report-empty turn; a wrongly-skipped one
+  costs a missed requirement surfacing much later as a real failure) and
+  required to log every skip via `eventLogged` rather than a silent
+  omission. `website-workflow.md`'s 13 steps are now explicitly marked
+  **core** (10) or **candidate** (3: Image Curator, UX Designer, Integration
+  Developer) instead of the previous ad hoc "conditional" language.
+  **Validated live 2026-08-22–23, both directions.** The
+  `riverbend-conservation-trust` run's very first log lines, before
+  Environment Validator even started, are Project Manager stating its
+  candidate judgment for all 3 (UX Designer, Image Curator, Integration
+  Developer: all correctly judged needed), each later confirmed correct by
+  that agent's own work. The `marrow-and-vine-bistro` run then exercised
+  the complementary case: Project Manager correctly **skipped** both UX
+  Designer and Integration Developer (no multi-step flow, no named
+  third-party service in that spec — see its entry below), invoking only
+  Image Curator, with real stated reasoning logged at each decision either
+  way. Both directions of the selection logic now have live confirmation
+  across the only two runs it's seen. Still unexercised: Project Manager
+  correctly skipping *Image Curator* (both T2 variants had real image
+  needs) — a text-only spec would be the next test of that specific path.
 - **`specs/tier-2-multi-page-marketing-site/aperture-photography-studio.json`**
   — First T2 spec, added 2026-08-22. 6 real pages + `/spec-input`
   (Home/Portfolio/About/Services/Blog/Contact) with site-wide nav, a static
@@ -192,6 +323,64 @@ discipline as T1.
   real retry. **Passed live 2026-08-22** — 9/9 agents, zero escalations,
   deployed to `workspace-wine-omega-70.vercel.app`; see
   `../autocatalysis-runs/run-2026-08-22_170632-tier2-aperture-photography-SUCCESS/REPORT.md`.
+- **`specs/tier-2-multi-page-marketing-site/riverbend-conservation-trust.json`**
+  and **`marrow-and-vine-bistro.json`** — T2's 2nd and 3rd spec variants,
+  added 2026-08-22, originally written (before the 5-agent build-ahead
+  decision above) to each target real acceptance-criteria need for a
+  specific subset of what were then still-unbuilt T2 candidate agents (`UX
+  Designer`, `Integration Developer`, `Runtime Error Debugger`,
+  `Visual Validation`, `Accessibility Testing` — `Process Manager` was
+  reassigned T2 → T5 the same day, see the roster table above, since it
+  turned out to have no spec-level trigger at all) — same discipline as
+  `photography-studio`'s deliberate Performance Testing stress at T1. Now
+  that all 5 are built and wired into `website-workflow.md`, these two
+  runs double as the first live exercise of that wiring, not just of the
+  specs' own content.
+  - `riverbend-conservation-trust.json` (nonprofit, `brand_colors: null` —
+    the "no colors given" path aperture didn't test) targets
+    `Integration Developer` (a real Mailchimp newsletter signup, not a
+    static form), `UX Designer` (a 3-step Volunteer signup flow with its
+    own step validation), and `Accessibility Testing` (an explicit
+    keyboard-nav/ARIA/heading-hierarchy bar beyond the existing Lighthouse
+    a11y gate, plus a real FAQ accordion needing correct `aria-expanded`/
+    `aria-controls` state). **Passed live 2026-08-22** — all 13 applicable
+    steps complete, zero escalations, Visual Designer chose its own palette
+    (spec left `brand_colors: null`), UX/Integration Developer both
+    correctly judged needed and ran cleanly, Accessibility Testing caught
+    and Frontend Developer fixed 2 genuine WCAG AA defects (a contrast
+    failure, a missing footer landmark) within the same autonomous run,
+    deployed to `workspace-wine-omega-70.vercel.app`. First `.claude-usage.json`
+    cost data ever captured: $7.06, cache-read:cache-creation ratio ~137:1
+    (strong evidence the single-session design gets real prompt-cache
+    reuse). See
+    `../autocatalysis-runs/run-2026-08-22_231048-tier2-riverbend-conservation-trust/REPORT.md`.
+  - `marrow-and-vine-bistro.json` (bistro, `customer_info: null` — the
+    "no business identity given" path not yet tested at T2) targets
+    `Runtime Error Debugger` (two independent dynamic detail-page routes,
+    `/journal/[slug]` and `/events/[slug]`, generated from
+    Frontend-Developer-invented content, with an explicit 404-not-crash
+    requirement) and `Visual Validation` (a masonry gallery with a
+    keyboard-dismissible lightbox, category tabs, and a sticky nav that
+    must collapse correctly on mobile — real cross-viewport layout risk
+    Lighthouse's performance/a11y scores don't catch). **Passed live
+    2026-08-23** — first attempt died mid-`frontend-developer` to a Claude
+    account session-limit 429 (`../autocatalysis-runs/run-2026-08-23_020810-tier2-marrow-and-vine-bistro-session-limit-fail/`,
+    not a bug in anything built this session); clean retry after the limit
+    reset completed all applicable steps, zero escalations. Project
+    Manager **correctly skipped both `UX Designer` and `Integration
+    Developer`** this time (no multi-step flow, no named third-party
+    service in this spec) — the first live confirmation of the "correctly
+    skip" half of the step-selection logic, complementing riverbend's
+    "correctly invoke all 3." The dynamic `/journal/[slug]`/`/events/[slug]`
+    routes this spec was built to stress built and passed cleanly — no
+    runtime crash occurred, so `Runtime Error Debugger` is still
+    unexercised after both T2 variants. `Performance Testing` and
+    `Accessibility Testing` each caught one genuine, independent defect
+    (plain `<img>` tags with no `next/image` causing a 0.4629 CLS spike on
+    the Gallery page; a systemic `muted`-token WCAG AA contrast failure) —
+    both fixed and re-verified autonomously. Deployed to
+    `workspace-wine-omega-70.vercel.app`. See
+    `../autocatalysis-runs/run-2026-08-23_025853-tier2-marrow-and-vine-bistro-SUCCESS/REPORT.md`.
 - **`container-tests/run-single-agent.sh`** — Reusable Phase A test runner:
   `./container-tests/run-single-agent.sh infrastructure/environment-validator`
   runs one agent standalone against the live MCP server via `claude-run`,
@@ -462,3 +651,66 @@ discipline as T1.
   with an explicit note not to improvise. If `GITHUB_TOKEN`/`VERCEL_TOKEN`/
   `PEXELS_TOKEN` values were exposed in a retained log from either
   occurrence, treat them as compromised and rotate.
+- **No run has ever captured real token/cost data — fixed.** Discovered
+  while scoping a token-usage-mitigation discussion for T2's remaining spec
+  variants: `run_claude()` called `claude-run -p` with default text output
+  and never redirected or captured it, so neither the aperture-photography
+  success run nor its 4 failed predecessors left any usage numbers behind —
+  only wall-clock durations in `REPORT.md`/`.session-log.jsonl`. Without
+  real numbers, any tiering/restructuring decision would've been a guess.
+  `run_claude()` (`container-tests/lib/common.sh`) now adds
+  `--output-format json` and tees it to `/workspace/.claude-usage.json`
+  (bind-mounted, so it archives to `autocatalysis-runs/run-*/` alongside
+  `REPORT.md` via `reset-workspace.sh`) — this loses nothing visible live,
+  since `claude -p` already buffers all its own output until the process
+  exits. The field that actually matters for the single-continuous-session
+  design (one `claude -p` call plays all 9 agent roles in sequence, see
+  `run-full-workflow.sh`) is `usage.cache_read_input_tokens` /
+  `cache_creation_input_tokens` — confirms or disproves whether that design
+  is really getting the prompt-cache reuse it was assumed to get across
+  steps, versus `--model` tiering per step (which the codebase doesn't do
+  anywhere currently — no `--model` flag exists in either launcher script)
+  but which would require breaking the monolithic session apart.
+  **Validated 2026-08-22**: the `riverbend-conservation-trust` run's
+  `.claude-usage.json` showed a ~137:1 cache-read:cache-creation ratio
+  (26,544,677 : 194,174, only 362 tokens of genuinely fresh input across
+  the whole 38-minute, 13-step run) — strong real evidence the
+  single-session design is in fact getting the cache reuse it was assumed
+  to get, a point against restructuring toward per-step model tiering
+  without a much stronger reason.
+- **Stray `next-server` process caused two false test failures in the
+  `riverbend-conservation-trust` run, fixed at the root.** Frontend
+  Developer manually started the built app (`npm run start &`) outside
+  Playwright's own `webServer`-managed lifecycle, then tried to stop it via
+  `pkill -f "next start"` — which doesn't match, since `next start`'s
+  process renames itself to `next-server` once actually running. The stale
+  server kept listening on the port, and Playwright's `reuseExistingServer`
+  option reconnected to it instead of the fresh build, producing a
+  transient failure Frontend Developer had to self-diagnose *twice* in one
+  run (see `../autocatalysis-runs/run-2026-08-22_231048-tier2-riverbend-conservation-trust/REPORT.md`).
+  Nothing in any agent file documented the correct kill pattern — Frontend
+  Developer improvised the whole manual-start-and-kill sequence both times,
+  the same "left to improvise → gets it wrong" shape as the
+  `environment-validator.md` secret-leak bug earlier this session.
+  First-pass fix just corrected the `pkill` pattern
+  (`pkill -f "next-server"` instead of `"next start"`) — caught on review
+  as still fragile: name-based pattern matching shouldn't be the *primary*
+  mechanism for stopping a process you started yourself, since it depends
+  on Next.js's internal process-title convention staying stable.
+  Second-pass fix (`NEXT_PID=$!` as a shell variable, bypassing
+  `npm run start` so `$!` is the real server's PID, not npm wrapper's) was
+  itself caught as broken on further review: `execute_command`
+  (`project-state-server.js`) runs every call in its own fresh subshell via
+  Node's `execAsync` — no state, including shell variables, survives
+  between separate `execute_command` calls, so a PID captured into
+  `NEXT_PID` in a start call is already gone by the time a later call tries
+  to use it. Corrected a third time the same day: `BASE-AGENT.md` now
+  specifies writing the PID to a **file** in the same call that starts the
+  server (`./node_modules/.bin/next start & echo $! > /tmp/next-server.pid`)
+  and reading it back in the later call that stops it
+  (`kill "$(cat /tmp/next-server.pid)"`) — the only thing that actually
+  survives across calls. `pkill -f "next-server"` remains a fallback for
+  cleaning up an orphan from an earlier, unrelated invocation only — the
+  one case where no PID was ever captured to begin with. Three review
+  passes to get a one-line fix right; worth remembering next time something
+  here looks trivially simple.

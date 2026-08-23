@@ -23,15 +23,39 @@ though it's one continuous session.
 
 ---
 
+## Base Agents (every workflow includes these)
+
+A workflow's actual agent sequence is this base sequence, then the workflow
+file's own project-type-specific one — these agents aren't tied to any one
+project type, so they don't belong inside `website-workflow.md` or any
+future workflow file; they apply the same way regardless of what's being
+built.
+
+- **Project Manager** (`/agents/management/project-manager.md`) — active
+  for the entire session, not a single step: reads the workflow file up
+  front and holds its full sequence; for each of that sequence's candidate
+  steps, decides (before adopting the role) whether it's actually needed
+  for this spec; confirms prerequisites before every step; tracks
+  phase-transition progress; detects stuck conditions across agents; and
+  recognizes completion. Read its file before starting step 1 of any
+  workflow's own Agent Sequence — it's not optional supplementary reading,
+  it's how you know which of that sequence's steps to actually run.
+
+(Room for more here as they're built — `Session Logger`, `Stuck Detector`,
+and `Workflow Coordinator` are the other Management-category candidates for
+this role, see `IMPLEMENTATION-STATUS.md`. A base agent belongs here
+specifically because its job is generic across project types; an agent
+whose relevance depends on what's being built — even one that turns out to
+be needed almost every time, like Frontend Developer for a website — stays
+in the project-type-specific workflow file instead.)
+
+---
+
 ## Prerequisites (every workflow)
 
 - Container running with healthy environment
 - Project spec at `/workspace/.spec.json`
 - `/agents` and `/workflows` mounted/accessible
-- Before starting step 1, read `/agents/management/project-manager.md` — it
-  documents the coordinating role you hold for the entire session (stuck
-  detection across agents, completion tracking), distinct from and in
-  addition to `BASE-AGENT.md`'s per-agent framework.
 
 A specific workflow file may add project-type-specific prerequisites on top
 of these; it should never need to repeat these ones.
@@ -56,9 +80,10 @@ cover.
 ## Workflow Completion (baseline)
 
 Every workflow's own "Workflow Completion" checklist should include at least:
-- [ ] Every agent in the sequence has executed successfully (`agentCompleted`
-      reported for each)
-- [ ] `.session-log.jsonl` reflects the full run
+- [ ] Every core (and judged-relevant candidate) agent in the sequence has
+      executed successfully (`agentCompleted` reported for each)
+- [ ] `.session-log.jsonl` reflects the full run, including skip reasons for
+      any candidate steps Project Manager judged unnecessary
 - [ ] Ready for review against the project's validation checklist (functional,
       technical, quality, and requirements criteria)
 

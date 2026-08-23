@@ -88,6 +88,45 @@ a tier, not the same variant 3 times. If you want *both* generalization and
 repeatability confidence, running each variant more than once is fine — just
 don't treat 3 runs of one variant as equivalent to testing 3 variants.
 
+## Track cost, run time, and quality for every run
+
+**Three axes to optimize together** (see `plans/step-1/testing-plan.md`'s
+Metrics to track) — a change that improves one while quietly regressing
+another (e.g. a cheaper model that saves cost but tanks quality, or a
+"faster" restructuring that actually just moves cost around) should be
+visible, not missed because only one axis got measured. Every `REPORT.md`
+should report all three as explicit header fields — extending the existing
+`**Spec:**`/`**Run:**`/`**Result:**`/`**Deployed:**`/`**Wall time:**` block
+— not leave them implicit in narrative prose:
+
+- **Run time** — already the `**Wall time:**` header field plus the
+  Timeline table's per-agent breakdown. No change needed, just don't drop
+  it.
+- **Cost** — read from `workspace/.claude-usage.json`
+  (`container-tests/lib/common.sh`'s `run_claude()` captures this
+  automatically as of 2026-08-22 via `--output-format json`). Report
+  `total_cost_usd` and the `usage.cache_read_input_tokens` /
+  `cache_creation_input_tokens` ratio — the latter is what actually confirms
+  whether the single-continuous-session design (`run-full-workflow.sh` plays
+  all 9 agent roles in one `claude -p` call) is getting real prompt-cache
+  reuse across steps, which matters before considering any restructuring
+  toward per-step `--model` tiering (not implemented anywhere in this
+  codebase yet). If `CLAUDE_AUTH_TOKEN` is a subscription OAuth token
+  (`sk-ant-oat*`), note that `total_cost_usd` won't reflect real spend —
+  report raw token counts instead.
+- **Quality** — not a single number; report the concrete signals the
+  pipeline already produces every run rather than inventing a new metric:
+  escalation count (0 = full autonomy), e2e test pass count (`X/X`),
+  Lighthouse performance/accessibility scores, and whether all acceptance
+  criteria were met. These are already what every `REPORT.md` narrative
+  mentions informally (e.g. "37 e2e tests passing," "Lighthouse 100 perf /
+  96 a11y," "zero escalations") — this convention just makes them a required
+  header field instead of prose color, so runs are comparable at a glance.
+
+This applies going forward; past runs' `REPORT.md` files (which predate
+`.claude-usage.json`) aren't being retroactively backfilled with cost data
+that was never captured.
+
 ## Testing Dev Advisors: two separate concerns, not one
 
 Dev Advisors (`/agents/advisors/`) are consulted organically, at another

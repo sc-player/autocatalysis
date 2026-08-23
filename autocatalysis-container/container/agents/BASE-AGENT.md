@@ -162,3 +162,37 @@ ambiguity you can reasonably resolve yourself.
   `--with-deps`. That flag re-triggers a system-level `apt-get install`,
   which is both unnecessary here and a known source of indefinite hangs in
   this container (see `IMPLEMENTATION-STATUS.md`).
+- **Starting and stopping a Next.js server manually (outside Playwright's
+  own `webServer`-managed lifecycle, e.g. to check something by hand):
+  track the PID in a file, don't hunt for it by name afterward, and don't
+  rely on a shell variable.** There is no `next stop` command — like any
+  Unix long-running server (nginx, postgres, redis included, absent an
+  init-system wrapper), the only real shutdown mechanism is sending the
+  right signal to the right PID, and Next.js's actual contribution is
+  handling `SIGTERM`/`SIGINT` gracefully when it receives one. Every
+  `execute_command` call runs in its own fresh subshell (see
+  `project-state-server.js`'s `execAsync` — no state, including shell
+  variables, survives between calls), so capture the PID to a **file** in
+  the same call that starts the server:
+  `./node_modules/.bin/next start & echo $! > /tmp/next-server.pid`. Stop
+  it in a later call with `kill "$(cat /tmp/next-server.pid)"` (plain
+  SIGTERM), then `rm -f /tmp/next-server.pid`. Three real gotchas this
+  avoids: (1) a shell variable like `NEXT_PID=$!` silently doesn't exist
+  once that `execute_command` call returns — a later call referencing it
+  is referencing nothing. (2) `npm run start &` interposes npm's own
+  wrapper process between your shell and the actual server, so `$!` often
+  captures *npm's* PID, not the real one — killing it can leave the actual
+  server running; invoking `next start` directly sidesteps this entirely.
+  (3) Once genuinely running, `next start`'s process renames itself to
+  `next-server` — a `pkill -f "next start"` issued later won't match
+  anything, silently killing nothing. Together these produced a real,
+  recurring failure: a stale server survives, keeps listening on the port,
+  and a later Playwright run's `reuseExistingServer` option happily
+  reconnects to it and tests old output instead of your fresh build (see
+  `IMPLEMENTATION-STATUS.md`).
+  **If you're cleaning up an orphan from an earlier, unrelated invocation**
+  (you don't have its PID — this is the only situation where you don't),
+  `pkill -f "next-server"` — never `pkill -f "next start"`, for the same
+  rename reason above — is the fallback, not the first choice. Confirm the
+  port is actually free before starting a new server rather than assuming
+  either kill worked.

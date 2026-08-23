@@ -1,0 +1,72 @@
+{
+  "project_id": "test-multi-page-marketing-marrow-vine-bistro",
+  "project_type": "website",
+  "requirements": {
+    "description": "A multi-page marketing site for Marrow & Vine, a neighborhood bistro, with site-wide navigation across a homepage, a categorized menu, a journal (static blog) with individually linkable post pages, a photo gallery, an events listing with individually linkable event pages, and a contact/reservations page.",
+    "pages": [
+      {
+        "name": "Home",
+        "path": "/",
+        "sections": ["Nav", "Hero", "MenuHighlight", "CTA", "Footer"]
+      },
+      {
+        "name": "Menu",
+        "path": "/menu",
+        "sections": ["Nav", "Menu", "Footer"]
+      },
+      {
+        "name": "Journal",
+        "path": "/journal",
+        "sections": ["Nav", "BlogList", "Footer"]
+      },
+      {
+        "name": "Journal Post",
+        "path": "/journal/[slug]",
+        "sections": ["Nav", "BlogPostDetail", "Footer"]
+      },
+      {
+        "name": "Gallery",
+        "path": "/gallery",
+        "sections": ["Nav", "Gallery", "Footer"]
+      },
+      {
+        "name": "Events",
+        "path": "/events",
+        "sections": ["Nav", "EventsList", "Footer"]
+      },
+      {
+        "name": "Event Detail",
+        "path": "/events/[slug]",
+        "sections": ["Nav", "EventDetail", "Footer"]
+      },
+      {
+        "name": "Contact",
+        "path": "/contact",
+        "sections": ["Nav", "ContactForm", "ReservationForm", "Footer"]
+      },
+      {
+        "name": "Spec Verification",
+        "path": "/spec-input",
+        "sections": ["RawSpecDump"]
+      }
+    ],
+    "design_preferences": {
+      "tone": "bold, rustic, appetite-driven — warm and characterful, generous use of texture and deep color, not minimal",
+      "brand_colors": { "primary": "#3A2E28", "accent": "#8C2F39" }
+    }
+  },
+  "acceptance_criteria": [
+    "Site navigation is sticky (remains visible on scroll) on every page (except /spec-input), with working links to Home, Menu, Journal, Gallery, Events, and Contact, and collapses to a mobile menu below 768px without overlapping page content",
+    "Navigating between pages works via client-side routing with no full page reload where the framework supports it, and no broken links, including from listing pages to their own detail pages and back",
+    "Homepage Hero displays a headline, subheadline, and a primary call-to-action button; MenuHighlight teases 3-4 signature dishes with at least 1 real image",
+    "Menu page organizes items into at least 4 categories (e.g. Starters, Mains, Desserts, Drinks) as switchable tabs or sections, each item with a name, price, and short description; the active category is visually distinct and the tabs remain usable and correctly styled at 375px, 768px, and 1920px widths",
+    "Journal page's BlogList lists at least 4 static posts, each with a title, publish date, and excerpt; each post links to its own detail page at /journal/{slug} rendering the full post body (content and slugs invented by Frontend Developer — no live CMS or database required). Visiting a slug not among the listed posts renders a proper 404 page, not a crash or blank page",
+    "Gallery page displays at least 10 real images (dishes and interior) in a masonry-style grid with varying image heights/aspect ratios (not a uniform grid), with a lightbox that opens the full image on click and is dismissible by clicking outside or pressing Escape; layout does not break at 375px, 768px, or 1920px widths",
+    "Events page's EventsList lists at least 3 upcoming events, each with a name, date, and short description; each event links to its own detail page at /events/{slug} with fuller details (content and slugs invented by Frontend Developer — no live CMS or database required). Visiting a slug not among the listed events renders a proper 404 page, not a crash or blank page",
+    "Contact page has a ContactForm (name, email, message) and a separate ReservationForm (name, party size, preferred date/time, contact info), each with client-side validation on required fields; submitting either sends an email notification or, if no email provider is configured, clearly logs the submission and shows a success message",
+    "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the homepage and the Gallery page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}

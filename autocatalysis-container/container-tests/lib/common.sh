@@ -27,7 +27,23 @@ ensure_mcp_deps() {
 # allowlist. Set AGENT_PROMPT before calling. Any arguments are passed
 # through as extra flags to the inner claude-run invocation (e.g.
 # `run_claude --add-dir /workflows`).
+#
+# Requests --output-format json so the CLI's own usage/cost accounting
+# (total_cost_usd, usage.input_tokens/output_tokens, and critically
+# usage.cache_read_input_tokens/cache_creation_input_tokens -- the only way
+# to confirm whether the single-session design is actually getting prompt-
+# cache reuse across the 9 workflow steps) survives the run instead of being
+# discarded. `claude -p` already buffers all output until the process exits
+# (see REPORT.md process notes), so switching from streaming text to a
+# single JSON blob loses nothing that was actually visible live. Written to
+# /workspace/.claude-usage.json (bind-mounted -> workspace/ on the host) so
+# it archives alongside .session-log.jsonl/.project-state.json/.spec.json
+# via reset-workspace.sh, and echoed via `tee` so it's still visible in the
+# terminal at the end of a run. Note: total_cost_usd reflects metered API
+# pricing -- if CLAUDE_AUTH_TOKEN is a subscription OAuth token (sk-ant-oat*,
+# see claude-run.sh), that figure won't reflect real spend, but the raw
+# token counts are accurate either way.
 run_claude() {
   docker compose run --rm -e AGENT_PROMPT -e ALLOWED_TOOLS dev bash -lc \
-    "claude-run -p \"\$AGENT_PROMPT\" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents $* --allowedTools \"\$ALLOWED_TOOLS\""
+    "set -o pipefail; claude-run -p \"\$AGENT_PROMPT\" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents $* --allowedTools \"\$ALLOWED_TOOLS\" --output-format json | tee /workspace/.claude-usage.json"
 }

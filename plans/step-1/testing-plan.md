@@ -72,11 +72,22 @@ Test complete workflows end-to-end.
 ### Phase C: Autonomous Success Rate Validation
 Run each test project **3 times** to validate consistency.
 
-**Metrics to track:**
-- Success rate (% that complete without escalation)
-- Time to completion
-- Code quality (tests pass, builds succeed, deploys work)
-- Error recovery (how many errors, how many auto-resolved)
+**Metrics to track — three axes to optimize together, not just report:**
+- **Run time** — wall-clock time to completion (already tracked per-agent in
+  every `REPORT.md`'s Timeline table).
+- **Cost** — token usage and API spend, captured automatically as of
+  2026-08-22 via `--output-format json` in `container-tests/lib/common.sh`'s
+  `run_claude()`, written to `workspace/.claude-usage.json` and archived
+  with every run. See `container-tests/TESTING-CONVENTIONS.md`'s "Track
+  cost, run time, and quality for every run" for what to report from it.
+- **Quality** — success rate (% completing without escalation), tests pass,
+  builds succeed, deploys work, Lighthouse scores, error recovery (how many
+  errors, how many auto-resolved).
+
+These three trade off against each other (e.g. a cheaper/faster model for a
+simple step vs. a more capable one) — track all three together per run, not
+just whichever is easiest to measure, so a change that helps one axis but
+quietly hurts another doesn't go unnoticed.
 
 ---
 
