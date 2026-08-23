@@ -1,0 +1,43 @@
+{
+  "project_id": "test-portfolio-admin-salt-and-ember-supper-club",
+  "project_type": "website",
+  "requirements": {
+    "description": "A site for Salt & Ember Supper Club, an intimate dinner/events venue, with public pages for the menu and upcoming events, and a login-gated admin section for CRUD management of two independent resources (Menu Items and Events, deliberately unrelated to each other) in a real database. Deliberately exercises compound visibility logic (an event must be both published AND still upcoming to show publicly) and an explicit, stricter security bar on every admin-mutating route.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "UpcomingEventsTeaser", "CTA", "Footer"] },
+      { "name": "Menu", "path": "/menu", "sections": ["Nav", "MenuList", "Footer"] },
+      { "name": "Events", "path": "/events", "sections": ["Nav", "EventList", "Footer"] },
+      { "name": "Event Detail", "path": "/events/[slug]", "sections": ["Nav", "EventDetail", "Footer"] },
+      { "name": "Contact", "path": "/contact", "sections": ["Nav", "ContactForm", "Footer"] },
+      { "name": "Admin Login", "path": "/admin/login", "sections": ["LoginForm"] },
+      { "name": "Admin Menu Items", "path": "/admin/menu-items", "sections": ["AdminMenuItemManager"] },
+      { "name": "Admin Events List", "path": "/admin/events", "sections": ["AdminEventList"] },
+      { "name": "Admin New Event", "path": "/admin/events/new", "sections": ["AdminEventForm"] },
+      { "name": "Admin Edit Event", "path": "/admin/events/[id]/edit", "sections": ["AdminEventForm"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "warm, intimate, a little theatrical — supper club energy, deep jewel tones, not casual daytime-cafe styling",
+      "brand_colors": { "primary": "#2E1A2F", "accent": "#C9A15A" }
+    }
+  },
+  "acceptance_criteria": [
+    "Two independent resources are stored in a real database with no relationship between them: MenuItem (name, description, price, category, available boolean) and Event (name, date, description, published boolean)",
+    "A persistent navigation bar appears on every public page (Home, Menu, Events, Event Detail, Contact — not on /admin/* or /spec-input) with working links",
+    "Menu page's MenuList shows only menu items where available is true, grouped by category — an unavailable item must never appear here even if it still exists in the database",
+    "Events page's EventList shows only events where published is true AND the event's date is in the future — an event that is published but already past, or upcoming but not published, must not appear. Events are sorted soonest-first",
+    "Each event has its own detail page at /events/{slug}. Visiting the detail page of an event that doesn't exist, is unpublished, or is in the past returns a proper 404 — this must be enforced on the detail page itself, not only in the list query, since a determined visitor could still guess a slug",
+    "Homepage UpcomingEventsTeaser shows at least the next 3 upcoming published events with a link to the full Events page",
+    "Admin Login has an email/password form; invalid credentials show a clear error with no session created, valid credentials create a real session and redirect to /admin/menu-items",
+    "Every /admin/* route redirects to /admin/login with no valid session — verified by an actual unauthenticated request",
+    "Admin Menu Items page supports creating, editing, and deleting menu items directly on one page, including the available toggle",
+    "Admin Events List shows every event regardless of published/past status, with a status indicator, and links to create/edit/delete each",
+    "Admin New/Edit Event form includes name, date (date picker), description, and a published toggle, with client-side validation on required fields",
+    "Every admin-mutating API route (create/update/delete, for both Menu Items and Events) must independently reject a request carrying no valid session — verified directly against the deployed API with an actual unauthenticated request per route, not inferred from the admin UI simply hiding the relevant buttons from a logged-out visitor",
+    "Contact page has a form with fields for name, email, and message, with client-side validation, and submitting it sends an email notification or, if no email provider is configured, clearly logs the submission and shows a success message",
+    "Every public page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the homepage and the Menu page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}

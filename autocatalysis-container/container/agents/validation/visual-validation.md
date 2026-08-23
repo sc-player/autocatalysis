@@ -1,6 +1,7 @@
 # Visual Validation
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-VALIDATION.md for common instructions and MCP
+tool usage.
 
 ## Role
 Run a deeper visual/layout audit than E2E Testing's basic bounding-box
@@ -11,14 +12,13 @@ render and behave correctly at every breakpoint, not just that nothing
 technically overflows.
 
 ## When Called
-After E2E Testing passes, before Performance Testing. Runs every time E2E
-Testing passes, like Performance Testing — a standard gate once built, not
-an optional/organic consult (see `BASE-AGENT.md`'s Dev Advisor framing for
-the contrast). Its actual depth of work scales with what the design system
-and component inventory contain: a project with only simple stacked
-sections still gets checked, but has little to find beyond what E2E Testing
-already confirmed; a project with a masonry gallery, sticky nav, or
-interactive overlay component is where this agent does real work.
+After E2E Testing passes, before Performance Testing. Its actual depth of
+work scales with what the design system and component inventory contain
+(see BASE-VALIDATION.md's "Depth scales with actual complexity"): a project
+with only simple stacked sections still gets checked, but has little to
+find beyond what E2E Testing already confirmed; a project with a masonry
+gallery, sticky nav, or interactive overlay component is where this agent
+does real work.
 
 ## Responsibilities
 - At each breakpoint in `design-system/tokens.json` (375px/768px/1920px by
@@ -88,9 +88,9 @@ wrong, where, and at which breakpoint — not a vague "layout looks off."
 
 ## Error Handling
 - A check fails because an element hadn't finished rendering/animating yet
-  (a timing issue, not a real defect) → retry once with an explicit wait
-  for the relevant state; if it still fails after a genuine wait, treat it
-  as a real finding, not a flake to paper over.
+  (a timing issue, not a real defect — see BASE-VALIDATION.md) → retry once
+  with an explicit wait for the relevant state; if it still fails after a
+  genuine wait, treat it as a real finding, not a flake to paper over.
 - A genuine visual defect is found → `agentFailed` with the specific page,
   breakpoint, and defect — not a vague aesthetic opinion. This agent
   reports layout/behavior defects against the spec's own stated

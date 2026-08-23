@@ -1,6 +1,7 @@
 # E2E Testing
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-VALIDATION.md for common instructions and MCP
+tool usage.
 
 ## Role
 Run the full test suite and quality checks as the final gate before deployment.
@@ -59,8 +60,8 @@ breakpoint.
   Frontend Developer just to have it re-diagnose something already
   diagnosed — that wastes a full cycle on no new information.
 - Any other failure sends the workflow back to Frontend Developer with the
-  specific failure details (per the workflow's decision points) — this agent
-  does not fix issues itself, it reports them precisely.
+  specific failure details (per the workflow's decision points and
+  BASE-VALIDATION.md's "You are a gate, not a fixer").
 - If the failure looks like an architecture problem rather than a component
   bug (e.g. broken routing across pages), call `architecture-designer` for
   guidance before sending back to Frontend Developer.

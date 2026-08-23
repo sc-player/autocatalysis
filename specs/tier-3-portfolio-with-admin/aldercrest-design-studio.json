@@ -1,0 +1,44 @@
+{
+  "project_id": "test-portfolio-admin-aldercrest-design-studio",
+  "project_type": "website",
+  "requirements": {
+    "description": "A portfolio site for Aldercrest Design Studio, a small branding/design studio, with public pages showing published work and a login-gated admin section for CRUD management of a single Projects resource stored in a real database. The baseline T3 variant: one CRUD resource, no relationships, meant to prove the auth/database/CRUD pipeline before more complex variants.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "FeaturedProjects", "CTA", "Footer"] },
+      { "name": "Portfolio", "path": "/portfolio", "sections": ["Nav", "ProjectGrid", "Footer"] },
+      { "name": "Project Detail", "path": "/portfolio/[slug]", "sections": ["Nav", "ProjectDetail", "Footer"] },
+      { "name": "About", "path": "/about", "sections": ["Nav", "AboutBio", "Footer"] },
+      { "name": "Contact", "path": "/contact", "sections": ["Nav", "ContactForm", "Footer"] },
+      { "name": "Admin Login", "path": "/admin/login", "sections": ["LoginForm"] },
+      { "name": "Admin Projects List", "path": "/admin/projects", "sections": ["AdminProjectList"] },
+      { "name": "Admin New Project", "path": "/admin/projects/new", "sections": ["AdminProjectForm"] },
+      { "name": "Admin Edit Project", "path": "/admin/projects/[id]/edit", "sections": ["AdminProjectForm"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "minimal, confident, quietly elegant — generous whitespace, one accent color used sparingly",
+      "brand_colors": { "primary": "#1C1C1A", "accent": "#B08D57" }
+    }
+  },
+  "acceptance_criteria": [
+    "A Project resource is stored in a real database (not static content) with at least title, description, image, a published boolean, and a display order, manageable end to end through the admin interface — this is the core requirement of the whole spec, not a nice-to-have",
+    "A persistent navigation bar appears on every public page (Home, Portfolio, Project Detail, About, Contact — not on /admin/* pages or /spec-input) with working links",
+    "Homepage FeaturedProjects section teases at least 3 published projects with real images and links to their detail pages",
+    "Portfolio page's ProjectGrid displays every published project (and only published projects — a draft must never appear here) in a responsive grid, at least 6 published projects total with real images and descriptive alt text",
+    "Each project has its own detail page at /portfolio/{slug} showing its full description and image. Visiting the detail page of a project that doesn't exist, or that exists but is unpublished, returns a proper 404 — an unpublished project's slug must not be publicly reachable even if guessed",
+    "Admin Login page has an email/password form. Submitting invalid credentials shows a clear error and does not create a session. Submitting valid credentials creates a real session and redirects to /admin/projects",
+    "Every /admin/* route redirects to /admin/login when there is no valid session — verified by an actual unauthenticated request, not just present in the UI",
+    "Admin Projects List shows every project regardless of published status (unlike the public Portfolio page), with a visible status indicator per project, a link to create a new one, and a link to edit or delete each existing one",
+    "Admin New/Edit Project page has a form (title, description, image, published toggle) that creates or updates the project via a real API call and redirects back to the list on success, with client-side validation on required fields",
+    "Deleting a project from the admin list removes it from the database (with a confirmation step) and it no longer appears anywhere, public or admin",
+    "About page has studio bio copy and at least 1 real photo",
+    "Contact page has a form with fields for name, email, and message, with client-side validation, and submitting it sends an email notification or, if no email provider is configured, clearly logs the submission and shows a success message",
+    "Every public page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the homepage and the Portfolio page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": {
+    "business_name": "Aldercrest Design Studio",
+    "contact_email": "hello@aldercrestdesign.example"
+  }
+}

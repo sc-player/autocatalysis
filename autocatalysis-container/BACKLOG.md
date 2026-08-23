@@ -1,0 +1,165 @@
+# Backlog
+
+Deferred decisions, open questions, and follow-up work surfaced across this
+project's documentation and live testing — collected here so they don't get
+lost in `IMPLEMENTATION-STATUS.md`'s session-by-session narrative. Add an
+item the moment something gets deferred; delete it the moment it's actually
+resolved (move a one-line note to `IMPLEMENTATION-STATUS.md`'s dated log if
+worth keeping a record, don't leave it stale here).
+
+This is a first pass swept from all project documentation on 2026-08-23 —
+not yet reviewed/prioritized with the user. Leaned inclusive: some of these
+may turn out not worth doing on review.
+
+---
+
+## Near-term (surfaced by live T2/T3 testing)
+
+- **Deployment verification is Vercel-specific with no hedge.**
+  `deployment-executor.md`/`deployment-validator.md` both hardcode Vercel
+  CLI commands with no "adjust for the actual platform" language, even
+  though `Deployment Planner` is designed to pick the platform per-project.
+  Every run so far has used Vercel (the default, never deviated from), so
+  this has never actually mattered — deliberately left as-is for now
+  (2026-08-23 conversation) rather than generalizing speculatively. Revisit
+  if a spec ever needs a non-Vercel platform.
+- **Rerun a T3 spec to validate the deployment-executor/deployment-validator
+  split.** The split (2026-08-23) was built in response to a real incident
+  but has never itself been run live yet.
+- **Test-data-hygiene-against-shared-persistent-state convention needs a
+  home.** Frontend Developer had to improvise this on the aldercrest T3 run
+  (a test renamed a real seeded project in the live DB) with nothing
+  written down for it. Doesn't fit `BASE-VALIDATION.md` cleanly — spans
+  Test Writer, Backend Developer, Frontend Developer, and Functional
+  Testing, not just Validation-category agents. Candidate: `BASE-AGENT.md`
+  itself, since it's really about behaving around state that outlives your
+  own run.
+- **`BASE-DEVELOP.md`** — the parallel to `BASE-VALIDATION.md` for the
+  Develop category (Frontend Developer, Backend Developer, Integration
+  Developer, Test Writer). Not yet swept for actual duplication the way
+  Validation was (that sweep found 3 genuinely duplicated patterns before
+  any file was written) — do that check first rather than assuming the
+  parallel holds.
+- **T3 testing against the same real database accumulates state across
+  runs.** Only `reset-workspace.sh`'s local-only reset happens between
+  attempts; the actual Neon database doesn't get reset. Resolved gracefully
+  on the aldercrest retry (a schema mismatch from the hung first attempt),
+  but that's not guaranteed on a future run with bigger drift. Decide
+  whether T3 testing needs an actual "reset the database" step.
+- **Run the other 2 T3 spec variants** — `marlowe-finch-law-partners.json`
+  (real FK relationship, rich-text XSS surface) and
+  `salt-and-ember-supper-club.json` (independent resources, explicit
+  security bar) are written but have never been run.
+- **Project Manager correctly *skipping* Image Curator is still
+  unexercised.** Both T2 variants and the one T3 variant run so far all had
+  real image needs. A text-only spec would be the next test of that
+  specific skip path.
+- **`Runtime Error Debugger` and `Logic Debugger` remain unexercised**
+  across every T1/T2/T3 run so far — not actionable (can't be forced by
+  spec design, per `TESTING-CONVENTIONS.md`'s Dev Advisor framing), just
+  worth continuing to watch for as more/varied runs happen.
+- **Neon Auth as an alternative to NextAuth v4**, once a spec ever needs
+  real multi-user auth (public signup, OAuth) rather than just a single
+  admin login. Explicitly not the right default for what T3 tests today
+  (would remove the auth-implementation surface `Security Audit`/`Logic
+  Debugger` exist to check) — see the 2026-08-23 conversation reasoning if
+  this comes up again.
+
+## Documentation health
+
+- **`IMPLEMENTATION-STATUS.md` has gone stale/inconsistent at least twice**
+  (a "27 of 39" count that predated T2 entirely, an "18" vs "24" vs "23"
+  miscount during the T3 build-out) — both caught and fixed by recounting
+  directly from the roster table rather than trusting running prose. Worth
+  a periodic gut-check (recount the roster table's ✅ marks directly)
+  rather than assuming prose totals stay accurate as the doc grows.
+- **This file itself (`BACKLOG.md`) needs the discipline stated at the top
+  actually followed** — add on defer, delete on resolve. Easy to let it
+  silently go stale the same way `IMPLEMENTATION-STATUS.md`'s "Explicitly
+  NOT built yet" section did.
+
+## Longer-term / strategic (from original planning docs)
+
+- **Per-project-generated workflows**, rather than one hand-authored
+  workflow file covering every complexity level. Real idea, explicitly
+  deferred (2026-08-23 conversation) — possibly Phase 2 material, possibly
+  later; genuinely undecided which.
+- **`--model` tiering per workflow step**, instead of the current
+  single-model monolithic session. Evidence so far (cache-read ratios of
+  ~137:1 to ~171:1 across 4 separate runs) argues against restructuring
+  without a much stronger reason, since it would break the prompt-cache
+  reuse the current design gets for free. Revisit only if run volume grows
+  enough that per-step cost actually matters more than it does now.
+- **`execute_command`'s timeout value (10 min default) is a guess**, not
+  tuned against real data — generous enough that it's never actually fired
+  yet. Revisit if it ever fires on a legitimately-slow-but-not-hung
+  command.
+- **Cloud deployment open questions** (from `IMPLEMENTATION-STATUS.md`,
+  pre-dates T2/T3): whether `requestEscalation` needs a formal cloud-side
+  equivalent (a `project_errors` row or dedicated endpoint) designed now or
+  when that work actually starts; whether a separate external MCP proxy
+  service is needed at all vs. the in-container server calling a
+  project-tracking API directly (leaning toward the latter for simplicity).
+- **Test project specs #4 (Simple SaaS App) and #5 (Community/Forum)** —
+  T1/T2/T3 all have specs now; #4/#5 remain entirely unwritten, per the
+  original `testing-plan.md` roadmap.
+- **All 9 Dev Advisors, `Dependency Resolver`, `OS Troubleshooter`,
+  `Process Manager`, `Session Logger`, `Workflow Coordinator`,
+  `Stuck Detector`, `Reporting`, `Requirements Tracer`** — the remaining
+  unbuilt agents from the original 41-agent roster (T4/T5-tagged). Already
+  tracked in `IMPLEMENTATION-STATUS.md`'s own roster table; listed here
+  only as a pointer, not duplicated in detail.
+- **Phase 2 (Cloud Automation) and Phase 3 (Customer Experience)**, per
+  `plans/PROJECT-OVERVIEW.md` — the big-picture roadmap beyond local
+  testing. Phase 3 specifically (customer handoff/delivery) already has its
+  own memory note (`project_customer_handoff_gap.md`) — explicitly deferred
+  until at least that phase, not step-1 work.
+
+## From original planning docs (plans/step-1, plans/step-2)
+
+- **"Skills vs Agents" concept, apparently abandoned without a decision.**
+  `plans/step-1/agent-library-spec.md` describes reusable named operations
+  (git operations, GitHub operations, npm operations) that agents would
+  reference like functions, documented separately from full agent files.
+  No "skills" directory or reference exists anywhere in the current agent
+  architecture — it was never implemented, but also never explicitly
+  dropped. Worth a deliberate keep-or-drop call rather than it just quietly
+  never happening.
+- **Post-launch monitoring/observability has no owner.** `plans/step-1/container-spec.md`'s
+  "What's NOT Included" names "monitoring/observability agents" and nothing
+  since has picked this up — every agent built so far is about the *build*
+  pipeline (design → dev → validate → deploy), nothing about watching a
+  site after it's live. Distinct from `Deployment Validator`'s one-time
+  post-deploy check.
+- **`plans/step-1/workflow-spec.md`'s "Future Workflows" section is stale,
+  not a live item** — it describes one-workflow-file-per-project-type
+  (`crud-app-workflow.md`, `e-commerce-workflow.md`, `mobile-app-workflow.md`),
+  which the actual T3 decision (2026-08-23) directly contradicts: one
+  `website-workflow.md` handles the full complexity range via core/candidate
+  steps instead. Noted here so it doesn't get mistaken for a real backlog
+  item if re-read later — the per-project-*generated*-workflow idea above
+  is the actual live version of this thought, not this one.
+- **`plans/step-2/` is a complete, ready-to-build plan for the next major
+  phase** (cloud infra: ECS Fargate, RDS Postgres, an external MCP service,
+  a full DB schema, a REST API, its own testing strategy) — treat the whole
+  directory as one standing backlog pointer rather than re-enumerating it
+  here. The genuinely *unresolved* decisions within it (not just "later
+  phase," actually undecided):
+  - IaC tool choice explicitly TBD (Terraform vs. CloudFormation vs. CDK vs.
+    Pulumi) — `infrastructure-spec.md`
+  - Where the future DB-generated workflow markdown actually lives — 3
+    options on the table (S3 bucket / baked into the image / generated
+    dynamically via an MCP tool), explicitly undecided —
+    `database-spec.md`, "Workflow Markdown Generation"
+  - Container→MCP authentication mechanism unspecified (project ID in
+    headers? JWT?) — `container-spec.md`
+  - A possible future migration to a graph database (Neo4j) if
+    workflow-traversal queries get complex — explicitly speculative, no
+    stated trigger condition, lowest-priority item in this list —
+    `database-spec.md`, "Future Considerations"
+  - **Worth flagging positively, not just as an open question**:
+    `mcp-server-spec.md`'s "Dual Mode Support" (`MCP_MODE=local` vs.
+    `external`) is already a concrete, well-thought-out design — it's the
+    specific mechanism meant to let Step 1's container become Step 2's
+    without a rewrite. Worth keeping in mind as the bridge design once
+    Phase 2 actually starts, not just another TBD.

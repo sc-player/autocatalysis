@@ -9,7 +9,11 @@ obvious what's real vs. still to do.
 
 ## Agent Build Progress
 
-**18 of 40 planned agents built.** ✅ = built (`container/agents/{path}.md`
+**24 of 41 planned agents built** (41, not the original 40 —
+`Deployment Validator` is a new addition beyond `AGENT-LIST.md`'s original
+roster, same precedent as `Image Curator`: built against a real,
+encountered need — see "Resolved this session (2026-08-23)" below — not
+speculatively). ✅ = built (`container/agents/{path}.md`
 exists). ❌ = not yet. Source of the 39-agent list:
 `plans/step-1/AGENT-LIST.md`. Update this table whenever an agent is added.
 
@@ -60,13 +64,13 @@ Current spread: **T1: 11, T2: 6, T3: 6, T4: 3, T5: 14.**
 
 | Category (planned)     |                            |                               |                             |                            |                          |                        |                          |                   |                        |
 |------------------------|----------------------------|-------------------------------|-----------------------------|----------------------------|--------------------------|------------------------|--------------------------|-------------------|------------------------|
-| **Infrastructure (6)** | Environment Validator T1 ✅ | Deployment Planner T1 ✅       | Deployment Executor T1 ✅    | Dependency Resolver T5 ❌       | OS Troubleshooter T5 ❌ | Process Manager T5 ❌ |                          |                   |                        |
-| **Develop (4)**        | Test Writer T1 ✅           | Frontend Developer T1 ✅       | Integration Developer T2 ✅  | Backend Developer T3 ❌     |                          |                        |                          |                   |                        |
+| **Infrastructure (7)** | Environment Validator T1 ✅ | Deployment Planner T1 ✅       | Deployment Executor T1 ✅    | Deployment Validator T3 ✅ | Dependency Resolver T5 ❌       | OS Troubleshooter T5 ❌ | Process Manager T5 ❌ |                   |                        |
+| **Develop (4)**        | Test Writer T1 ✅           | Frontend Developer T1 ✅       | Integration Developer T2 ✅  | Backend Developer T3 ✅     |                          |                        |                          |                   |                        |
 | **Dev Advisors (9)**   | Performance Expert T5 ❌    | Responsive Design Expert T5 ❌ | Accessibility Expert T5 ❌   | Node.js Expert T5 ❌        | Security Expert T5 ❌     | SQL Expert T5 ❌        | API Design Expert T5 ❌   | React Expert T5 ❌ | TypeScript Expert T5 ❌ |
-| **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ✅ | Logic Debugger T3 ❌        |                          |                        |                          |                   |                        |
-| **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ✅            | UX Designer T2 ✅              | Data Model Designer T3 ❌    | Architecture Designer T3 ❌ |                        |                          |                   |                        |
+| **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ✅ | Logic Debugger T3 ✅        |                          |                        |                          |                   |                        |
+| **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ✅            | UX Designer T2 ✅              | Data Model Designer T3 ✅    | Architecture Designer T3 ✅ |                        |                          |                   |                        |
 | **Management (5)**     | Project Manager T1 ✅       | Session Logger T4 ❌           | Workflow Coordinator T4 ❌   | Stuck Detector T4 ❌        | Reporting T5 ❌           |                        |                          |                   |                        |
-| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ✅      | Accessibility Testing T2 ✅ | Functional Testing T3 ❌  | Security Audit T3 ❌    | Requirements Tracer T5 ❌ |                   |                        |
+| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ✅      | Accessibility Testing T2 ✅ | Functional Testing T3 ✅  | Security Audit T3 ✅    | Requirements Tracer T5 ❌ |                   |                        |
 
 **T5 agents:** `Dependency Resolver`, `OS Troubleshooter`, `Process
 Manager`, `Reporting`, `Requirements Tracer` — none of these have been
@@ -145,6 +149,34 @@ built anyway, later the same day, as a deliberate exception to that
 discipline — see the "deliberate exception" note above the roster table
 for the reasoning, and the two new T2 spec variants (below) for what they
 were built against.
+
+**T3, 2026-08-23: the build-ahead exception became the standing
+methodology, not a one-off.** User's explicit reasoning: "we won't really
+be able to tell whether we would have used them unless they are available
+to be picked up" — now that Project Manager's step-selection logic exists
+(see the restructuring note above), an unused candidate agent costs
+nothing (skipped, logged, moves on), while an agent that's never built at
+all can never be selected either. So the strategy going forward: build the
+planned roster for a tier up front, wire it in, and let real runs (which
+candidates actually get invoked, which stay permanently skipped) tell you
+whether the planning judgment was right — same "a candidate that's never
+picked is itself a real finding" framing already established for Dev
+Advisors. All 6 T3 agents were built this way, before any T3 spec ran —
+see "Built (this session)" below.
+
+Two other T3 planning decisions, both explicit user calls: **database/auth
+strategy is a per-project judgment call owned by `deployment-planner.md`**
+(same pattern as its existing platform/framework decision, not hardcoded
+anywhere), defaulting to `DATABASE_URL`-via-Postgres (human-provisioned,
+same credential pattern as every other token in this project) and Auth.js
+with the Credentials provider — chosen specifically so `Security Audit`
+verifies the *usage* of a well-audited library rather than a hand-rolled
+session mechanism. **One workflow file handles every project-type
+complexity level**, not a fork per tier — `website-workflow.md` was
+extended in place (9 → 13 → 18 steps across T2 and T3) rather than a new
+`webapp-workflow.md` being created for T3's auth/database needs. Per-project
+*generated* workflows (rather than one hand-authored file covering the full
+range) is a real idea for later, explicitly deferred — not step-1 work.
 
 ---
 
@@ -402,24 +434,164 @@ were built against.
   baseline Prerequisites, Error Handling, and a Workflow Completion
   template. `website-workflow.md` now points to it and only states what's
   actually website-specific.
+- **All 6 T3 agents, added 2026-08-23 as the new standing build-ahead
+  methodology** (see the note above the roster table) — built and wired
+  into `website-workflow.md` before any T3 spec ran. **Not yet validated
+  live.**
+  - **`container/agents/design/architecture-designer.md`** — candidate,
+    after Deployment Planner, before Data Model Designer. Plans route
+    groups, the public/admin split, and how the auth boundary is enforced
+    (route-group-level middleware, not per-page checks that are easy to
+    forget) when the spec has a login-gated admin section plus at least one
+    CRUD resource. Also the reactive destination for `website-workflow.md`'s
+    "issue looks architectural" decision point, which previously had
+    nowhere to route since this agent didn't exist.
+  - **`container/agents/design/data-model-designer.md`** — candidate, after
+    Architecture Designer, before Visual Designer. Designs the Prisma
+    schema/relationships for every persistent, admin-managed resource —
+    Prisma chosen for the same "well-audited established tool" reasoning as
+    Auth.js, giving Backend Developer type-safe queries and a real
+    migration workflow instead of raw SQL.
+  - **`container/agents/develop/backend-developer.md`** — candidate, after
+    Test Writer, before Functional Testing. Applies the DB migration,
+    implements login/session issuance, and builds CRUD API routes with
+    validation and an explicit per-route authorization check (not relying
+    on the middleware boundary alone). A missing `DATABASE_URL` when the
+    spec genuinely needs one is a hard blocker (same precedent as Image
+    Curator's missing-API-key case), not a log-fallback case.
+  - **`container/agents/validation/functional-testing.md`** — candidate,
+    same trigger as Backend Developer, runs immediately after it. Reruns
+    its test suite independently and directly probes every CRUD route
+    (valid/invalid/unauthenticated) before Frontend Developer builds UI on
+    top of the API — the backend-layer equivalent of E2E Testing. Treats an
+    auth-boundary bypass as its highest-severity possible finding.
+  - **`container/agents/debug/logic-debugger.md`** — reactive, not a
+    workflow step (like `test-failure-debugger`/`build-error-debugger`/
+    `runtime-error-debugger`). Already referenced by name in
+    `frontend-developer.md`'s Error Handling ("logically inconsistent...
+    call logic-debugger") since before this agent existed. Classifies a
+    reported behavior as a genuine logic bug vs. a requirement
+    misunderstanding, proven via reproduction either way — and for an
+    authorization-shaped bug specifically, checks whether the same class of
+    issue exists on other routes before declaring the fix complete, not
+    just the one reported case.
+  - **`container/agents/validation/security-audit.md`** — core (always
+    runs), after Accessibility Testing, before Deployment Executor. Same
+    depth-scaling shape as Visual Validation/Accessibility Testing:
+    baseline checks for every project (no exposed secrets, no unsanitized
+    HTML injection path), real depth (parameterized-query-only enforcement,
+    session cookie security, an independently-verified rejection of an
+    unauthenticated admin request — deliberately overlapping with
+    Functional Testing's own auth check, from a different angle, not
+    redundant) only when the project actually has a database or auth.
+    First tier this agent has real material — no T1/T2 spec ever had a
+    database or login.
+- **`container/agents/infrastructure/deployment-planner.md`** — extended
+  2026-08-23 to also decide database and auth strategy per-project (default:
+  `DATABASE_URL`-via-Postgres, Auth.js Credentials provider), same
+  judgment-call-with-a-default pattern as its existing platform/framework
+  decision. Zero effect on any T1/T2 spec — this only activates when a spec
+  actually needs persistent/admin-managed data.
+- **`container/workflows/website-workflow.md`** — extended 2026-08-23 from
+  13 steps to 18 (11 core, 7 candidate) to wire in all 6 new T3 agents.
+  Broadened framing per an explicit user call: one workflow file handles
+  every complexity level this project type covers (a single static page
+  through a database-backed admin app), rather than forking a separate
+  workflow file per tier — extended in place instead. Every debugging agent
+  this workflow can call now exists (`logic-debugger` was the last one).
+- **`specs/tier-3-portfolio-with-admin/`** — 3 spec variants added
+  2026-08-23, all at once rather than starting with 1 (a deliberate
+  departure from T1/T2's "prove the pipeline with 1 first" discipline, per
+  an explicit user call: generate all 3 up front so they collectively
+  exercise the new agents in different ways from the start).
+  - `aldercrest-design-studio.json` — single CRUD resource (Project), no
+    relationships. The baseline variant: proves the auth/database/CRUD
+    pipeline before the other two add real complexity. `brand_colors`
+    explicit, `customer_info` populated. **Passed live 2026-08-23** — on
+    the *second* attempt (first hung inside Backend Developer, see the
+    incident note below; retry succeeded cleanly after the 3 structural
+    fixes). All 18 applicable steps complete, zero escalations, first live
+    validation anywhere for `Architecture Designer`, `Data Model Designer`,
+    `Backend Developer`, `Functional Testing`, and `Security Audit` — all
+    five passed. Project Manager's step-selection extended its perfect
+    track record to all 3 of T3's candidate triggers. Real defects caught
+    and fixed autonomously: a WCAG AA contrast failure (2 rounds — the
+    first fix was incomplete, caught on re-audit), a schema mismatch
+    against pre-existing live database state (from the hung first
+    attempt), and a genuinely obscure bug where Next.js's `.env` loader
+    silently mangled a bcrypt hash's `$` characters. `Logic Debugger` and
+    `Runtime Error Debugger` remain unexercised — no genuine crash or
+    business-logic bug occurred. Deployed to
+    `workspace-wine-omega-70.vercel.app`, with login/auth boundary
+    independently re-verified against the live URL post-deploy. See
+    `../autocatalysis-runs/run-2026-08-23_133726-tier3-aldercrest-design-studio-SUCCESS/REPORT.md`.
+    `marlowe-finch-law-partners.json` and `salt-and-ember-supper-club.json`
+    below are **not yet run**.
+  - `marlowe-finch-law-partners.json` — a real foreign-key relationship
+    (Case Study belongs to Practice Area) plus a third, unrelated resource
+    (Attorney) with a rich-text bio field that must be sanitized before
+    rendering — stresses Data Model Designer's relationship design and
+    gives Security Audit a genuine XSS-shaped check. `brand_colors: null`,
+    `customer_info` populated.
+  - `salt-and-ember-supper-club.json` — two independent resources (Menu
+    Item, Event) with no relationship, compound visibility logic (an event
+    must be both published *and* still upcoming to show publicly — real
+    Logic Debugger bait), and an explicit, stricter acceptance criterion
+    requiring every admin-mutating API route to be independently verified
+    against an unauthenticated request (not just inferred from the UI
+    hiding buttons) — giving Functional Testing/Security Audit's checks
+    explicit spec-level teeth rather than only implicit best practice.
+    `brand_colors` explicit, `customer_info: null`.
+- **`container/agents/validation/BASE-VALIDATION.md`** — added 2026-08-23,
+  drafted live during the aldercrest T3 run after the user noticed the
+  category-level pattern: parallel to `BASE-AGENT.md` (shared across every
+  agent) and `BASE-WORKFLOW.md` (shared across every workflow), this is
+  what's specifically shared within the Validation category. Consolidates
+  3 patterns confirmed genuinely duplicated (not just suspected) across the
+  validation agent files: "standard gate, not organic/optional" +
+  depth-scales-with-complexity self-scoping (independently restated in
+  `visual-validation.md`, `accessibility-testing.md`, `performance-testing.md`,
+  `security-audit.md` — 4 files), "distinguish a genuine finding from a
+  measurement/tooling failure" (`performance-testing.md`,
+  `accessibility-testing.md`, `security-audit.md` — 3 files, with
+  `security-audit.md` explicitly cross-referencing Performance Testing's
+  version of content that wasn't actually centralized anywhere), and "you
+  are a gate, not a fixer" (explicit in `e2e-testing.md`, implicit
+  everywhere else). All 6 validation agent files (`e2e-testing`,
+  `performance-testing`, `visual-validation`, `accessibility-testing`,
+  `security-audit`, `functional-testing`) now say "See BASE-AGENT.md and
+  BASE-VALIDATION.md" and had their restated copies trimmed to a
+  cross-reference, keeping only genuinely agent-specific detail (e.g.
+  performance-testing.md keeps its own dev-shm/Lighthouse-tracing specifics,
+  just references BASE-VALIDATION.md for the general principle). **Explicitly
+  not yet done**: the parallel `BASE-DEVELOP.md` idea, and the test-data-
+  hygiene-against-shared-persistent-state lesson from this same run (see
+  the aldercrest REPORT.md) — that one spans Develop and Validation both,
+  doesn't fit a category file cleanly, and still needs a home (candidate:
+  `BASE-AGENT.md` itself, since it's really about behaving around state that
+  outlives your own run, a concern broader than either category).
 
 ## Explicitly NOT built yet
 
-- **27 of 39 planned agents.** Still missing: 2 of 4 debugging agents
-  (`runtime-error-debugger`, `logic-debugger` — `website-workflow.md` still
-  defers those to Frontend Developer's own self-debugging until they're
-  written). Missing entirely: backend/integration developer, all 9 dev
-  advisors, UX/data-model/architecture designers,
-  session-logger/workflow-coordinator/stuck-detector/reporting, and 5 of 7
-  validation agents (visual/security/accessibility/functional/
-  requirements-tracer).
-- **Test project specs #2–#5** (multi-page marketing site, portfolio+admin,
-  SaaS app, community forum) — only #1 exists.
-- **Consistency reruns.** Test project #1 has now passed fully twice — once
-  manually chained (Run 1), once as a full autonomous unattended run (Run
-  2, see below) — both in `container-tests/TEST-LOG.md`.
-  `plans/step-1/testing-plan.md`'s Phase C calls for 3 total runs before
-  considering a test project fully validated — 2 of 3 done.
+- **17 of 40 planned agents, as of 2026-08-23** (this note went stale for a
+  while before T2/T3 — trust the roster table above over this list if they
+  ever disagree again). All 9 Dev Advisors; `Dependency Resolver`,
+  `OS Troubleshooter`, `Process Manager` (Infrastructure, all T5);
+  `Session Logger`, `Workflow Coordinator`, `Stuck Detector`, `Reporting`
+  (Management, T4/T5); `Requirements Tracer` (Validation, T5).
+- **Test project specs #4–#5** (SaaS app, community forum) — #1 (T1), #2
+  (T2), and #3 (T3) all now have specs written; only #4/#5 remain entirely
+  unwritten.
+- **T3 specs not yet run at all.** All 3 T3 spec variants were written
+  2026-08-23 but none have executed yet — see "Built (this session)" above.
+- **Consistency reruns.** T1's test project has passed fully 3 times (2 of
+  3 as of the note this replaced, since completed — see the per-spec
+  `REPORT.md` files under `../autocatalysis-runs/`). T2 has 2 spec variants
+  passed live. T3 has 0 runs yet. `plans/step-1/testing-plan.md`'s Phase C
+  "3 runs" guidance was written with identical reruns in mind;
+  `TESTING-CONVENTIONS.md`'s "Spec variety within a test tier" convention
+  is what's actually been followed instead — 3 *distinct* variants per
+  tier, not 3 runs of one.
 
 ## Recommended next steps, in order
 
@@ -714,3 +886,151 @@ were built against.
   one case where no PID was ever captured to begin with. Three review
   passes to get a one-line fix right; worth remembering next time something
   here looks trivially simple.
+
+## Resolved this session (2026-08-23)
+
+- **Backend Developer hung for 20+ minutes on the first live T3 run
+  (`aldercrest-design-studio`), froze the whole session with zero recovery
+  possible, and the transcript is permanently unrecoverable — root cause
+  found, three fixes made.** Reconstructed entirely from file timestamps
+  (the session log had zero entries after `backend-developer started`):
+  between 10:55:17–10:59:15 UTC it correctly wrote everything — `lib/prisma.ts`,
+  `lib/auth.ts` (NextAuth v4 config), the NextAuth API route,
+  `middleware.ts` (the auth boundary), validation, both public and admin
+  CRUD API routes, `.env.local`, and genuinely **applied a real migration to
+  the live Neon database** (`prisma/migrations/20260823105720_init/`) —
+  using the pinned Prisma v6 and NextAuth v4 versions correctly, `bcryptjs`
+  (no native-compile risk) as expected. Then at 11:01 UTC it ran
+  `npm exec next start -p 3000` — per its own instructions, to manually
+  verify a real login and a real unauthenticated-request rejection before
+  moving on — and that's the last thing that ever happened. `next start`
+  never exits on its own; a single `execute_command` call invoking it
+  without backgrounding never returns, and `execute_command` had no
+  timeout, so the entire session froze with no way to notice, report, or
+  recover. Confirmed via `docker stats`/`ps` the morning after (0.27% CPU,
+  zero new files, zero process changes across two checks 10 minutes apart)
+  before stopping it manually, per a standing instruction from the user the
+  night before ("if backend developer is truly stuck we can stop the test").
+  **Whether it skipped backgrounding entirely or backgrounded correctly and
+  hung on a *later* call (e.g. an untimed `curl` probe) is unknown and now
+  unknowable** — `--output-format json` only writes `.claude-usage.json` at
+  clean completion (0 bytes on this run), the container was `--rm`'d on
+  stop so `docker logs` no longer works, and Claude Code's own internal
+  session transcript was never bind-mounted, so it was deleted with the
+  container. This was explicitly anticipated and deliberately deferred once
+  already: the 2026-08-22 "apt-get could hang forever" entry above states
+  *"Deliberately not fixed: `execute_command` still has no timeout... revisit
+  if this class of problem recurs with a different underlying cause"* — it
+  just did, in a completely different agent and situation, confirming that
+  was the right thing to watch for rather than over-fix pre-emptively.
+  Three fixes, all deliberately structural rather than guessing at the
+  specific instructional gap (since we can't confirm what it actually was):
+  1. **`container-tests/lib/common.sh`**: `run_claude()` switched from
+     `--output-format json` to `--output-format stream-json --verbose` —
+     writes one JSON object per line as events actually happen instead of
+     buffering the whole session into one object printed only at clean
+     completion. A future hang leaves a real, inspectable transcript up to
+     and including the exact command that froze, instead of nothing. The
+     summary/cost fields now live in the *last* line of
+     `.claude-usage.json`, not the whole file as one object — read
+     accordingly when writing a future `REPORT.md`.
+  2. **`container/mcp/project-state-server.js`**: `execute_command` now has
+     a 10-minute backstop timeout (`COMMAND_TIMEOUT_MS`, override via env
+     var) — generous enough for any legitimately slow command (a big
+     install, a slow build) but bounded, so a hang costs minutes of a
+     wasted run instead of an indefinitely stuck session. On timeout, the
+     tool returns a clear message explaining the command didn't return on
+     its own and pointing at `BASE-AGENT.md`'s backgrounding guidance,
+     rather than a generic timeout error — the point is to make the *next*
+     agent's `agentFailed`/escalation actually useful, not just to unstick
+     the process.
+  3. **`container/agents/BASE-AGENT.md`**: new "Avoiding Unrecoverable
+     Hangs" section (between Error Handling Framework and Decision-Making
+     Framework, not buried in Conventions) stating the general principle —
+     a hung command is worse than any handled failure because it breaks the
+     Error Handling Framework itself (`agentFailed`/`requestEscalation`
+     both require you to still be running) — rather than only the
+     Next.js-specific worked example that already existed. Deliberately
+     *not* duplicated into `backend-developer.md`/`functional-testing.md`
+     specifically: since the actual point of failure is unconfirmed, a
+     targeted instruction fix would be guessing: the general principle plus
+     the two structural fixes above give the *next* occurrence (if any) real
+     evidence to diagnose from, rather than accumulating unconfirmed
+     agent-specific patches the way the `pkill` guidance did three times in
+     a row before the real fix was found.
+- **The aldercrest T3 run deployed twice — root cause found, fixed by
+  splitting Deployment Executor into two agents.** User noticed 2 versions
+  of the site in the Vercel dashboard shortly after the run reported
+  success. Initial hypothesis (two parallel container processes racing on
+  the same bind-mounted workspace, prompted by the earlier `b8lx85vqf`
+  background-task "killed" notification mid-run) was **ruled out** by the
+  archived workspace's `git log`: a completely clean, linear, single-branch
+  history, one commit per step, no duplicate or conflicting commits — two
+  processes genuinely committing to the same repo concurrently would not
+  produce that. `vercel ls` showed the real evidence instead: two
+  "Production/Ready" deployments of the `workspace` project exactly ~1
+  minute apart, both timestamped inside the single window the session log
+  showed as one Deployment Executor step. Root cause: `deployment-executor.md`'s
+  own Step 3 curled the raw URL `vercel deploy` returned and treated any
+  non-200 as a failure, retrying the deploy once — but Vercel's
+  deployment-protection setting can legitimately redirect (302) the *raw
+  per-deployment* URL even on a fully successful production deploy, a
+  distinction this project had already learned and written up in the
+  aperture T2 `REPORT.md` ("the raw per-deployment URL... returns 302 due
+  to Vercel's deployment-protection redirect... the aliased production
+  domain... is the correct public URL") but never fed back into the agent's
+  own instructions — the same "lesson learned narratively, never
+  propagated to the agent file" gap this session has now hit more than
+  once. The false-negative curl check triggered the built-in retry-once
+  logic, redeploying already-correct code and producing a second, genuinely
+  separate production deployment — not a race condition, a single clean
+  session that (harmlessly, since both deployments were identical) deployed
+  twice.
+  **Fix, per an explicit user call — verification is now a separate agent
+  with multiple independent methods, not one probe:**
+  - **`container/agents/infrastructure/deployment-executor.md`** trimmed
+    to execution only — deploys, captures whatever URL Vercel returns,
+    hands off. No longer curls it, no longer retries based on what that
+    curl returns.
+  - **`container/agents/infrastructure/deployment-validator.md`** — new,
+    the actual last step. Verified against the real Vercel CLI before
+    writing (`vercel inspect <url> --token=... --json` returns an
+    authoritative top-level `readyState` field, confirmed `"READY"` on a
+    real deployment; `vercel alias ls --token=...` reliably discovers the
+    stable production alias domain — confirmed it correctly listed
+    `workspace-wine-omega-70.vercel.app` as an alias of the raw
+    deployment URL). Uses three genuinely different signals: Vercel's own
+    `readyState` (sidesteps HTTP ambiguity entirely, since it's not an
+    HTTP probe), an HTTP check against the *discovered* alias domain
+    (never the raw URL), and a content-level check of at least one real
+    page (not just a status code). Only reports a failure when signals
+    actually disagree or agree on a real problem — a redirect from the raw
+    URL alone, with a healthy `readyState` and working alias, is
+    explicitly *not* treated as a finding.
+  - **`container/workflows/website-workflow.md`** extended from 18 steps to
+    19 (12 core, 7 candidate) — `Deployment Validator` added as the new
+    final step after `Deployment Executor`, with its own Decision Point
+    entry explicitly naming the false-negative pattern as expected
+    behavior, not a finding.
+  **Validated live 2026-08-23, via a targeted retest rather than a full
+  rerun** (efficiency call: the split only touches the last 2 of 19 steps,
+  so re-running everything before it would have cost ~$14/~100min to
+  re-confirm work already proven twice; instead restored the archived
+  successful `aldercrest-design-studio` build — including its intact
+  `.vercel/project.json` project link — and ran `deployment-executor` then
+  `deployment-validator` via `run-single-agent.sh` against it, for under $1
+  and a few minutes). Result: **exactly one new production deployment**
+  (`workspace-9kb843w7g-300-sxd.vercel.app`, confirmed via `vercel ls` —
+  the prior incident's duplicate pair from `workspace-m0qb9lwma`/`-78qr4ubyx`
+  is still there historically, untouched, but no new duplicate was
+  created). `deployment-executor` captured Vercel's own reported URL with
+  zero curl-based verification or retry, as intended — and it turned out
+  `vercel deploy --prod` itself reports the production alias directly when
+  one already exists, not just the raw per-deployment URL, so this
+  particular case didn't even exercise the redirect scenario. `deployment-validator`
+  ran all three intended methods for real (confirmed via the raw tool
+  calls in `.claude-usage.json`, not just trusting its own summary):
+  `vercel inspect --json` (`readyState: READY`), `vercel alias ls`
+  (correctly discovered both aliases, matching what Deployment Executor
+  reported), and a real HTTP + content-level check (200, business name
+  found on the homepage) — not a rubber-stamp pass.

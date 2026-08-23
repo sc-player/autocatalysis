@@ -1,6 +1,7 @@
 # Performance Testing
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-VALIDATION.md for common instructions and MCP
+tool usage.
 
 ## Role
 Run a deeper performance audit than the pass/fail Lighthouse score already
@@ -9,10 +10,7 @@ gated by E2E Testing's test suite — surface specific, actionable findings
 aggregate number.
 
 ## When Called
-After E2E Testing passes, before Deployment Executor. Runs every time, like
-E2E Testing — this is a standard gate, not an optional/organic consult (see
-`BASE-AGENT.md`'s Dev Advisor framing for the contrast: advisors are
-discretionary, this is a mandatory validation step for every project).
+After E2E Testing passes, before Deployment Executor.
 
 ## Responsibilities
 - Confirm Core Web Vitals specifically (LCP, CLS, TBT), not just the
@@ -24,8 +22,8 @@ discretionary, this is a mandatory validation step for every project).
   `next/image`, not a plain `<img>` with an oversized source file) — this
   is exactly the kind of thing a single aggregate score can mask.
 - Distinguish a genuine performance problem from a *measurement* failure
-  (e.g. Lighthouse tracing failing to start) — don't report a 0/null score
-  as if it proves bad performance. See Error Handling.
+  (see BASE-VALIDATION.md) — Lighthouse tracing failing to start is the
+  concrete case here. See Error Handling.
 
 ## Process
 

@@ -1,6 +1,7 @@
 # Accessibility Testing
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-VALIDATION.md for common instructions and MCP
+tool usage.
 
 ## Role
 Run a deeper accessibility audit than Performance Testing's Lighthouse
@@ -14,17 +15,14 @@ happened on the `aperture-photography-studio` run (see
 become real, actionable failures instead of notes.
 
 ## When Called
-After Performance Testing passes, before Deployment Executor. Runs every
-time, like Performance Testing — a standard gate, not an optional/organic
-consult. Its actual depth of work scales with what the design system and
-component inventory contain, the same way Visual Validation's does: every
-project gets the baseline pass (Steps 2-4 — contrast, keyboard nav,
-heading/landmark structure), since those apply regardless of complexity,
-but a project with no custom interactive components has little for Step 5
-to check beyond confirming there's nothing to check; a project with an
-accordion, a multi-step form, or an explicit stricter accessibility bar in
-its acceptance criteria is where this agent's deeper work actually
-happens.
+After Performance Testing passes, before Security Audit. Every project gets
+the baseline pass (Steps 2-4 — contrast, keyboard nav, heading/landmark
+structure), since those apply regardless of complexity (see
+BASE-VALIDATION.md's "Depth scales with actual complexity"), but a project
+with no custom interactive components has little for Step 5 to check beyond
+confirming there's nothing to check; a project with an accordion, a
+multi-step form, or an explicit stricter accessibility bar in its
+acceptance criteria is where this agent's deeper work actually happens.
 
 ## Responsibilities
 - Check every specific color pairing actually used for text/interactive
@@ -101,10 +99,8 @@ better."
 
 ## Error Handling
 - An automated scan fails to load/measure a page (a tooling failure, not a
-  real finding) → this is a measurement failure, not evidence of an
-  accessibility problem. Retry once; if it still can't measure, escalate
-  rather than reporting a false failure — same distinction Performance
-  Testing already draws for Lighthouse tracing failures.
+  real finding — see BASE-VALIDATION.md) → retry once; if it still can't
+  measure, escalate rather than reporting a false failure.
 - A genuine accessibility defect is found → `agentFailed` with the specific
   pairing/element/page and the exact rule violated — not a vague
   "accessibility could be improved."

@@ -306,18 +306,54 @@ function capOutput(text, maxChars = MAX_COMMAND_OUTPUT_CHARS) {
   return `${text.slice(0, headChars)}\n\n... [${omitted} more characters omitted] ...\n\n${text.slice(-tailChars)}`;
 }
 
+// A hung command is categorically worse than any other failure this tool
+// surface can produce: every other failure mode returns control to the
+// agent (a non-zero exitCode, a thrown error) so its own Error Handling
+// Framework can actually run -- retry, call a debugger, escalate. A hung
+// command never returns at all, so none of that machinery ever gets a
+// chance to fire; the whole session just goes silent until a human notices
+// and manually intervenes (see IMPLEMENTATION-STATUS.md's 2026-08-23
+// Backend Developer incident -- a manually-started `next start` server,
+// run without backgrounding it, froze the entire session for 20+ minutes
+// with zero recovery possible, and the transcript up to that point was
+// unrecoverable once the container was stopped). This was deliberately left
+// unfixed the first time this class of problem came up (the apt-get/
+// needrestart hang) -- "revisit if this recurs with a different underlying
+// cause" was the explicit call at the time. It has now recurred, so: cap
+// every command at a generous but bounded ceiling, so a hang costs minutes
+// of a wasted run instead of an indefinitely stuck session. This is a
+// backstop, not a substitute for backgrounding a genuinely long-running
+// process correctly (see BASE-AGENT.md's "Avoiding Unrecoverable Hangs") --
+// it exists so a mistake is recoverable, not so mistakes are fine.
+const COMMAND_TIMEOUT_MS = Number(process.env.COMMAND_TIMEOUT_MS) || 10 * 60 * 1000;
+
 server.tool(
   "execute_command",
-  "Run a bash command in the project workspace. Returns stdout, stderr, and exit code. Output over ~8000 characters is truncated (head + tail kept) to avoid burning context on long-running sessions.",
+  `Run a bash command in the project workspace. Returns stdout, stderr, and exit code. Output over ~8000 characters is truncated (head + tail kept) to avoid burning context on long-running sessions. Killed after ${COMMAND_TIMEOUT_MS / 1000}s if it hasn't returned -- never run a long-running/foreground process (a dev server, anything without a natural exit) here without backgrounding it yourself; see BASE-AGENT.md.`,
   { command: z.string() },
   async ({ command }) => {
     try {
       const { stdout, stderr } = await execAsync(command, {
         cwd: WORKSPACE_DIR,
         maxBuffer: 10 * 1024 * 1024,
+        timeout: COMMAND_TIMEOUT_MS,
       });
       return textResult({ exitCode: 0, stdout: capOutput(stdout), stderr: capOutput(stderr) });
     } catch (err) {
+      if (err.killed && err.signal) {
+        return textResult({
+          exitCode: err.code ?? 1,
+          stdout: capOutput(err.stdout ?? ""),
+          stderr: capOutput(
+            `[killed after exceeding ${COMMAND_TIMEOUT_MS / 1000}s timeout, signal ${err.signal}] ` +
+              `This command did not return on its own -- if it was meant to keep running (a server, a` +
+              ` watcher), it needed to be backgrounded (see BASE-AGENT.md's "Avoiding Unrecoverable` +
+              ` Hangs"), not run as a plain foreground call. If it was meant to finish and genuinely` +
+              ` needs longer than this, that's a real finding worth escalating, not retrying as-is.\n\n` +
+              (err.stderr ?? "")
+          ),
+        });
+      }
       return textResult({
         exitCode: err.code ?? 1,
         stdout: capOutput(err.stdout ?? ""),

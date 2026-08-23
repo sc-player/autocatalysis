@@ -1,0 +1,51 @@
+{
+  "project_id": "test-portfolio-admin-marlowe-finch-law-partners",
+  "project_type": "website",
+  "requirements": {
+    "description": "A portfolio site for Marlowe & Finch, a boutique law firm, with public pages showing published case studies (each belonging to a Practice Area) and attorney profiles, and a login-gated admin section for CRUD management of Case Studies, Practice Areas, and Attorneys in a real database. Deliberately exercises a real foreign-key relationship (Case Study -> Practice Area) and a rich-text field (attorney bio) that must be rendered safely.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "PracticeAreaSummary", "CTA", "Footer"] },
+      { "name": "Case Studies", "path": "/case-studies", "sections": ["Nav", "CaseStudyList", "Footer"] },
+      { "name": "Case Study Detail", "path": "/case-studies/[slug]", "sections": ["Nav", "CaseStudyDetail", "Footer"] },
+      { "name": "Attorneys", "path": "/attorneys", "sections": ["Nav", "AttorneyGrid", "Footer"] },
+      { "name": "Attorney Detail", "path": "/attorneys/[slug]", "sections": ["Nav", "AttorneyBio", "Footer"] },
+      { "name": "Contact", "path": "/contact", "sections": ["Nav", "ContactForm", "Footer"] },
+      { "name": "Admin Login", "path": "/admin/login", "sections": ["LoginForm"] },
+      { "name": "Admin Case Studies List", "path": "/admin/case-studies", "sections": ["AdminCaseStudyList"] },
+      { "name": "Admin New Case Study", "path": "/admin/case-studies/new", "sections": ["AdminCaseStudyForm"] },
+      { "name": "Admin Edit Case Study", "path": "/admin/case-studies/[id]/edit", "sections": ["AdminCaseStudyForm"] },
+      { "name": "Admin Practice Areas", "path": "/admin/practice-areas", "sections": ["AdminPracticeAreaManager"] },
+      { "name": "Admin Attorneys List", "path": "/admin/attorneys", "sections": ["AdminAttorneyList"] },
+      { "name": "Admin New Attorney", "path": "/admin/attorneys/new", "sections": ["AdminAttorneyForm"] },
+      { "name": "Admin Edit Attorney", "path": "/admin/attorneys/[id]/edit", "sections": ["AdminAttorneyForm"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "professional, trustworthy, understated — no brand colors given, choose something that reads as a serious law firm, not flashy",
+      "brand_colors": null
+    }
+  },
+  "acceptance_criteria": [
+    "Two related resources are stored in a real database: Practice Area (name, description) and Case Study (title, summary, body, published boolean), where every Case Study belongs to exactly one Practice Area via a real foreign key — not a duplicated/denormalized text field. A third, unrelated resource, Attorney (name, title, bio, photo, published boolean), is also stored in the database",
+    "A persistent navigation bar appears on every public page (Home, Case Studies, Case Study Detail, Attorneys, Attorney Detail, Contact — not on /admin/* or /spec-input) with working links",
+    "Homepage PracticeAreaSummary lists every Practice Area with a short description",
+    "Case Studies page lists every published Case Study (never a draft), each showing its title, summary, and which Practice Area it belongs to, with a link to its detail page. At least 6 published case studies across at least 2 practice areas",
+    "Case Study Detail page shows the full case study body and its Practice Area. Visiting a slug that doesn't exist, or belongs to an unpublished case study, returns a proper 404",
+    "Attorneys page lists every published attorney with name, title, and photo, linking to each attorney's detail page. At least 3 published attorneys",
+    "Attorney Detail page renders the attorney's bio, which supports basic rich text (paragraphs, bold, links) but must be sanitized before rendering — no script execution is possible from bio content, even if the admin-entered bio contains a `<script>` tag or an inline event handler attribute",
+    "Admin Login has an email/password form; invalid credentials show a clear error with no session created, valid credentials create a real session and redirect to /admin/case-studies",
+    "Every /admin/* route redirects to /admin/login with no valid session — verified by an actual unauthenticated request",
+    "Admin Case Studies List shows every case study regardless of published status, with its Practice Area, a status indicator, and links to create/edit/delete",
+    "Admin New/Edit Case Study form includes a Practice Area selector populated from the real list of practice areas in the database (not a hardcoded list) — creating or editing a case study with no practice area selected is rejected with a validation error, not silently saved",
+    "Admin Practice Areas page supports creating, editing, and deleting practice areas directly on one page (no separate new/edit pages needed for this simpler resource) — deleting a practice area that still has case studies assigned to it must be rejected with a clear error, not allowed to silently orphan those case studies",
+    "Admin Attorneys List/New/Edit works the same CRUD pattern as Case Studies, including the published toggle and bio field",
+    "Contact page has a form with fields for name, email, and message, with client-side validation, and submitting it sends an email notification or, if no email provider is configured, clearly logs the submission and shows a success message",
+    "Every public page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the homepage and the Case Studies page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": {
+    "business_name": "Marlowe & Finch Law Partners",
+    "contact_email": "intake@marlowefinch.example"
+  }
+}

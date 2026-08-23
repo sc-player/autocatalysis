@@ -28,22 +28,32 @@ ensure_mcp_deps() {
 # through as extra flags to the inner claude-run invocation (e.g.
 # `run_claude --add-dir /workflows`).
 #
-# Requests --output-format json so the CLI's own usage/cost accounting
-# (total_cost_usd, usage.input_tokens/output_tokens, and critically
-# usage.cache_read_input_tokens/cache_creation_input_tokens -- the only way
-# to confirm whether the single-session design is actually getting prompt-
-# cache reuse across the 9 workflow steps) survives the run instead of being
-# discarded. `claude -p` already buffers all output until the process exits
-# (see REPORT.md process notes), so switching from streaming text to a
-# single JSON blob loses nothing that was actually visible live. Written to
-# /workspace/.claude-usage.json (bind-mounted -> workspace/ on the host) so
-# it archives alongside .session-log.jsonl/.project-state.json/.spec.json
-# via reset-workspace.sh, and echoed via `tee` so it's still visible in the
-# terminal at the end of a run. Note: total_cost_usd reflects metered API
-# pricing -- if CLAUDE_AUTH_TOKEN is a subscription OAuth token (sk-ant-oat*,
-# see claude-run.sh), that figure won't reflect real spend, but the raw
-# token counts are accurate either way.
+# Requests --output-format stream-json (not plain json) so the CLI's own
+# usage/cost accounting (total_cost_usd, usage.input_tokens/output_tokens,
+# and critically usage.cache_read_input_tokens/cache_creation_input_tokens
+# -- the only way to confirm whether the single-session design is actually
+# getting prompt-cache reuse across the workflow's steps) survives the run,
+# AND -- the reason it's stream-json and not plain json, as of 2026-08-23 --
+# so a hung/killed run still leaves a real, inspectable transcript up to the
+# point of the hang, instead of nothing. Plain `json` mode buffers the
+# entire session into one object printed only at clean completion (see
+# REPORT.md process notes); a run killed before then (see
+# IMPLEMENTATION-STATUS.md's Backend Developer hang incident) leaves a
+# 0-byte file and an unrecoverable transcript. `stream-json` instead emits
+# one JSON object per line as events actually happen -- `tee` writes each
+# line to /workspace/.claude-usage.json as it's produced, so even a killed
+# run leaves everything up to and including whatever command hung. The
+# summary/cost fields (total_cost_usd, usage) now live in the LAST line of
+# the file on a clean run, not the whole file as one object -- read
+# accordingly (e.g. `tail -1 .claude-usage.json | jq .` or equivalent) when
+# writing a REPORT.md. Written to /workspace/.claude-usage.json
+# (bind-mounted -> workspace/ on the host) so it archives alongside
+# .session-log.jsonl/.project-state.json/.spec.json via reset-workspace.sh.
+# Note: total_cost_usd reflects metered API pricing -- if CLAUDE_AUTH_TOKEN
+# is a subscription OAuth token (sk-ant-oat*, see claude-run.sh), that
+# figure won't reflect real spend, but the raw token counts are accurate
+# either way.
 run_claude() {
   docker compose run --rm -e AGENT_PROMPT -e ALLOWED_TOOLS dev bash -lc \
-    "set -o pipefail; claude-run -p \"\$AGENT_PROMPT\" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents $* --allowedTools \"\$ALLOWED_TOOLS\" --output-format json | tee /workspace/.claude-usage.json"
+    "set -o pipefail; claude-run -p \"\$AGENT_PROMPT\" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents $* --allowedTools \"\$ALLOWED_TOOLS\" --output-format stream-json --verbose | tee /workspace/.claude-usage.json"
 }

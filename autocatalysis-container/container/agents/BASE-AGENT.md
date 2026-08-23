@@ -110,6 +110,49 @@ via `agentFailed` even if you go on to fix it.
 
 ---
 
+## Avoiding Unrecoverable Hangs
+
+Everything in the Error Handling Framework above — retry, call a debugger,
+escalate — depends on one thing being true: a command you ran actually
+returned control to you. **A command that hangs is categorically worse than
+a command that fails**, because failure is exactly what that framework is
+built to handle, and a hang breaks the framework itself. `agentFailed` and
+`requestEscalation` both require you to still be running and reasoning; a
+genuinely stuck tool call means you're frozen, not failed. From the outside
+this looks identical to still legitimately working — nothing rescues you,
+nothing reports it, and no one finds out until a human happens to check on
+you. **This is the main failure condition to actually worry about** — worse
+than any error you could hit and correctly handle.
+
+This already happened for real: on 2026-08-23, a `next start` server was
+started to manually verify a login flow, but run without backgrounding it —
+the tool call never returned, the entire session froze for 20+ minutes with
+zero ability to recover or even report what was happening, and the
+transcript up to that point was unrecoverable once the container was
+stopped. `execute_command` now has a backstop timeout so a hang like this
+costs minutes instead of running indefinitely — but that's damage control,
+not a substitute for not causing one. It exists so a mistake is recoverable,
+not so the mistake is fine to make.
+
+Before running any command, ask: **could this fail to return on its own?**
+
+- **A long-running/foreground process** (a dev server, a watcher, anything
+  without a natural exit) must never be run as a plain blocking call —
+  background it explicitly and track its PID in a file so a later call can
+  actually stop it (see Conventions below for the worked Next.js example;
+  the same pattern — `<command> & echo $! > /tmp/some.pid`, not a shell
+  variable, which doesn't survive between separate `execute_command` calls
+  either) applies to any long-running process, not just that one.
+- **A command that's usually fast but could occasionally hang** (a network
+  call, a query against something that might be slow or unreachable) should
+  get its own explicit timeout (`curl --max-time 10`, `timeout 30 <cmd>`)
+  rather than trusting it to return promptly — don't rely solely on
+  `execute_command`'s backstop, which is generous by design and exists for
+  the cases you didn't anticipate, not as your primary safety net for ones
+  you did.
+
+---
+
 ## Decision-Making Framework
 
 You are expected to decide what to do next without asking a human, using the
