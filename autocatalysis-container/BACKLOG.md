@@ -126,6 +126,43 @@ may turn out not worth doing on review.
 
 ## Longer-term / strategic (from original planning docs)
 
+- **A "best practices" reference (per project-type/stack) for durable
+  engineering hygiene, instead of encoding each one reactively into a
+  specific agent file as it's individually discovered.** Raised explicitly
+  (2026-08-24) after the third same-shaped fix in one session: missing
+  `NEXTAUTH_SECRET` (backend-developer.md), test-data cleanup against
+  shared persistent state (BASE-AGENT.md), and missing double-submit
+  protection on mutating forms (frontend-developer.md/e2e-testing.md) are
+  all instances of the same underlying pattern — a piece of "this is just
+  correct engineering, regardless of what spec you're building" knowledge
+  that nobody wrote down until a specific run surfaced it. That pattern
+  works (each fix is real, targeted, and now prevented going forward) but
+  doesn't scale as a *strategy* — it only ever catches what's already gone
+  wrong once, never the next unknown class of issue. The user was explicit:
+  "I don't want to code in every bad piece of design into agents and
+  workflows."
+  Genuinely open, not to be resolved without more thought:
+  - **Consultation mechanism** — a new read step each relevant agent takes
+    (a `frontend-best-practices.md` the way `getPreviousAgentOutput` reads
+    another agent's decision), or leaning harder on the *existing*
+    Dev Advisor system (`BASE-AGENT.md`'s Decision-Making Framework already
+    has React/security/performance/accessibility/responsive-design
+    advisors, currently fully discretionary — "consult when you judge it
+    would help") by making certain build steps consult one as a matter of
+    course rather than optional judgment? A static doc and a
+    less-optional advisor consultation aren't mutually exclusive — an
+    advisor's standing knowledge *is* effectively a best-practices doc,
+    just invoked live instead of read directly.
+  - **Granularity** — one universal doc, one per agent category (this
+    would live naturally alongside the still-unbuilt `BASE-DEVELOP.md`
+    below), or one per stack/framework (Next.js-specific hygiene looks
+    different from a hypothetical future non-Next.js target)?
+  - **Relates to, but isn't the same as, the "Skills vs Agents" item
+    below** — that's about reusable *operations* (git/GitHub/npm
+    procedures agents call like functions); this is about reusable
+    *standards* (durable knowledge agents build against). Worth deciding
+    both together rather than in isolation, since they're both really
+    "how does shared knowledge get structured across agents" questions.
 - **Per-project-generated workflows**, rather than one hand-authored
   workflow file covering every complexity level. Real idea, explicitly
   deferred (2026-08-23 conversation) — possibly Phase 2 material, possibly
