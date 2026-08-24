@@ -109,7 +109,7 @@ separate runs — see `BACKLOG.md`):
    Parse the response's `branch.id`.
 4. Fetch its connection string: `execute_command("curl -sS 'https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/connection_uri?branch_id=<branch_id>&database_name=neondb&role_name=neondb_owner' -H \"Authorization: Bearer $NEON_API_KEY\"")`.
    Parse the response's `uri`.
-5. `set_env_var("DATABASE_URL", "<uri>")` — every later step in this
+5. `set_env_var("deployment-planner", "DATABASE_URL", "<uri>")` — every later step in this
    session (Data Model Designer's/Backend Developer's Prisma commands, the
    running app itself) now uses this branch. This is session-scoped only,
    not written to any file — see `set_env_var`'s description in

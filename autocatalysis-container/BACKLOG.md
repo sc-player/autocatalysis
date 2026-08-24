@@ -15,6 +15,22 @@ may turn out not worth doing on review.
 
 ## Near-term (surfaced by live T2/T3 testing)
 
+- **Standardize and simplify the MCP server (`project-state-server.js`).**
+  The tool surface has grown ad hoc across several sessions (14 tools →
+  15 with `set_env_var`, added reactively as each need came up) with real
+  inconsistencies worth a holistic pass rather than continuing to patch one
+  at a time: `execution_id` is optional on `eventLogged`/`progressUpdated`
+  (and `set_env_var` doesn't take it at all), which is exactly what caused
+  the log-attribution gap found 2026-08-24 — a fresh look might reveal more
+  of the same pattern. Two naming conventions coexist (camelCase for
+  event/context tools, snake_case for file/process ops) with a comment
+  explaining the split but no re-examination of whether it should hold
+  going forward. Worth a dedicated pass once there's a natural pause,
+  rather than mid-run-diagnosis pressure — audit every tool's parameter
+  shape for consistency (required vs. optional, naming), reconsider the
+  category boundaries, and decide whether the growing "file/process-op"
+  category (`execute_command`, `set_env_var`, `read_file`, `write_file`,
+  `git_commit`, `list_files`) still hangs together as one thing.
 - **Deployment verification is Vercel-specific with no hedge.**
   `deployment-executor.md`/`deployment-validator.md` both hardcode Vercel
   CLI commands with no "adjust for the actual platform" language, even

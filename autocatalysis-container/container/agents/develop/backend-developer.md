@@ -60,8 +60,9 @@ or every request touching it fails server-side (`MissingSecretError`,
 `[NO_SECRET]`) — this is not optional, and finding it out reactively via a
 failing test is a needless detour (it happened for real, 2026-08-24, on the
 marlowe-finch T3 run's first attempt). Generate one and set it now:
-`execute_command("openssl rand -base64 32")`, then `set_env_var("NEXTAUTH_SECRET", "<generated value>")`.
-Also `set_env_var("NEXTAUTH_URL", "http://localhost:3000")` — needed for
+`execute_command("openssl rand -base64 32")`, then
+`set_env_var("backend-developer", "NEXTAUTH_SECRET", "<generated value>")`.
+Also `set_env_var("backend-developer", "NEXTAUTH_URL", "http://localhost:3000")` — needed for
 this session's own local verification (below), but **do not** read
 `NEXTAUTH_URL` for the production URL in the actual NextAuth config; see
 the callout below for why.

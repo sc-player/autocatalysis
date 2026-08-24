@@ -49,28 +49,41 @@ files — use the tools below.
   described in its "Error Handling" section. Be specific about what was
   attempted — the next decision (retry / call a debugger / escalate) depends
   on this context being useful, not just "it failed."
-- **`progressUpdated(execution_id?, activity_description, milestone?)`** —
+- **`progressUpdated(agent_slug, execution_id?, activity_description, milestone?)`** —
   Call frequently with a short, human-readable description of what you're
   doing right now (e.g. "Writing Header component tests"). Include `milestone`
   (`current_phase`, `percent_complete`) on major transitions, not every call.
-- **`eventLogged(execution_id?, event_type, message, metadata?)`** — Record a
-  notable event that isn't a full agent start/complete/fail — a command run,
-  a file created, a decision made. Used for debugging and audit trail; log
-  what would help someone reconstruct what happened, not everything.
-- **`requestEscalation(reason, context?)`** — Call when you are stuck and
-  cannot proceed without a human. This stops the workflow. Only use this as a
-  last resort — see "Error Handling Framework" below.
+- **`eventLogged(agent_slug, execution_id?, event_type, message, metadata?)`** —
+  Record a notable event that isn't a full agent start/complete/fail — a
+  command run, a file created, a decision made. Used for debugging and audit
+  trail; log what would help someone reconstruct what happened, not
+  everything.
+- **`requestEscalation(agent_slug, reason, context?)`** — Call when you are
+  stuck and cannot proceed without a human. This stops the workflow. Only use
+  this as a last resort — see "Error Handling Framework" below.
+
+**Always pass your own `agent_slug`** to `progressUpdated`, `eventLogged`,
+`set_env_var`, and `requestEscalation` — every log line needs to say who's
+speaking, and you're the only one who reliably knows (2026-08-24: an
+earlier design tried inferring "the current agent" server-side from
+`execution_id`, but that breaks the moment a debugger is called mid-workflow
+or a session resumes after an interruption — see "If This Conversation Was
+Resumed" below). Use `agent_slug: "project-manager"` for coordinator-level
+narration (step selection, phase transitions) that isn't inside any single
+agent's own execution. `agentStarted`/`agentCompleted`/`agentFailed` don't
+need this — the server already knows your `agent_slug` from `agentStarted`
+and stamps it automatically.
 
 ### File operations (operate directly on the workspace filesystem)
 
 - **`execute_command(command)`** — Run a bash command in `/workspace`. Returns
   `{ exitCode, stdout, stderr }`.
-- **`set_env_var(name, value)`** — Set an environment variable for the rest of
-  this session; every later `execute_command` call sees it (see Conventions
-  below — this is the one form of state that *does* survive between calls).
-  Session-scoped only, never written to a file — including across a resumed
-  conversation after an interruption (new container, fresh process); see
-  "If This Conversation Was Resumed" below.
+- **`set_env_var(agent_slug, name, value)`** — Set an environment variable for
+  the rest of this session; every later `execute_command` call sees it (see
+  Conventions below — this is the one form of state that *does* survive
+  between calls). Session-scoped only, never written to a file — including
+  across a resumed conversation after an interruption (new container, fresh
+  process); see "If This Conversation Was Resumed" below.
 - **`read_file(path)`** — Read a file. Relative paths resolve under
   `/workspace`.
 - **`write_file(path, content)`** — Write a file, creating parent directories

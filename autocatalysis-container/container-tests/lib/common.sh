@@ -40,9 +40,9 @@ ensure_mcp_deps() {
 # REPORT.md process notes); a run killed before then (see
 # IMPLEMENTATION-STATUS.md's Backend Developer hang incident) leaves a
 # 0-byte file and an unrecoverable transcript. `stream-json` instead emits
-# one JSON object per line as events actually happen -- `tee` writes each
-# line to /workspace/.claude-usage.json as it's produced, so even a killed
-# run leaves everything up to and including whatever command hung. The
+# one JSON object per line as events actually happen, redirected straight to
+# /workspace/.claude-usage.json as it's produced, so even a killed run
+# leaves everything up to and including whatever command hung. The
 # summary/cost fields (total_cost_usd, usage) now live in the LAST line of
 # the file on a clean run, not the whole file as one object -- read
 # accordingly (e.g. `tail -1 .claude-usage.json | jq .` or equivalent) when
@@ -53,9 +53,33 @@ ensure_mcp_deps() {
 # is a subscription OAuth token (sk-ant-oat*, see claude-run.sh), that
 # figure won't reflect real spend, but the raw token counts are accurate
 # either way.
+#
+# The raw stream-json is deliberately redirected to the file only (`>`), not
+# duplicated to the container's own stdout (`tee`) the way it used to be --
+# 2026-08-24: that raw stream is extremely verbose (every thinking block,
+# every individual tool call/result, heartbeats) and turned out to be
+# exactly what was showing up in `docker logs`/Docker Desktop's log viewer,
+# not the curated .session-log.jsonl a human actually wants to watch. A
+# backgrounded `tail -F` of .session-log.jsonl, reformatted into plain
+# readable lines via jq, now takes stdout's place instead -- so `docker
+# logs -f <container>` (or Docker Desktop, which is exactly the ask this
+# was built for: watching several concurrent runs' logs side by side to
+# verify isolation) shows the readable per-agent log directly, no second
+# window needed. Depends on eventLogged/progressUpdated/set_env_var's
+# agent_slug now being a required parameter (2026-08-24, project-state-
+# server.js) -- that's what makes every tailed line actually attributable
+# to a specific agent instead of "execution_id: null".
 run_claude() {
-  docker compose run --rm -e AGENT_PROMPT -e ALLOWED_TOOLS dev bash -lc \
-    "set -o pipefail; claude-run -p \"\$AGENT_PROMPT\" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents $* --allowedTools \"\$ALLOWED_TOOLS\" --output-format stream-json --verbose | tee /workspace/.claude-usage.json"
+  docker compose run --rm -e AGENT_PROMPT -e ALLOWED_TOOLS dev bash -lc '
+    touch /workspace/.session-log.jsonl
+    tail -F /workspace/.session-log.jsonl 2>/dev/null | jq -r --unbuffered "(.timestamp) + \" [\" + (.agent_slug // \"?\") + \"] [\" + .event_type + \"] \" + (.message // \"\")" &
+    TAIL_PID=$!
+    set -o pipefail
+    claude-run -p "$AGENT_PROMPT" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents '"$*"' --allowedTools "$ALLOWED_TOOLS" --output-format stream-json --verbose > /workspace/.claude-usage.json
+    EXIT=$?
+    kill $TAIL_PID 2>/dev/null
+    exit $EXIT
+  '
 }
 
 # Like run_claude, but survives a 429 (5-hour session-limit) exit instead of
@@ -88,6 +112,15 @@ run_claude() {
 #
 # Bounded to MAX_RESUME_ATTEMPTS (default 3) so a *different*, non-rate-
 # limit failure that happens to recur doesn't loop forever.
+#
+# Same stdout swap as run_claude (2026-08-24, see its comment) -- the raw
+# stream-json goes to /workspace/.claude-usage.json only (`>` on the first
+# attempt, `>>` on a resume, so the full history across a pause lands in one
+# file), and a formatted tail of .session-log.jsonl takes stdout's place.
+# Rate-limit detection therefore reads the FILE directly after each attempt
+# (`tail -1 workspace/.claude-usage.json`, from the host side -- the bind
+# mount makes this the same file the container just wrote) instead of
+# parsing captured command-substitution output the way this used to work.
 run_full_workflow_resumable() {
   local attempt=0
   local max_attempts="${MAX_RESUME_ATTEMPTS:-3}"
@@ -106,21 +139,31 @@ run_full_workflow_resumable() {
 
     echo "==> run-full-workflow attempt $attempt${session_id:+ (resuming session $session_id)}"
 
-    local tee_cmd="tee /workspace/.claude-usage.json"
-    [ "$attempt" -gt 1 ] && tee_cmd="tee -a /workspace/.claude-usage.json"
+    local redirect_op=">"
+    [ "$attempt" -gt 1 ] && redirect_op=">>"
 
-    local output
-    output="$(AGENT_PROMPT="$prompt" docker compose run --rm -e AGENT_PROMPT -e ALLOWED_TOOLS dev bash -lc \
-      "set -o pipefail; claude-run $resume_flag -p \"\$AGENT_PROMPT\" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents $* --allowedTools \"\$ALLOWED_TOOLS\" --output-format stream-json --verbose | $tee_cmd")"
+    AGENT_PROMPT="$prompt" docker compose run --rm -e AGENT_PROMPT -e ALLOWED_TOOLS dev bash -lc '
+      touch /workspace/.session-log.jsonl
+      tail -F /workspace/.session-log.jsonl 2>/dev/null | jq -r --unbuffered "(.timestamp) + \" [\" + (.agent_slug // \"?\") + \"] [\" + .event_type + \"] \" + (.message // \"\")" &
+      TAIL_PID=$!
+      set -o pipefail
+      claude-run '"$resume_flag"' -p "$AGENT_PROMPT" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents '"$*"' --allowedTools "$ALLOWED_TOOLS" --output-format stream-json --verbose '"$redirect_op"' /workspace/.claude-usage.json
+      EXIT=$?
+      kill $TAIL_PID 2>/dev/null
+      exit $EXIT
+    '
 
-    if ! echo "$output" | tail -1 | grep -q '"api_error_status":429'; then
+    local last_line
+    last_line="$(tail -1 workspace/.claude-usage.json)"
+
+    if ! echo "$last_line" | grep -q '"api_error_status":429'; then
       # Genuine completion or a real (non-rate-limit) failure -- either
       # way, stop looping and let the caller see the actual result.
-      echo "$output" | tail -1
+      echo "$last_line"
       return 0
     fi
 
-    session_id="$(echo "$output" | grep -o '"session_id":"[^"]*"' | tail -1 | cut -d'"' -f4)"
+    session_id="$(echo "$last_line" | grep -o '"session_id":"[^"]*"' | cut -d'"' -f4)"
 
     if [ "$attempt" -ge "$max_attempts" ]; then
       echo "==> Hit the rate limit $max_attempts times in a row -- giving up rather than looping forever. Session $session_id is still resumable manually: claude-run --resume $session_id -p '...'"
@@ -128,7 +171,7 @@ run_full_workflow_resumable() {
     fi
 
     local resets_at wait_seconds
-    resets_at="$(echo "$output" | grep -o '"resetsAt":[0-9]*' | tail -1 | grep -o '[0-9]*')"
+    resets_at="$(grep -o '"resetsAt":[0-9]*' workspace/.claude-usage.json | tail -1 | grep -o '[0-9]*')"
     if [ -z "$resets_at" ]; then
       echo "==> Rate limit hit but couldn't parse resetsAt from the output -- waiting a fixed 30 minutes as a fallback"
       wait_seconds=1800

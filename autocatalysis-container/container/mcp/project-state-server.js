@@ -174,7 +174,7 @@ server.tool(
       retry_count: 0,
     });
     await saveState(state);
-    await appendLog({ execution_id: id, event_type: "agent_start", message: `${agent_slug} started` });
+    await appendLog({ execution_id: id, agent_slug, event_type: "agent_start", message: `${agent_slug} started` });
     return textResult({ execution_id: id });
   }
 );
@@ -193,6 +193,7 @@ server.tool(
     await saveState(state);
     await appendLog({
       execution_id,
+      agent_slug: execution.agent_slug,
       event_type: "agent_complete",
       message: `${execution.agent_slug} completed`,
     });
@@ -222,6 +223,7 @@ server.tool(
     await saveState(state);
     await appendLog({
       execution_id,
+      agent_slug: execution.agent_slug,
       event_type: "agent_failed",
       message: error_message,
       metadata,
@@ -234,6 +236,9 @@ server.tool(
   "progressUpdated",
   "Update customer-visible progress. Call frequently with a short activity description; include milestone on major progress.",
   {
+    agent_slug: z.string().describe(
+      "Which agent role is speaking -- always your own, even for a resumed or nested (debugger) call. There is no reliable way to infer this server-side: an execution_id-based 'current agent' would misattribute the moment a debugger is called mid-workflow (agentFailed already marks the caller's execution terminal before the debugger even starts) or a session is resumed after an interruption. You always know your own identity unambiguously; just say so."
+    ),
     execution_id: z.number().int().optional(),
     activity_description: z.string(),
     milestone: z
@@ -243,7 +248,7 @@ server.tool(
       })
       .optional(),
   },
-  async ({ execution_id, activity_description, milestone }) => {
+  async ({ agent_slug, execution_id, activity_description, milestone }) => {
     const state = await loadState();
     state.progress = {
       activity_description,
@@ -253,7 +258,12 @@ server.tool(
     };
     if (milestone?.current_phase) state.currentPhase = milestone.current_phase;
     await saveState(state);
-    await appendLog({ execution_id: execution_id ?? null, event_type: "progress", message: activity_description });
+    await appendLog({
+      execution_id: execution_id ?? null,
+      agent_slug,
+      event_type: "progress",
+      message: activity_description,
+    });
     return textResult({ ok: true });
   }
 );
@@ -262,13 +272,16 @@ server.tool(
   "eventLogged",
   "Record a notable event (command executed, file created, decision made, etc.) to the session log.",
   {
+    agent_slug: z.string().describe(
+      "Which agent role is speaking -- see progressUpdated's agent_slug for why this is required rather than inferred. Use 'project-manager' for coordinator-level narration (step selection, phase transitions) that isn't really inside any single agent's own execution."
+    ),
     execution_id: z.number().int().optional(),
     event_type: z.string(),
     message: z.string(),
     metadata: z.any().optional(),
   },
-  async ({ execution_id, event_type, message, metadata }) => {
-    await appendLog({ execution_id: execution_id ?? null, event_type, message, metadata });
+  async ({ agent_slug, execution_id, event_type, message, metadata }) => {
+    await appendLog({ execution_id: execution_id ?? null, agent_slug, event_type, message, metadata });
     return textResult({ ok: true });
   }
 );
@@ -278,12 +291,12 @@ server.tool(
 server.tool(
   "requestEscalation",
   "Signal that autonomous execution is stuck and needs human help. Stops the workflow.",
-  { reason: z.string(), context: z.any().optional() },
-  async ({ reason, context }) => {
+  { agent_slug: z.string(), reason: z.string(), context: z.any().optional() },
+  async ({ agent_slug, reason, context }) => {
     const state = await loadState();
     state.status = "escalated";
     await saveState(state);
-    await appendLog({ event_type: "escalation", message: reason, metadata: context });
+    await appendLog({ agent_slug, event_type: "escalation", message: reason, metadata: context });
     return textResult({ ok: true, status: "escalated" });
   }
 );
@@ -382,12 +395,16 @@ server.tool(
 server.tool(
   "set_env_var",
   "Set an environment variable for the rest of this session -- every later execute_command call (and anything it spawns, e.g. Prisma CLI, a dev server) will see the new value. Session-scoped only: not written to any file, doesn't survive a container restart. Use for a per-run credential/connection-string override (e.g. a freshly provisioned database branch's DATABASE_URL) that must reach real tooling, not just this MCP server's own bookkeeping.",
-  { name: z.string(), value: z.string() },
-  async ({ name, value }) => {
+  { agent_slug: z.string(), name: z.string(), value: z.string() },
+  async ({ agent_slug, name, value }) => {
     process.env[name] = value;
     // Never log the value itself -- this exists specifically for
     // connection strings/credentials.
-    await appendLog({ event_type: "env_var_set", message: `${name} set for the remainder of this session` });
+    await appendLog({
+      agent_slug,
+      event_type: "env_var_set",
+      message: `${name} set for the remainder of this session`,
+    });
     return textResult({ ok: true, name });
   }
 );
