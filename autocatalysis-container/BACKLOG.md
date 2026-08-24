@@ -146,6 +146,21 @@ may turn out not worth doing on review.
   actually followed** — add on defer, delete on resolve. Easy to let it
   silently go stale the same way `IMPLEMENTATION-STATUS.md`'s "Explicitly
   NOT built yet" section did.
+- **`workspace/.claude-usage.json` can get silently overwritten by an
+  unrelated `docker compose run` targeting the same bind-mounted
+  `/workspace`, discovered writing marlowe-finch's `REPORT.md`
+  (2026-08-24).** Its final cost/turn numbers (20 turns, 77s) don't match
+  the real ~87-minute run reconstructable from `.session-log.jsonl` —
+  something else must have written to the same path afterward, before
+  archival. `.session-log.jsonl` wasn't affected (each MCP tool call
+  appends directly, no truncating open/write), so the *narrative* stayed
+  recoverable and the report got written from that instead, but the
+  cost/cache-ratio data for that run is genuinely gone. Nothing currently
+  protects `.claude-usage.json` specifically — worth either a note-to-self
+  discipline (never point a scratch/verification `docker compose run` at
+  the live bind-mounted `/workspace` while a real run's data still needs
+  archiving) or a structural fix (e.g. per-run-scoped filenames instead of
+  one fixed path reused across every invocation).
 
 ## Longer-term / strategic (from original planning docs)
 
