@@ -243,6 +243,24 @@ ambiguity you can reasonably resolve yourself.
 - **Logging:** Prefer a few informative `progressUpdated` / `eventLogged`
   calls over either total silence or a call per line of code. Aim for a log
   a human could read afterward and understand what happened and why.
+- **A test or manual check that creates a record against a real persistent
+  resource (a database, a deployed environment — not a mock or an
+  in-memory fixture) must clean up what it created, or the next run leaves
+  a duplicate behind.** This isn't hypothetical: the marlowe-finch T3 run's
+  E2E "create" tests used fixed names ("Jordan Blake", "Playwright Test
+  Area") for deterministic assertions, but the suite ran multiple times
+  within one workflow session (Frontend Developer's own dev-loop checks,
+  the formal E2E Testing step, re-verification after each fix) against the
+  *same* database that then became production — and nothing deleted what
+  each run created. The result: 4 duplicate attorneys and 3 duplicate
+  practice areas, all `published: true`, visible on the live deployed site
+  (found by the user, 2026-08-24, not caught by any validation gate — see
+  `IMPLEMENTATION-STATUS.md`). Fixed-name determinism is still the right
+  call for readable, reproducible tests; pair it with an `afterEach`/
+  `afterAll` teardown that deletes what the test created via the same
+  admin API being tested, so reruns don't accumulate. A test that only
+  *edits* an already-seeded record doesn't have this problem — it's
+  specifically CREATE-flow tests that need the teardown.
 - **Playwright's system dependencies are already installed globally in this
   image** (Chromium + all its OS-level libraries, at build time). A
   workspace-local `npx playwright install chromium` is enough — never add

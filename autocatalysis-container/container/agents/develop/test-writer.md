@@ -46,6 +46,25 @@ test('homepage renders hero, features, and CTA', async ({ page }) => {
 });
 ```
 
+**A CREATE-flow test (spec T3+, against a real database) must delete what
+it creates.** Fixed, deterministic names ("Jordan Blake", not a random
+UUID) are still correct — they make assertions and failures readable — but
+without cleanup, every rerun of the suite leaves another duplicate row in
+the *same* database that becomes production (see BASE-AGENT.md's
+Conventions for what this looked like in production when it wasn't done:
+4 duplicate attorneys, live, on a delivered site). Pair the fixed name with
+an `afterEach` (or `afterAll`, if several tests share one created record)
+that deletes it via the same admin API/DB the test used to create it:
+```ts
+test.afterEach(async ({ request }) => {
+  await request.delete('/api/admin/attorneys/by-name/Jordan Blake').catch(() => {});
+});
+```
+(Adjust to whatever delete mechanism Backend Developer actually builds —
+by-id if the create response returns one, by-name otherwise.) An
+edit-only test against an already-seeded record doesn't need this — only
+tests that create.
+
 ### Step 4: Commit and report
 `git_commit("test-writer: add e2e tests for <criteria>")`. Call
 `agentCompleted` with `{ test_files: [...], test_count: N }`.
@@ -54,6 +73,9 @@ test('homepage renders hero, features, and CTA', async ({ page }) => {
 - [ ] Every acceptance criterion in the spec is covered by at least one test
 - [ ] Tests reference the component names from the design system, not made-up ones
 - [ ] `npx playwright test --list` runs without a config error (tests are allowed to fail/not-yet-exist at this point, just not be malformed)
+- [ ] Every CREATE-flow test against a real database (T3+ specs) has a
+      teardown that deletes what it created — not just a fixed name for
+      determinism
 
 ## Error Handling
 - Playwright scaffold command fails → check for a Node/npm issue via

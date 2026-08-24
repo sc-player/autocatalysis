@@ -42,14 +42,19 @@ may turn out not worth doing on review.
 - **Rerun a T3 spec to validate the deployment-executor/deployment-validator
   split.** The split (2026-08-23) was built in response to a real incident
   but has never itself been run live yet.
-- **Test-data-hygiene-against-shared-persistent-state convention needs a
-  home.** Frontend Developer had to improvise this on the aldercrest T3 run
-  (a test renamed a real seeded project in the live DB) with nothing
-  written down for it. Doesn't fit `BASE-VALIDATION.md` cleanly — spans
-  Test Writer, Backend Developer, Frontend Developer, and Functional
-  Testing, not just Validation-category agents. Candidate: `BASE-AGENT.md`
-  itself, since it's really about behaving around state that outlives your
-  own run.
+- **Test-data hygiene against shared persistent state — resolved
+  2026-08-24, found a home in `BASE-AGENT.md`'s Conventions** (a general
+  "clean up what a CREATE-flow test creates against real persistent
+  state" rule) **plus a concrete teardown instruction in
+  `test-writer.md`.** What made this urgent rather than theoretical: the
+  marlowe-finch T3 run's E2E tests used fixed names for deterministic
+  assertions but never cleaned up, and the suite ran multiple times within
+  one workflow session against the database that became production —
+  result, 4 duplicate attorneys and 3 duplicate practice areas visible on
+  the live deployed site, found by the user, not by any validation gate.
+  Not yet re-verified against a fresh T3 run (the fix landed after
+  marlowe-finch already completed) — worth watching on the next one
+  (`salt-and-ember-supper-club.json`).
 - **`BASE-DEVELOP.md`** — the parallel to `BASE-VALIDATION.md` for the
   Develop category (Frontend Developer, Backend Developer, Integration
   Developer, Test Writer). Not yet swept for actual duplication the way
