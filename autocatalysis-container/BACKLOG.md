@@ -15,6 +15,29 @@ may turn out not worth doing on review.
 
 ## Near-term (surfaced by live T2/T3 testing)
 
+- **`run_full_workflow_resumable`'s auto-resume loop doesn't survive its own
+  wait, at least once (2026-08-24, salt-and-ember T3 run).** The mechanism
+  itself is sound and confirmed working — Claude Code CLI's session
+  transcript correctly persisted past the container's removal, `--resume`
+  picked the conversation back up with full context, and the continuation
+  prompt's env-var re-establishment instruction worked (`DATABASE_URL` was
+  correctly re-set via `set_env_var` before the resumed session did
+  anything else). What failed: the `nohup ... & disown`'d wrapping bash
+  process itself — which is supposed to sleep through the ~10-hour gap
+  until reset, then relaunch with `--resume` on its own — never got that
+  far. The container exited with the real 429, but no "Rate limit hit...
+  waiting" message and no final result ever printed; the process was just
+  gone. Root cause unconfirmed (Windows/git-bash background-process
+  survival across a very long sleep is the leading suspect, but not
+  verified against the actual mechanism — this is different from the
+  shorter waits already tested successfully in the synthetic mock tests).
+  Recovered manually this time (extracted `session_id` from
+  `.claude-usage.json`'s last line, hand-built the same `--resume` +
+  continuation-prompt invocation) — confirms the fallback path works, but
+  the automatic path needs to actually be reliable to deliver what it was
+  built for. Worth investigating if it recurs: does the sleep itself get
+  killed, or does the whole shell/process-group get torn down independent
+  of the sleep duration?
 - **Standardize and simplify the MCP server (`project-state-server.js`).**
   The tool surface has grown ad hoc across several sessions (14 tools →
   15 with `set_env_var`, added reactively as each need came up) with real
