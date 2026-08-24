@@ -4,3 +4,4 @@ workspace/*
 node_modules/
 *.log
 .DS_Store
+.claude-session-state/

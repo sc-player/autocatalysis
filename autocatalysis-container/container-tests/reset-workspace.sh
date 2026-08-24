@@ -5,10 +5,13 @@
 #   e.g. ./reset-workspace.sh tier1-artisan-bakery
 #
 # Archives to <repo-parent>/autocatalysis-runs/run-<timestamp>-<label>/
-# (node_modules excluded -- it's reproducible via `npm install` and isn't
-# needed to verify agent behavior; large symlink-heavy node_modules trees
-# also don't survive a plain `cp`/`rm` round-trip cleanly on Windows/WSL2
-# bind mounts). <repo-parent> is resolved via `git rev-parse
+# (node_modules and .next excluded -- both reproducible via `npm
+# install`/`npm run build` and not needed to verify agent behavior; both are
+# also large, symlink-heavy trees that don't survive a plain `cp`/`rm`
+# round-trip cleanly on Windows/WSL2 bind mounts -- confirmed for real
+# 2026-08-24, when a marlowe-finch run's `.next/node_modules` symlinks
+# aborted the archive mid-copy before `.next` got the same exclusion
+# node_modules already had). <repo-parent> is resolved via `git rev-parse
 # --git-common-dir` rather than a fixed number of `../` hops, so this lands
 # in the same shared location whether run from the main checkout or a git
 # worktree (which sits deeper on disk, e.g. `.claude/worktrees/<name>/`) --
@@ -39,7 +42,7 @@ if [ -n "$(ls -A workspace 2>/dev/null)" ]; then
   for item in workspace/*; do
     base=$(basename "$item")
     case "$base" in
-      node_modules) continue ;;
+      node_modules|.next) continue ;;
     esac
     cp -r "$item" "$ARCHIVE_DIR"/
   done

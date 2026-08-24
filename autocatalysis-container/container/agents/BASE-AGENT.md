@@ -68,7 +68,9 @@ files — use the tools below.
 - **`set_env_var(name, value)`** — Set an environment variable for the rest of
   this session; every later `execute_command` call sees it (see Conventions
   below — this is the one form of state that *does* survive between calls).
-  Session-scoped only, never written to a file.
+  Session-scoped only, never written to a file — including across a resumed
+  conversation after an interruption (new container, fresh process); see
+  "If This Conversation Was Resumed" below.
 - **`read_file(path)`** — Read a file. Relative paths resolve under
   `/workspace`.
 - **`write_file(path, content)`** — Write a file, creating parent directories
@@ -154,6 +156,31 @@ Before running any command, ask: **could this fail to return on its own?**
   `execute_command`'s backstop, which is generous by design and exists for
   the cases you didn't anticipate, not as your primary safety net for ones
   you did.
+
+---
+
+## If This Conversation Was Resumed
+
+`run-full-workflow.sh` (2026-08-24) automatically resumes a session killed
+by hitting the 5-hour rate limit — you may be picking this up mid-workflow
+in a **new container**, with full memory of everything done so far, rather
+than starting fresh. One thing does *not* carry over automatically: any
+`set_env_var` call from before the interruption. That value lived only in
+the old container's MCP server process; a new container means a new
+process, back to `.env`'s plain defaults, even though your own memory of
+setting it is intact.
+
+If your resumed history shows you called `set_env_var` earlier in this
+session (a provisioned database branch's `DATABASE_URL`, a generated
+`NEXTAUTH_SECRET`/`NEXTAUTH_URL`, anything else) — **re-call `set_env_var`
+with the same value again before doing anything that depends on it.** You
+already know the exact value from your own history; this isn't
+re-deciding anything, just re-applying a decision that didn't survive the
+interruption. Skipping this reproduces the exact bug this mechanism was
+built to catch (auth/DB config silently missing) — see the
+`deployment-planner` Step 4a / `backend-developer` NEXTAUTH_SECRET incident
+in `IMPLEMENTATION-STATUS.md` for what it looks like when this goes
+unnoticed.
 
 ---
 

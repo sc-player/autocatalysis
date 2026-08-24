@@ -9,6 +9,21 @@ services:
       - ./container/workflows:/workflows
       - ./workspace:/workspace
       - ./container/mcp:/mcp
+      # Claude Code CLI persists each session's transcript under
+      # ~/.claude/projects/ by default (confirmed 2026-08-24: even in
+      # --print mode, unless --no-session-persistence is passed) -- but
+      # `docker compose run --rm` removes the container, and therefore this
+      # unmounted directory, the instant the process exits, including on a
+      # rate-limit (429) exit. Without this mount, a run killed by hitting
+      # the 5-hour session limit has no way to `--resume` -- the transcript
+      # it would resume from is already gone, forcing a full restart from
+      # scratch (this happened for real on the marlowe-finch T3 run,
+      # 2026-08-24 -- lost ~40 minutes of completed work). Bind-mounting
+      # this directory to a persistent host path lets a *new* container
+      # `--resume <session_id>` a session an *old*, now-removed container
+      # started. Host-local, gitignored -- not shared state, not meant to be
+      # committed.
+      - ./.claude-session-state:/home/dev/.claude
     # Docker's default /dev/shm is 64MB — too small for headless Chrome's
     # tracing (Lighthouse via performance-testing/e2e-testing), causing
     # NO_TRACING_STARTED failures. Every T1 run needed the

@@ -57,3 +57,86 @@ run_claude() {
   docker compose run --rm -e AGENT_PROMPT -e ALLOWED_TOOLS dev bash -lc \
     "set -o pipefail; claude-run -p \"\$AGENT_PROMPT\" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents $* --allowedTools \"\$ALLOWED_TOOLS\" --output-format stream-json --verbose | tee /workspace/.claude-usage.json"
 }
+
+# Like run_claude, but survives a 429 (5-hour session-limit) exit instead of
+# losing all progress and forcing a full restart -- this happened for real
+# on the marlowe-finch T3 run (2026-08-24), losing ~40 minutes of completed
+# work. Only used by run-full-workflow.sh: a rate-limit death partway
+# through a long autonomous run is exactly the case worth this complexity;
+# run-single-agent.sh's short, isolated tests aren't.
+#
+# How it works: Claude Code CLI persists each session's transcript under
+# ~/.claude/projects/ by default (confirmed live 2026-08-24, even in
+# --print mode) -- but `docker compose run --rm` removes the container,
+# and therefore that unmounted directory, the instant the process exits,
+# including on a rate-limit exit. docker-compose.yml now bind-mounts
+# /home/dev/.claude to a host-local .claude-session-state/ specifically so
+# it survives container removal, letting a *new* container `--resume
+# <session_id>` a session an old, already-removed container started.
+# Confirmed live: a session's memory of a fact stated before its container
+# was removed was correctly recalled via --resume from a completely
+# different container afterward.
+#
+# What this does NOT fix on its own: any `set_env_var` override from
+# earlier in the killed session (a provisioned database branch's
+# DATABASE_URL, a generated NEXTAUTH_SECRET) lived only in the OLD
+# container's MCP server process -- a new container means a new MCP server
+# process, back to .env's plain defaults. Fixed agent-side instead of here:
+# the continuation prompt below tells the resumed agent to re-apply
+# anything it previously set via set_env_var, since its own resumed
+# conversation history has the exact values it used (see BASE-AGENT.md).
+#
+# Bounded to MAX_RESUME_ATTEMPTS (default 3) so a *different*, non-rate-
+# limit failure that happens to recur doesn't loop forever.
+run_full_workflow_resumable() {
+  local attempt=0
+  local max_attempts="${MAX_RESUME_ATTEMPTS:-3}"
+  local session_id=""
+  local original_prompt="$AGENT_PROMPT"
+
+  while true; do
+    attempt=$((attempt + 1))
+
+    local resume_flag=""
+    local prompt="$original_prompt"
+    if [ -n "$session_id" ]; then
+      resume_flag="--resume $session_id"
+      prompt="Continue the workflow exactly where you left off -- this is a resumed conversation and you have full context of everything done so far. Before doing anything else: re-establish any environment variable you previously set via set_env_var (e.g. a provisioned database branch's DATABASE_URL, a generated NEXTAUTH_SECRET/NEXTAUTH_URL) by calling set_env_var again with the same value. A new container means a fresh process, so none of those survived the interruption even though you remember setting them."
+    fi
+
+    echo "==> run-full-workflow attempt $attempt${session_id:+ (resuming session $session_id)}"
+
+    local tee_cmd="tee /workspace/.claude-usage.json"
+    [ "$attempt" -gt 1 ] && tee_cmd="tee -a /workspace/.claude-usage.json"
+
+    local output
+    output="$(AGENT_PROMPT="$prompt" docker compose run --rm -e AGENT_PROMPT -e ALLOWED_TOOLS dev bash -lc \
+      "set -o pipefail; claude-run $resume_flag -p \"\$AGENT_PROMPT\" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents $* --allowedTools \"\$ALLOWED_TOOLS\" --output-format stream-json --verbose | $tee_cmd")"
+
+    if ! echo "$output" | tail -1 | grep -q '"api_error_status":429'; then
+      # Genuine completion or a real (non-rate-limit) failure -- either
+      # way, stop looping and let the caller see the actual result.
+      echo "$output" | tail -1
+      return 0
+    fi
+
+    session_id="$(echo "$output" | grep -o '"session_id":"[^"]*"' | tail -1 | cut -d'"' -f4)"
+
+    if [ "$attempt" -ge "$max_attempts" ]; then
+      echo "==> Hit the rate limit $max_attempts times in a row -- giving up rather than looping forever. Session $session_id is still resumable manually: claude-run --resume $session_id -p '...'"
+      return 1
+    fi
+
+    local resets_at wait_seconds
+    resets_at="$(echo "$output" | grep -o '"resetsAt":[0-9]*' | tail -1 | grep -o '[0-9]*')"
+    if [ -z "$resets_at" ]; then
+      echo "==> Rate limit hit but couldn't parse resetsAt from the output -- waiting a fixed 30 minutes as a fallback"
+      wait_seconds=1800
+    else
+      wait_seconds=$(( resets_at - $(date +%s) + 60 ))
+      [ "$wait_seconds" -lt 60 ] && wait_seconds=60
+    fi
+    echo "==> Rate limit hit (session $session_id). Waiting ${wait_seconds}s until reset (+60s buffer), then resuming..."
+    sleep "$wait_seconds"
+  done
+}
