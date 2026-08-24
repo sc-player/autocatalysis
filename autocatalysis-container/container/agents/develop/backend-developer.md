@@ -54,9 +54,36 @@ missing newsletter API key is. If present, run the Prisma migration
 ### Step 3: Implement auth
 Build the login flow and session issuance per Deployment Planner's choice,
 and the middleware enforcing Architecture Designer's route-group boundary.
+
+**Before anything else in this step**, NextAuth needs `NEXTAUTH_SECRET` set
+or every request touching it fails server-side (`MissingSecretError`,
+`[NO_SECRET]`) — this is not optional, and finding it out reactively via a
+failing test is a needless detour (it happened for real, 2026-08-24, on the
+marlowe-finch T3 run's first attempt). Generate one and set it now:
+`execute_command("openssl rand -base64 32")`, then `set_env_var("NEXTAUTH_SECRET", "<generated value>")`.
+Also `set_env_var("NEXTAUTH_URL", "http://localhost:3000")` — needed for
+this session's own local verification (below), but **do not** read
+`NEXTAUTH_URL` for the production URL in the actual NextAuth config; see
+the callout below for why.
+
 Verify manually (a real login attempt, a real rejected unauthenticated
 request) before moving on — this is the highest-stakes piece to get right
 early.
+
+**Deriving the production URL — don't hardcode or guess it.** A Vercel
+project's actual domain isn't known until after its first deploy
+(confirmed live, 2026-08-24 — a freshly created project has no alias at
+all), so a static `NEXTAUTH_URL` set now would either be wrong or force a
+wasteful deploy-then-redeploy cycle just to fix it. Instead, derive it in
+code: Vercel automatically injects `VERCEL_PROJECT_PRODUCTION_URL` (the
+stable production domain, unlike per-deployment `VERCEL_URL`) into every
+deployment's runtime environment with no configuration needed. Wherever
+NextAuth's config needs the site URL, use something equivalent to
+`process.env.NEXTAUTH_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? \`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}\` : 'http://localhost:3000')`
+— this session's own `NEXTAUTH_URL` (localhost) is used for local
+verification now, and production correctly falls through to Vercel's own
+value once deployed, without Deployment Executor ever needing to know or
+set the real domain.
 
 ### Step 4: Implement CRUD routes
 For each resource in Architecture Designer's plan, build its API routes
@@ -75,6 +102,10 @@ Call `agentCompleted` with
 
 ## Success Criteria
 - [ ] Migration applied successfully against `DATABASE_URL`
+- [ ] `NEXTAUTH_SECRET` generated and set via `set_env_var` before auth is
+      exercised, not discovered missing via a failing test
+- [ ] The production site URL is derived from `VERCEL_PROJECT_PRODUCTION_URL`
+      in code, not hardcoded or left to a session-scoped `NEXTAUTH_URL`
 - [ ] Login works and issues a real session; every admin route rejects an
       unauthenticated request
 - [ ] Every CRUD resource has working create/read/update/delete routes
@@ -99,7 +130,7 @@ Call `agentCompleted` with
 
 ## MCP Tools Used
 `agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`,
-`execute_command`, `write_file`, `read_file`, `git_commit`,
+`execute_command`, `set_env_var`, `write_file`, `read_file`, `git_commit`,
 `progressUpdated`, `agentCompleted`, `agentFailed`, `requestEscalation`
 
 ## Next Agent
