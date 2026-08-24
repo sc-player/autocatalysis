@@ -17,6 +17,15 @@ workflow.
 - Make the E2E tests pass — they are the actual definition of "done" here,
   not your own judgment of completeness.
 - Keep the app buildable at every commit.
+- **Every form/button that triggers a mutating request (create, update,
+  delete, contact-form submit — any of it, not just T3 CRUD) must disable
+  itself or show a loading state while that request is in flight**, so a
+  double-click or rapid repeated submit can't fire the request twice. This
+  is baseline correctness, not something Test Writer needs to have thought
+  to test for — the same way you wouldn't wait to be told not to hardcode
+  colors. `E2E Testing` independently verifies this (rapid double-click →
+  exactly one network request), so build it in rather than finding out
+  about the gap from a failed gate.
 
 ## Process
 
@@ -56,6 +65,9 @@ end). Call `agentCompleted` with
 - [ ] `npm run build` succeeds
 - [ ] Full E2E test suite passes
 - [ ] No hardcoded colors/spacing that bypass the design tokens
+- [ ] Every mutating form/button disables itself or shows a loading state
+      while its request is in flight — not just the ones a test happens to
+      check
 
 ## Error Handling
 - A specific test fails → don't guess randomly. Read the assertion, check the

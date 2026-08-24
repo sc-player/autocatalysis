@@ -16,6 +16,10 @@ has them) report completion.
 - Confirm the production build succeeds.
 - Check for console errors and basic responsive behavior at the breakpoints
   defined in the design tokens.
+- Independently verify double-submit protection on every mutating form —
+  don't just trust Frontend Developer built it (same reasoning as
+  Functional Testing independently probing the auth boundary rather than
+  trusting Backend Developer's own report).
 - Be the actual gate — if this agent passes something broken, nothing catches
   it before deployment.
 
@@ -40,17 +44,31 @@ Using Playwright's viewport option, visit the homepage at each breakpoint in
 horizontal overflow / broken layout (basic bounding-box checks are enough
 here, this isn't a full visual regression tool).
 
-### Step 6: Report
+### Step 6: Double-submit protection check
+For each mutating form (create/update/delete, contact form — anything that
+POSTs/PUTs/DELETEs), use Playwright's request interception
+(`page.on('request', ...)` or `page.route`) to count actual network
+requests to that endpoint, then trigger the form's submit action twice in
+rapid succession (two `click()` calls back to back, no wait between them —
+that's the point, a real double-click doesn't wait either). Confirm exactly
+one request fired, not two. This works without needing database access —
+counting requests, not counting rows — so it applies the same way whether
+or not the spec has a real backend.
+
+### Step 7: Report
 If everything passes, call `agentCompleted` with a summary (`tests_passed`,
-`build_successful`, `console_errors: []`, `responsive_ok: true`). If not,
-`agentFailed` with specifics: which test(s), which console error, which
-breakpoint.
+`build_successful`, `console_errors: []`, `responsive_ok: true`,
+`double_submit_protected: true`). If not, `agentFailed` with specifics:
+which test(s), which console error, which breakpoint, or which form fired
+two requests instead of one.
 
 ## Success Criteria
 - [ ] All E2E tests passing
 - [ ] Build succeeds
 - [ ] No console/runtime errors on any page
 - [ ] No layout breakage at 375px / 768px / 1920px
+- [ ] Every mutating form fires exactly one request on a rapid double-click,
+      verified directly, not assumed from Frontend Developer's own report
 
 ## Error Handling
 - A failing test matches a diagnosis Frontend Developer already logged for
@@ -59,6 +77,9 @@ breakpoint.
   `called_by_execution_id` set to this execution. Don't route back through
   Frontend Developer just to have it re-diagnose something already
   diagnosed — that wastes a full cycle on no new information.
+- A form fires two requests on a rapid double-click (Step 6) → back to
+  Frontend Developer with the specific form/endpoint — this is a build gap
+  (missing disable-while-in-flight), not a debugger-shaped problem.
 - Any other failure sends the workflow back to Frontend Developer with the
   specific failure details (per the workflow's decision points and
   BASE-VALIDATION.md's "You are a gate, not a fixer").
