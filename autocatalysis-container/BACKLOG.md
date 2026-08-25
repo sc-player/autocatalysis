@@ -304,3 +304,34 @@ may turn out not worth doing on review.
     specific mechanism meant to let Step 1's container become Step 2's
     without a rewrite. Worth keeping in mind as the bridge design once
     Phase 2 actually starts, not just another TBD.
+
+## Candidate agents beyond the 41 (2026-08-25, not committed)
+
+Speculative — a list to react to later, not a queue to build from. Every
+one of the 41 built so far came from a concrete planned slot or a real
+encountered gap (`feedback_agent_build_methodology.md`'s discipline); none
+of these have that yet. Each is motivated by something actually observed
+this session, not blue-sky brainstorming, but "motivated" isn't the same
+as "needed" — don't build any of these without a real spec/run surfacing
+an actual gap they'd close.
+
+- **SEO Auditor** (validation) — meta tags, sitemap, robots.txt, structured
+  data, canonical URLs. Genuinely untested by any T1–T4 validation gate so
+  far (Performance/Accessibility/Security Audit don't cover it), and a
+  real gap for a system whose whole output is public-facing websites.
+- **Content/Copy Editor** (design or validation) — reviews generated
+  marketing/UI copy for tone consistency, grammar, and clarity. No current
+  agent checks *written content quality* as its own dimension — Visual
+  Designer covers the design system, Frontend Developer implements
+  correctly, but nothing reads the actual words for quality the way
+  Accessibility Testing reads contrast ratios.
+- **Billing/Payments Expert** (Dev Advisor) — T4 established real
+  multi-user SaaS patterns for the first time; a future SaaS spec that
+  actually needs subscriptions/payments (Stripe or similar) has no
+  advisor coverage today, unlike every other domain API Design Expert
+  already covers structurally.
+- **Cost Guard** (management) — mid-run spend/turn monitoring distinct
+  from `Stuck Detector`'s workflow-*correctness* focus (a run can be
+  correctly, expensively spinning). Directly motivated by this session's
+  own token-budget conversation — there's currently no agent watching
+  spend *during* a run, only `Reporting`'s after-the-fact tally.
