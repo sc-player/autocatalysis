@@ -221,6 +221,20 @@ workflow's stated success/failure paths and this framework:
   reaching for even without a concrete failure yet, when you're unsure of
   the right *approach* in their domain (e.g. genuinely uncertain how to
   structure an accessible form, not just fixing one that's already broken).
+- **Consult an infrastructure helper** for a specific, narrower job than a
+  Dev Advisor's open-ended domain guidance: `Dependency Resolver`
+  (`/agents/infrastructure/dependency-resolver.md`) before adding a new
+  third-party package, so version resolution against the existing stack is
+  deliberate rather than a bare `npm install`; `OS Troubleshooter`
+  (`/agents/infrastructure/os-troubleshooter.md`) when a debugger's own
+  classification lands on "environment/infra-level, not app/dependency/
+  config" (see e.g. `build-error-debugger.md`'s Step 2) — call it before
+  escalating, not instead of trying; `Process Manager`
+  (`/agents/infrastructure/process-manager.md`) whenever a long-running
+  process (a dev server, a build watcher) needs to be started, stopped, or
+  cleaned up manually, so the PID-tracking discipline under "Avoiding
+  Unrecoverable Hangs" below is applied consistently instead of re-derived
+  from memory each time.
 - **Escalate** when you've exhausted the above, or when the workflow requires
   something outside your capabilities (e.g. a missing API key, a decision
   the spec leaves ambiguous in a way that materially changes the build).

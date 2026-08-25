@@ -79,6 +79,14 @@ RUN npm install -g playwright \
 COPY container/bin/claude-run.sh /usr/local/bin/claude-run
 RUN chmod 0755 /usr/local/bin/claude-run
 
+# --- compute-agent-report.js: attributes per-agent cost/time for the
+# Reporting agent. See container/bin/compute-agent-report.js and
+# agents/management/reporting.md's Step 2b. Baked in, not bind-mounted
+# (like everything else under container/bin/) -- needs an image rebuild to
+# pick up a change, unlike container/agents or container/workflows.
+COPY container/bin/compute-agent-report.js /usr/local/bin/compute-agent-report.js
+RUN chmod 0755 /usr/local/bin/compute-agent-report.js
+
 # --- Non-root user -----------------------------------------------------------
 RUN useradd --create-home --shell /bin/bash dev
 

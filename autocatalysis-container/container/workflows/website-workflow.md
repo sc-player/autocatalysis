@@ -13,22 +13,27 @@ website
 ## Overview
 Build a complete browser-facing project from specification to deployment —
 covers a single static page, a multi-page marketing site, and a database-
-backed app with an authenticated admin section, using the same 19-step
-sequence below on top of `BASE-WORKFLOW.md`'s base agents (Project
-Manager), plus the debugging agents on the error path. One workflow
-handles all of it: pages, sections, images, flows, integrations, and now
+backed app with one or more authenticated, permission-gated sections
+(an admin-only panel, or standard end-user accounts with their own
+dashboard/content — a SaaS app's user dashboard and a forum's member
+accounts are the same structural shape as T3's admin section from this
+workflow's perspective: login-gated CRUD resources), using the same
+21-step sequence below on top of `BASE-WORKFLOW.md`'s base agents (Project
+Manager, plus Session Logger/Workflow Coordinator/Stuck Detector at its
+discretion), plus the debugging agents on the error path. One workflow
+handles all of it: pages, sections, images, flows, integrations, and
 data models/backend/auth are all spec-driven throughout, so a spec with a
-handful of static pages and a spec with a login-gated CRUD admin section
-run the same sequence — the difference is which candidate steps Project
-Manager judges relevant, not a different workflow file. This is the full
-roster for the most complex browser-facing project this project type
-currently covers, not a script every project runs identically — 12 steps
-are **core** (Project Manager always invokes them), 7 are **candidate**
-(judged against a stated trigger condition first — see `BASE-WORKFLOW.md`'s
-Base Agents section for that selection logic). A per-project-generated
-workflow (rather than one hand-authored file covering the full range) is a
-real future direction but explicitly out of scope for now — see
-`../IMPLEMENTATION-STATUS.md`.
+handful of static pages and a spec with a login-gated CRUD admin (or
+multi-user) section run the same sequence — the difference is which
+candidate steps Project Manager judges relevant, not a different workflow
+file. This is the full roster for the most complex browser-facing project
+this project type currently covers, not a script every project runs
+identically — 14 steps are **core** (Project Manager always invokes them),
+7 are **candidate** (judged against a stated trigger condition first — see
+`BASE-WORKFLOW.md`'s Base Agents section for that selection logic). A
+per-project-generated workflow (rather than one hand-authored file covering
+the full range) is a real future direction but explicitly out of scope for
+now — see `../IMPLEMENTATION-STATUS.md`.
 
 ## Prerequisites
 See BASE-WORKFLOW.md's baseline Prerequisites — nothing website-specific to
@@ -58,12 +63,14 @@ Integration Developer, and Frontend Developer
 agent can't support isn't something to guess around.
 
 #### 3. Architecture Designer (candidate)
-**Purpose:** Plan route groups, the public/admin split, how the auth
-boundary is enforced, and how each CRUD resource maps to routes.
+**Purpose:** Plan route groups, the public/authenticated split (an
+admin-only section, or standard end-user account areas — a SaaS
+dashboard, a forum member's own posts/profile), how the auth boundary is
+enforced, and how each CRUD resource maps to routes.
 
-**Trigger condition:** the spec describes a login-gated admin section and
-at least one CRUD resource — genuine structural complexity beyond several
-public pages sharing a nav.
+**Trigger condition:** the spec describes a login-gated section (admin-only
+or any authenticated end-user area) and at least one CRUD resource —
+genuine structural complexity beyond several public pages sharing a nav.
 
 **Inputs:** Project spec, Deployment Planner's stack decision
 **Outputs:** `design-system/architecture.json`
@@ -75,10 +82,12 @@ Model Designer.
 
 #### 4. Data Model Designer (candidate)
 **Purpose:** Design the database schema and relationships for every
-persistent, admin-managed resource.
+persistent resource, whether admin-managed or owned by individual
+authenticated users (including cross-user relationships a forum's nested
+posts/comments or a SaaS app's per-account data need modeled explicitly).
 
 **Trigger condition:** same as Architecture Designer — persistent,
-admin-managed CRUD data in the spec.
+login-gated CRUD data in the spec, admin-managed or user-owned.
 
 **Inputs:** Project spec, Architecture Designer's resource list (if it
 ran), Deployment Planner's database decision
@@ -151,10 +160,14 @@ flow definitions (if invoked)
 
 #### 9. Backend Developer (candidate)
 **Purpose:** Apply the database migration, implement login/auth, and build
-CRUD API routes per Architecture Designer's plan.
+CRUD API routes per Architecture Designer's plan — an admin panel's routes
+and standard end-user account routes (a SaaS dashboard, forum posting/
+commenting) follow the same underlying pattern from this step's
+perspective.
 
 **Trigger condition:** same as Architecture Designer/Data Model Designer —
-persistent, admin-managed CRUD data with a login requirement.
+persistent, login-gated CRUD data with a login requirement, admin-managed
+or user-owned.
 
 **Inputs:** Deployment Planner's database/auth decision, Architecture
 Designer's route plan, Data Model Designer's schema
@@ -173,8 +186,9 @@ entry).
 #### 10. Functional Testing (candidate)
 **Purpose:** Independently verify the backend/API layer — full suite rerun
 plus direct probing of every CRUD route (valid input, invalid input,
-unauthenticated access to admin routes) — before Frontend Developer builds
-UI on top of it.
+unauthenticated access to protected routes, and — where the spec has more
+than one authenticated user role or account — one user's attempt to access
+another's data) — before Frontend Developer builds UI on top of it.
 
 **Trigger condition:** same as Backend Developer — only meaningful when it
 ran. If Backend Developer was skipped, this step is skipped too.
@@ -270,17 +284,38 @@ secrets, no unsanitized HTML injection path), real depth (parameterized
 queries only, session cookie security, an independently-verified
 unauthenticated-request rejection) when the project has a database or auth.
 
-**On Success:** Proceed to Deployment Executor
+**On Success:** Proceed to Requirements Tracer
 **On Failure:** An authorization bypass is the highest-severity finding
 this step can report — treat it accordingly (see the agent's own Error
 Handling). Otherwise back to Backend Developer (database/auth findings) or
 Frontend Developer (client-side exposure findings) with the specific
 finding.
 
-#### 18. Deployment Executor (core)
+#### 18. Requirements Tracer (core)
+**Purpose:** Trace every acceptance criterion in the spec, individually,
+against concrete evidence that it's both built and tested — the gap none
+of the quality-dimension gates above are checking, since each of them
+verifies a dimension (function, visuals, performance, accessibility,
+security) across the whole project rather than the spec's actual criteria
+list line by line. Runs after the quality gates so it can also confirm
+their passes covered what the spec actually asked for, not just that
+nothing broke.
+
+**Inputs:** Project spec acceptance criteria, full project execution
+history, codebase
+**Outputs:** A trace matrix — every criterion classified built-and-tested,
+built-but-unverified (then manually verified before being accepted), or
+not found
+
+**On Success:** Proceed to Deployment Executor
+**On Failure:** Back to whichever agent owns the gapped criterion —
+Frontend Developer or Backend Developer if it's unbuilt, Test Writer if
+it's built but has no test coverage.
+
+#### 19. Deployment Executor (core)
 **Purpose:** Execute Deployment Planner's plan — deploy to the chosen
 platform (Vercel, for website projects so far). Deploys and hands off the
-URL; does not verify it — that's step 19's job, deliberately separated
+URL; does not verify it — that's step 20's job, deliberately separated
 after a real incident (see `IMPLEMENTATION-STATUS.md`, 2026-08-23) where a
 single HTTP check done as part of this step misread Vercel's own
 deployment-protection redirect as a failure and triggered a needless
@@ -293,7 +328,7 @@ second production deployment.
 gap in some local test runs, not a real failure — see the agent's own
 Error Handling section).
 
-#### 19. Deployment Validator (core)
+#### 20. Deployment Validator (core)
 **Purpose:** Independently confirm the deployment actually succeeded, using
 multiple genuinely different methods — Vercel's own authoritative
 deployment status (`vercel inspect --json`'s `readyState`), an HTTP check
@@ -304,10 +339,29 @@ of at least one real page.
 
 **Outputs:** Confirmed production URL
 
-**On Success:** Project complete.
+**On Success:** Proceed to Reporting.
 **On Failure:** Back to Deployment Executor if `readyState` shows a genuine
 build/deploy failure; escalate if Vercel's own API can't be reached to
 even determine status.
+
+#### 21. Reporting (core)
+**Purpose:** Write `REPORT.md` for the run as a workflow step, not a
+manual afterthought — closing a real, repeated gap where it only got
+written after being asked for (see `IMPLEMENTATION-STATUS.md`). Pulls
+required header metrics (turn count, cost, cache-read ratio, Lighthouse
+scores) and a phase-by-phase narrative from the full execution history, and
+checks off Requirements Tracer's acceptance-criteria trace explicitly.
+
+**Inputs:** Full project execution history, `.claude-usage.json`, every
+validation step's recorded results
+**Outputs:** `REPORT.md` in the run's durable directory
+
+**On Success:** Project complete.
+**On Failure:** Retry once (usually a missing/corrupted metrics source —
+see the agent's own Error Handling for the `.claude-usage.json` fallback),
+then escalate; a run that otherwise succeeded shouldn't fail over its own
+report, but the report is still a required completion artifact, not
+optional polish.
 
 ## Decision Points
 
@@ -347,24 +401,41 @@ even determine status.
   with the finding
 
 ### After Security Audit:
-- No genuine finding → Proceed to Deployment Executor
+- No genuine finding → Proceed to Requirements Tracer
 - An authorization bypass → treat as the highest-severity finding this
   workflow can surface; back to Backend Developer with the specific finding
 - Any other genuine finding (exposed secret, injection risk, session
   security gap) → back to Backend Developer (database/auth findings) or
   Frontend Developer (client-side exposure findings)
 
+### After Requirements Tracer:
+- Every acceptance criterion built and tested → Proceed to Deployment
+  Executor
+- A criterion is unbuilt or untested → back to whichever agent owns it
+  (Frontend Developer, Backend Developer, or Test Writer) with the specific
+  gapped criterion — not a vague "coverage could be better"
+
 ### After Deployment Validator:
 - Vercel's own `readyState` is `READY` and the production alias serves
-  real content → Project complete
+  real content → Proceed to Reporting
 - `readyState` shows a genuine build/deploy failure → back to Deployment
   Executor with the specific state, not a redeploy triggered by this
   workflow guessing at the cause
 - A redirect or non-200 from the *raw* per-deployment URL alone, with a
-  healthy `readyState` and a working alias → not a finding, proceed as
-  complete (see `deployment-validator.md` — this is expected
+  healthy `readyState` and a working alias → not a finding, proceed to
+  Reporting as usual (see `deployment-validator.md` — this is expected
   deployment-protection behavior, the exact false-negative this step
   exists to avoid)
+
+### After Reporting:
+- `REPORT.md` written with all required metrics and the acceptance-criteria
+  checklist → Project complete
+- A metrics source is missing/corrupted → fall back per the agent's own
+  Error Handling (reconstruct from `.session-log.jsonl`), don't fail the
+  whole run over it
+- Genuinely can't produce the report after that fallback → escalate; the
+  build/deploy itself already succeeded, so this shouldn't roll anything
+  back, but it also shouldn't be silently skipped
 
 ## Error Handling
 See BASE-WORKFLOW.md's baseline Error Handling — the Decision Points above
@@ -377,6 +448,9 @@ In addition to BASE-WORKFLOW.md's baseline completion criteria:
       invoked)
 - [ ] Visual Validation, Performance Testing, Accessibility Testing, and
       Security Audit all passed with no unresolved findings
+- [ ] Requirements Tracer confirmed every acceptance criterion in the spec
+      is both built and tested — no unresolved gaps
 - [ ] Deployment Validator confirmed the deployment via Vercel's own status
       API and a content-level check of the production alias — not just a
       deploy command that exited 0
+- [ ] `REPORT.md` written to the run's durable location (Reporting)

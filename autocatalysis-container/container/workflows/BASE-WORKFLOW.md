@@ -41,13 +41,33 @@ built.
   workflow's own Agent Sequence — it's not optional supplementary reading,
   it's how you know which of that sequence's steps to actually run.
 
-(Room for more here as they're built — `Session Logger`, `Stuck Detector`,
-and `Workflow Coordinator` are the other Management-category candidates for
-this role, see `IMPLEMENTATION-STATUS.md`. A base agent belongs here
-specifically because its job is generic across project types; an agent
-whose relevance depends on what's being built — even one that turns out to
-be needed almost every time, like Frontend Developer for a website — stays
-in the project-type-specific workflow file instead.)
+A base agent belongs here specifically because its job is generic across
+project types; an agent whose relevance depends on what's being built —
+even one that turns out to be needed almost every time, like Frontend
+Developer for a website — stays in the project-type-specific workflow file
+instead. The three below are all discretionary, invoked by Project Manager
+judgment rather than at a fixed point in any workflow's own Agent Sequence
+— that's exactly why they live here instead of in a numbered step.
+
+- **Session Logger** (`/agents/management/session-logger.md`) — invoked at
+  a natural phase checkpoint once a run's raw `eventLogged`/`progressUpdated`
+  stream has grown too long for a human (or a later agent) to reconstruct
+  "what's happened so far" from directly. Most T1–T3-scale runs never need
+  this — the raw stream stays readable end to end; it earns its place on a
+  longer T4/T5-scale run.
+- **Workflow Coordinator** (`/agents/management/workflow-coordinator.md`) —
+  invoked at the start of a phase whose steps have genuinely non-linear
+  dependencies (parallel tracks, an any-of prerequisite, a rejoin point)
+  that Project Manager's own simple step-by-step reading of the Agent
+  Sequence isn't built to reason about. Most workflows never need this —
+  `website-workflow.md`'s Agent Sequence is a single ordered list with
+  occasional skippable candidates, not a dependency graph.
+- **Stuck Detector** (`/agents/management/stuck-detector.md`) — invoked
+  when Project Manager's own Step 4 stuck-detection judgment is genuinely
+  uncertain (not clearly stuck, not clearly fine) — an independent,
+  whole-history pass looking for a pattern invisible from inside whichever
+  step is currently executing, the same reason a second engineer reviewing
+  a full incident timeline sometimes spots a loop the person in it can't.
 
 ---
 

@@ -46,10 +46,12 @@ of these it is:
   Handling, don't attempt a code-level workaround for an infra problem.
 
 ### Step 3: Fix
-3a. Fix the app code directly. 3b. Install/correct the dependency. 3c. Fix
-the config file. Whichever path: rerun `npm run build` afterward to confirm
-it now actually succeeds — don't report success on the strength of the fix
-looking right.
+3a. Fix the app code directly. 3b. Install/correct the dependency directly
+for a simple missing install; for a genuine version/peer-dependency
+conflict, call `dependency-resolver` instead of guessing at a resolution.
+3c. Fix the config file. Whichever path: rerun `npm run build` afterward to
+confirm it now actually succeeds — don't report success on the strength of
+the fix looking right.
 
 ### Step 4: Report
 Call `agentCompleted` with `{ classification: "app_code" | "dependency" |
@@ -66,9 +68,13 @@ Call `agentCompleted` with `{ classification: "app_code" | "dependency" |
   to check for consistency; if still unclear, `requestEscalation` rather
   than guessing at a fix for something you can't clearly see.
 - Root cause looks environment/infra-level, not app/dependency/config →
-  `requestEscalation` — this is the same boundary that kept the earlier
+  call `os-troubleshooter` (with `called_by_execution_id` set) rather than
+  escalating immediately — this is the same boundary that kept the earlier
   `apt-get`/`needrestart` hang fix at the `Dockerfile` level rather than
-  papered over in agent code; don't try to code around an infra problem.
+  papered over in agent code; don't try to code around an infra problem
+  yourself, but do hand it to the agent that now owns this class of
+  failure. `requestEscalation` remains the fallback if `os-troubleshooter`
+  also can't resolve it.
 - Fix doesn't actually resolve the build on rerun → that's new information,
   not proof the fix was close — reclassify with it, don't retry a variation
   of the same guess.

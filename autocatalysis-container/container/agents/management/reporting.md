@@ -27,6 +27,12 @@ doesn't call for a durable per-run record.
   not summed across attempts, and not from an intermediate line if this was
   a resumed session (see BASE-AGENT.md's "If This Conversation Was
   Resumed").
+- Include a **per-agent cost/time breakdown table** — every agent that ran,
+  its cost, and its wall-clock time — via `compute-agent-report.js` (see
+  Step 2). This is a real, deterministic attribution (per-turn usage
+  matched against each execution's actual time window, not a guess), not
+  just a total-run figure; see the script's own header comment for exactly
+  which parts are exact vs. estimated.
 - Write the file to the run's own directory so it survives archival via
   `container-tests/reset-workspace.sh`, not left in `workspace/` to be
   missed.
@@ -48,6 +54,18 @@ accessibility scores from Performance Testing's and Accessibility Testing's
 recorded results (`getPreviousAgentOutput`). Pull the deployment URL from
 Deployment Executor's/Deployment Validator's result.
 
+### Step 2b: Per-agent cost/time table
+Run `execute_command("node /usr/local/bin/compute-agent-report.js")` (reads
+`/workspace/.project-state.json` and `/workspace/.claude-usage.json` by
+default — no arguments needed from inside the workspace). It prints one
+JSON object: `rows` (one entry per agent — `agent_slug`, `cost_usd`,
+`duration_ms`, `executions`, `turns`, plus the token breakdown),
+`totals`, and `reconciliation` (confirms the computed total actually
+matches the run's authoritative cost — read its `note` field, it states
+plainly which part of the attribution is exact vs. estimated). Turn `rows`
+into a markdown table sorted by cost descending, each duration formatted as
+minutes.
+
 ### Step 3: Write the narrative
 Walk the execution history phase by phase: what was built, any debugger/
 advisor consultations and their outcomes, any assumption made under
@@ -59,16 +77,20 @@ status is unclear from the history alone.
 ### Step 4: Write the file
 `write_file` to `REPORT.md` in the project's run directory (the same
 location `reset-workspace.sh` archives to). Follow the aldercrest report's
-structure: header metrics block, narrative, acceptance-criteria checklist,
+structure: header metrics block, **the per-agent cost/time table from Step
+2b plus its `totals` row**, narrative, acceptance-criteria checklist,
 deployment info, real gaps/caveats.
 
 ### Step 5: Report
 Call `agentCompleted` with `{ report_path: "...", acceptance_criteria_met:
-N, acceptance_criteria_total: M }`.
+N, acceptance_criteria_total: M, per_agent_table_included: true|false }`.
 
 ## Success Criteria
 - [ ] Every required header metric present and pulled from the correct
       (last, non-summed) source
+- [ ] Per-agent cost/time table present, its `totals` row reconciling to
+      the run's authoritative cost (per `compute-agent-report.js`'s own
+      `reconciliation` field), or its absence explicitly noted with why
 - [ ] Every acceptance criterion from the spec explicitly checked off or
       flagged, none silently omitted
 - [ ] Narrative reflects the actual execution history, including real
@@ -82,14 +104,27 @@ N, acceptance_criteria_total: M }`.
   from `.session-log.jsonl` instead (append-only, not subject to the same
   overwrite risk), note the substitution explicitly in the report rather
   than silently presenting recovered data as if it were the original
-  source.
+  source. `compute-agent-report.js` needs both files — skip Step 2b and
+  note its absence plainly if either is unusable, don't fail the whole
+  report over one table.
+- `compute-agent-report.js` isn't found (an image built before it existed —
+  `container/bin/` is baked in at build time, not bind-mounted, so it needs
+  an image rebuild to appear) → note this plainly in the report instead of
+  fabricating a per-agent breakdown by hand; don't attempt to re-derive the
+  same attribution logic in-context (see the script's own header comment
+  for why a real, non-obvious pitfall makes that risky).
+- `reconciliation.difference_usd` is more than a trivial fraction of the
+  total (a rate-table mismatch, an unhandled model) → include the table
+  anyway with the discrepancy noted plainly, don't silently present it as
+  exact.
 - An acceptance criterion's status is genuinely unclear from the history →
   flag it explicitly in the report rather than guessing either way; this is
   a finding, not a blocker to escalate over.
 
 ## MCP Tools Used
 `agentStarted`, `getProjectState`, `getProjectSpec`, `getPreviousAgentOutput`,
-`read_file`, `write_file`, `agentCompleted`, `agentFailed`, `eventLogged`
+`execute_command`, `read_file`, `write_file`, `agentCompleted`,
+`agentFailed`, `eventLogged`
 
 ## Next Agent
 N/A — final step before Project Manager calls the workflow complete.

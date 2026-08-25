@@ -66,15 +66,98 @@ Current spread: **T1: 11, T2: 6, T3: 6, T4: 3, T5: 14.**
 9 Dev Advisors, Dependency Resolver, OS Troubleshooter, Process Manager,
 Reporting, Requirements Tracer), same up-front methodology used for T3's 6
 agents — built before any T4/T5 spec exists or `website-workflow.md` is
-wired to call them (see `feedback_agent_build_methodology.md`). **Not yet
-validated live** — no T4/T5 spec has been written, and none of these 17 are
-wired into any workflow file's Agent Sequence yet. `container/agents/advisors/`
-is a new directory (didn't exist before this session). Next real steps,
-deliberately deferred past this build-out: settle whether T4/T5 project
-types fit `website-workflow.md`'s step model or need a structurally
-different workflow file, wire the T4 Management agents and T5
-Requirements Tracer/infra agents into whichever workflow(s) result, write
-the T4/T5 specs themselves, then run them.
+wired to call them (see `feedback_agent_build_methodology.md`).
+`container/agents/advisors/` is a new directory (didn't exist before this
+session).
+
+**2026-08-24 (later the same day): wired into the workflow.** Settled the
+open design question the paragraph above raised: T4 (Simple SaaS App) and
+T5 (Community/Forum) don't need a structurally different workflow file —
+`website-workflow.md`'s own stated philosophy ("one workflow handles all
+of it... the difference is which candidate steps Project Manager judges
+relevant") already covers them, since a SaaS dashboard and a forum are
+still login-gated CRUD resources, the same shape T3's admin section
+already exercises, just owned by end users instead of an admin. Concretely:
+- `website-workflow.md` is now a **21-step** sequence (14 core, 7
+  candidate, up from 19/12/7): `Requirements Tracer` inserted as step 18
+  (after Security Audit, before Deployment Executor — traces every
+  acceptance criterion individually, the gap none of the quality-dimension
+  gates check), `Reporting` inserted as step 21 (after Deployment
+  Validator — writes `REPORT.md` as a workflow step instead of the
+  twice-missed manual afterthought). Decision Points and the completion
+  checklist updated to match.
+- Architecture Designer/Data Model Designer/Backend Developer/Functional
+  Testing's purpose and trigger-condition text broadened from "admin
+  section" to "any login-gated section, admin-only or user-owned" — same
+  trigger logic, now explicit that it covers a SaaS app's user dashboard
+  or a forum's member accounts, not just T3's single-admin pattern.
+  Functional Testing's probing now also covers one user's attempt to
+  access another's data, once the spec has more than one authenticated
+  role/account — new real check, not exercised by any T1–T3 spec so far.
+- `BASE-WORKFLOW.md`'s Base Agents section now documents `Session Logger`/
+  `Workflow Coordinator`/`Stuck Detector` for real (was a placeholder
+  parenthetical) — all three stay discretionary, invoked by Project
+  Manager judgment rather than a fixed Agent Sequence step, so they don't
+  appear as numbered steps in any workflow file.
+- `BASE-AGENT.md`'s Decision-Making Framework gained a "Consult an
+  infrastructure helper" bullet for `Dependency Resolver`/
+  `OS Troubleshooter`/`Process Manager` — previously built but referenced
+  nowhere, unlike Dev Advisors which already had this framework entry.
+  `build-error-debugger.md`'s Step 2/3b/Error Handling now route an
+  infra-level classification to `os-troubleshooter` and a genuine
+  dependency conflict to `dependency-resolver`, instead of jumping straight
+  to `requestEscalation`.
+
+**2026-08-25: real per-agent cost/time reporting, built and verified against
+three actual past runs.** The user asked Reporting to produce a table of
+agent/cost/time-taken plus run totals — this turned out to need real
+engineering, not something Reporting could plausibly re-derive correctly
+in-context each run (see `container/bin/compute-agent-report.js`'s header
+comment for the full method). Two non-obvious findings from building this
+against real data, not synthetic:
+- **The Anthropic pricing ratios are exact, not approximate.** Derived
+  `claude-sonnet-5`'s cache-write-1h (2x base input) and cache-read (0.1x
+  base input) multipliers directly from aldercrest's real
+  `total_cost_usd`, and they reconcile to the *fraction of a cent* — solid
+  enough to hardcode as the rate table's basis.
+  Verified independently on marlowe-finch too (nearly-zero diff).
+- **Per-turn `output_tokens` in `--output-format stream-json` is not
+  reliable** — every single `assistant` line in a real run had
+  `stop_reason: null` (none is a genuinely final snapshot), and the max
+  `output_tokens` seen on any one line was 33 against a real total of
+  161,692. Summing it directly would have undercounted output cost by
+  ~2 orders of magnitude (confirmed as the exact cause of an early ~13%
+  reconciliation gap before the fix). Fixed by trusting only
+  `input_tokens`/`cache_read`/`cache_write` per turn (these *do* reconcile
+  exactly — verified) and allocating the run's one authoritative
+  `output_tokens` total proportionally by each row's share of turns
+  instead — the one deliberately-estimated component, clearly labeled as
+  such in the script's own output.
+- **Known, documented, NOT fixed**: on a resumed session
+  (`run_full_workflow_resumable`, after a rate-limit kill), the computed
+  total came out ~9% *over* the authoritative total on the one real
+  resumed run tested (salt-and-ember) — `message.id`-based dedup isn't
+  enough to prevent some kind of over-counting across the resume boundary,
+  and `request_id` (also checked) maps 1:1 with `message.id` so it doesn't
+  help either. Root cause would need visibility into Claude Code's own
+  resume/replay internals this script doesn't have. The script's
+  `reconciliation` field exists specifically to catch this — a >2%
+  mismatch is flagged in its own `note` field naming this as a known
+  limitation, and `reporting.md`'s Error Handling says to include the
+  table with the discrepancy noted plainly rather than trust or suppress
+  it. A genuinely non-resumed run's reconciliation is solid (~$0.001 off,
+  an unattributed Haiku sliver, on both aldercrest and marlowe-finch).
+- Wired into `reporting.md` (Step 2b) and baked into the `Dockerfile`
+  (`container/bin/` is image-baked, not bind-mounted, unlike
+  `container/agents`/`container/workflows` — **needs an image rebuild**
+  before Reporting can actually call it).
+
+**Still not validated live in a real workflow run** — the script itself was
+validated by hand against three real past runs' archived data (the best
+available substitute, since no T4/T5 spec has been written yet), but
+Reporting has never actually invoked it as part of a live agent execution.
+Next real step: write the T4/T5 specs and run them (this also gives a
+first live test of every T4/T5 agent, not just Reporting).
 
 | Category (planned)     |                            |                               |                             |                            |                          |                        |                          |                   |                        |
 |------------------------|----------------------------|-------------------------------|-----------------------------|----------------------------|--------------------------|------------------------|--------------------------|-------------------|------------------------|
