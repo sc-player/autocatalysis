@@ -100,9 +100,18 @@ may turn out not worth doing on review.
   provisioned a real branch, and pointed `DATABASE_URL` at it — branch
   deleted afterward via Neon's API. Not yet exercised inside an actual full
   `run-full-workflow.sh` run (still only isolated single-agent testing).
-  **No cleanup story exists** — every real run leaves its branch and Vercel
-  project behind; fine at current low volume, but will need a decision
-  (manual periodic sweep vs. an automated step) if run volume grows.
+  **No automated cleanup story, and that's a deliberate decision, not an
+  open gap (2026-08-25)**: every real run leaves its branch and Vercel
+  project behind, and the free Neon plan's 10-branch-per-project cap was
+  hit in practice during T4 (5 of 10 used after just 3 real T3/T4 runs).
+  The user's call: manage branch cleanup manually rather than building
+  automation for it, since Neon itself is Phase-1-only scaffolding —
+  Phase 2 (Cloud Automation) replaces it with an AWS-based database
+  approach, making per-run Neon-branch cleanup tooling throwaway work.
+  Don't build automated Neon cleanup; if the 10-branch cap blocks a run,
+  that's the signal to delete old test branches manually (see which
+  branches exist via the Neon API `GET /projects/{id}/branches`), not to
+  add tooling.
   **Found and fixed a real contamination bug the same day**: Neon branches
   are copy-on-write from whatever branch is named as `parent_id` at creation
   time; Step 4a's first version didn't specify one, so it silently used the
@@ -241,7 +250,11 @@ may turn out not worth doing on review.
   `plans/PROJECT-OVERVIEW.md` — the big-picture roadmap beyond local
   testing. Phase 3 specifically (customer handoff/delivery) already has its
   own memory note (`project_customer_handoff_gap.md`) — explicitly deferred
-  until at least that phase, not step-1 work.
+  until at least that phase, not step-1 work. **Database provider is part
+  of this transition (2026-08-25 decision)**: Neon gets replaced with an
+  AWS-based database approach when Phase 2 starts — a reason not to invest
+  further in Neon-specific tooling (branch cleanup automation, quota
+  management) beyond what already exists.
 
 ## From original planning docs (plans/step-1, plans/step-2)
 
