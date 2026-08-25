@@ -9,7 +9,7 @@ obvious what's real vs. still to do.
 
 ## Agent Build Progress
 
-**24 of 41 planned agents built** (41, not the original 40 —
+**41 of 41 planned agents built** (41, not the original 40 —
 `Deployment Validator` is a new addition beyond `AGENT-LIST.md`'s original
 roster, same precedent as `Image Curator`: built against a real,
 encountered need — see "Resolved this session (2026-08-23)" below — not
@@ -62,15 +62,29 @@ with no workflow path that could ever reach them. Not yet validated against
 a real run — the two new specs are the first live test of all 5 at once.
 Current spread: **T1: 11, T2: 6, T3: 6, T4: 3, T5: 14.**
 
+**2026-08-24: all 17 remaining T4/T5 agents built** (3 Management + 14 —
+9 Dev Advisors, Dependency Resolver, OS Troubleshooter, Process Manager,
+Reporting, Requirements Tracer), same up-front methodology used for T3's 6
+agents — built before any T4/T5 spec exists or `website-workflow.md` is
+wired to call them (see `feedback_agent_build_methodology.md`). **Not yet
+validated live** — no T4/T5 spec has been written, and none of these 17 are
+wired into any workflow file's Agent Sequence yet. `container/agents/advisors/`
+is a new directory (didn't exist before this session). Next real steps,
+deliberately deferred past this build-out: settle whether T4/T5 project
+types fit `website-workflow.md`'s step model or need a structurally
+different workflow file, wire the T4 Management agents and T5
+Requirements Tracer/infra agents into whichever workflow(s) result, write
+the T4/T5 specs themselves, then run them.
+
 | Category (planned)     |                            |                               |                             |                            |                          |                        |                          |                   |                        |
 |------------------------|----------------------------|-------------------------------|-----------------------------|----------------------------|--------------------------|------------------------|--------------------------|-------------------|------------------------|
-| **Infrastructure (7)** | Environment Validator T1 ✅ | Deployment Planner T1 ✅       | Deployment Executor T1 ✅    | Deployment Validator T3 ✅ | Dependency Resolver T5 ❌       | OS Troubleshooter T5 ❌ | Process Manager T5 ❌ |                   |                        |
+| **Infrastructure (7)** | Environment Validator T1 ✅ | Deployment Planner T1 ✅       | Deployment Executor T1 ✅    | Deployment Validator T3 ✅ | Dependency Resolver T5 ✅       | OS Troubleshooter T5 ✅ | Process Manager T5 ✅ |                   |                        |
 | **Develop (4)**        | Test Writer T1 ✅           | Frontend Developer T1 ✅       | Integration Developer T2 ✅  | Backend Developer T3 ✅     |                          |                        |                          |                   |                        |
-| **Dev Advisors (9)**   | Performance Expert T5 ❌    | Responsive Design Expert T5 ❌ | Accessibility Expert T5 ❌   | Node.js Expert T5 ❌        | Security Expert T5 ❌     | SQL Expert T5 ❌        | API Design Expert T5 ❌   | React Expert T5 ❌ | TypeScript Expert T5 ❌ |
+| **Dev Advisors (9)**   | Performance Expert T5 ✅    | Responsive Design Expert T5 ✅ | Accessibility Expert T5 ✅   | Node.js Expert T5 ✅        | Security Expert T5 ✅     | SQL Expert T5 ✅        | API Design Expert T5 ✅   | React Expert T5 ✅ | TypeScript Expert T5 ✅ |
 | **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ✅ | Logic Debugger T3 ✅        |                          |                        |                          |                   |                        |
 | **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ✅            | UX Designer T2 ✅              | Data Model Designer T3 ✅    | Architecture Designer T3 ✅ |                        |                          |                   |                        |
-| **Management (5)**     | Project Manager T1 ✅       | Session Logger T4 ❌           | Workflow Coordinator T4 ❌   | Stuck Detector T4 ❌        | Reporting T5 ❌           |                        |                          |                   |                        |
-| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ✅      | Accessibility Testing T2 ✅ | Functional Testing T3 ✅  | Security Audit T3 ✅    | Requirements Tracer T5 ❌ |                   |                        |
+| **Management (5)**     | Project Manager T1 ✅       | Session Logger T4 ✅           | Workflow Coordinator T4 ✅   | Stuck Detector T4 ✅        | Reporting T5 ✅           |                        |                          |                   |                        |
+| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ✅      | Accessibility Testing T2 ✅ | Functional Testing T3 ✅  | Security Audit T3 ✅    | Requirements Tracer T5 ✅ |                   |                        |
 
 **T5 agents:** `Dependency Resolver`, `OS Troubleshooter`, `Process
 Manager`, `Reporting`, `Requirements Tracer` — none of these have been
@@ -89,8 +103,8 @@ at all, since it's about the build process, not site content. The
 that one got fixed at its specific root cause instead, and
 `execute_command`'s lack of a general timeout (see "Deliberately not
 fixed" below) remains the concrete open gap it would eventually close.
-**Plus all 9 Dev Advisors** — confirmed zero of them built yet, and zero
-references to any advisor anywhere in the built agents (`grep`-checked).
+**Plus all 9 Dev Advisors** — now built (2026-08-24), but zero references
+to any advisor anywhere in a workflow file yet, and zero live invocations.
 Consulting one is a judgment call at another agent's discretion (no fixed
 trigger — see `BASE-AGENT.md`), so there's no spec design that can force
 their use, only increase the odds a relevant situation comes up. T5 batches

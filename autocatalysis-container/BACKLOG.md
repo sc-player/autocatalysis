@@ -224,12 +224,16 @@ may turn out not worth doing on review.
 - **Test project specs #4 (Simple SaaS App) and #5 (Community/Forum)** —
   T1/T2/T3 all have specs now; #4/#5 remain entirely unwritten, per the
   original `testing-plan.md` roadmap.
-- **All 9 Dev Advisors, `Dependency Resolver`, `OS Troubleshooter`,
+- **All 41 planned agents are now built (2026-08-24)** — the 17 T4/T5
+  agents (9 Dev Advisors, `Dependency Resolver`, `OS Troubleshooter`,
   `Process Manager`, `Session Logger`, `Workflow Coordinator`,
-  `Stuck Detector`, `Reporting`, `Requirements Tracer`** — the remaining
-  unbuilt agents from the original 41-agent roster (T4/T5-tagged). Already
-  tracked in `IMPLEMENTATION-STATUS.md`'s own roster table; listed here
-  only as a pointer, not duplicated in detail.
+  `Stuck Detector`, `Reporting`, `Requirements Tracer`) were built up
+  front, before any T4/T5 spec exists. **Still open, deferred
+  deliberately**: whether T4/T5 project types fit `website-workflow.md`'s
+  step model or need a structurally different workflow file; wiring the
+  T4 Management agents and T5 Requirements Tracer/infra agents into
+  whichever workflow(s) result; writing and running the T4/T5 specs
+  themselves. None of the 17 have been validated live yet.
 - **Phase 2 (Cloud Automation) and Phase 3 (Customer Experience)**, per
   `plans/PROJECT-OVERVIEW.md` — the big-picture roadmap beyond local
   testing. Phase 3 specifically (customer handoff/delivery) already has its
