@@ -60,7 +60,7 @@ the same way the aperture-photography run absorbed the contact form's
 email/log-fallback — meaning the 5 agents could sit unbuilt indefinitely
 with no workflow path that could ever reach them. Not yet validated against
 a real run — the two new specs are the first live test of all 5 at once.
-Current spread: **T1: 11, T2: 6, T3: 6, T4: 3, T5: 14.**
+Current spread: **T1: 11, T2: 6, T3: 7, T4: 3, T5: 14.**
 
 **2026-08-24: all 17 remaining T4/T5 agents built** (3 Management + 14 —
 9 Dev Advisors, Dependency Resolver, OS Troubleshooter, Process Manager,
