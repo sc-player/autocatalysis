@@ -1,0 +1,38 @@
+{
+  "project_id": "test-simple-saas-app-basecairn",
+  "project_type": "website",
+  "requirements": {
+    "description": "Basecairn, a simple multi-user project/task tracker SaaS. Unlike every prior tier's single shared admin login, this app has genuine self-service signup: any visitor can create their own account, and every signed-in user gets their own private set of projects and tasks. Deliberately exercises real multi-user data isolation (not just an authenticated/unauthenticated boundary) and a 3-table relational chain (User -> Project -> Task) rather than a single flat resource.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "Features", "CTA", "Footer"] },
+      { "name": "Sign Up", "path": "/signup", "sections": ["SignUpForm"] },
+      { "name": "Log In", "path": "/login", "sections": ["LoginForm"] },
+      { "name": "Dashboard", "path": "/dashboard", "sections": ["Nav", "DashboardSummary", "RecentProjects"] },
+      { "name": "Projects", "path": "/projects", "sections": ["Nav", "ProjectList", "NewProjectForm"] },
+      { "name": "Project Detail", "path": "/projects/[id]", "sections": ["Nav", "ProjectHeader", "TaskList", "NewTaskForm"] },
+      { "name": "Settings", "path": "/settings", "sections": ["Nav", "ProfileForm", "PasswordForm"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "calm, focused, minimal — a daily-use productivity tool, not a marketing showcase. Confident and quiet rather than playful.",
+      "brand_colors": { "primary": "#2B3A55", "accent": "#E0793C" }
+    }
+  },
+  "acceptance_criteria": [
+    "Three real, related tables exist in the database: User (id, email, passwordHash, name, createdAt), Project (id, userId FK to User, name, description, createdAt), Task (id, projectId FK to Project, title, status enum[todo,in_progress,done], dueDate, priority enum[low,medium,high], createdAt)",
+    "Sign Up creates a new User with a securely hashed password (never plaintext, never a reversible encoding) from just email/password/name — this is genuine self-service registration, not an admin provisioning an account. Signing up with an email that's already registered shows a clear error and creates no duplicate/second account",
+    "Sign Up's password field enforces a minimum length of 8 characters both client-side and server-side — a request that bypasses the client and submits a shorter password directly against the API must still be rejected",
+    "Log In accepts email/password; valid credentials create a real session and redirect to /dashboard; invalid credentials show a clear error with no session created",
+    "Every one of /dashboard, /projects, /projects/[id], and /settings independently redirects an unauthenticated visitor to /login — verified by an actual unauthenticated request to each route, not inferred from the nav simply hiding the links",
+    "Dashboard's DashboardSummary shows, computed from the signed-in user's real data (not hardcoded): count of that user's active projects (at least one task not in 'done' status), count of that user's tasks due within the next 7 days across all their projects, and count of that user's completed ('done') tasks",
+    "Dashboard's RecentProjects lists the signed-in user's most recently created or updated projects with a link to each",
+    "Projects page lists only the signed-in user's own projects (never another user's) and supports creating a new project (name + description) and deleting an existing one",
+    "Project Detail page shows that project's own tasks and supports creating, editing, and deleting tasks (title, status, due date, priority), plus editing the project's own name/description",
+    "CROSS-USER DATA ISOLATION (the central new surface this tier tests): with two distinct registered accounts (User A and User B), User B must be unable to view, edit, or delete any of User A's projects or tasks by directly calling the API with a guessed or reused valid project/task ID belonging to User A — every read and mutating API route for both Project and Task must be independently verified against this with two real accounts, not inferred from the UI simply never linking to another user's data",
+    "Settings page lets the signed-in user update their display name, and change their password by providing their current password plus a new one; submitting the wrong current password is rejected with no change applied and a clear error shown",
+    "Every public and authenticated page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the Home page and the Dashboard page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}

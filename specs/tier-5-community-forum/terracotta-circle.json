@@ -1,0 +1,37 @@
+{
+  "project_id": "test-community-forum-terracotta-circle",
+  "project_type": "website",
+  "requirements": {
+    "description": "Terracotta Circle, a houseplant-care Q&A community. Threads are questions; any signed-in member can post an answer (a comment), and -- distinct from every other spec in this tier -- only the original question's author can mark one answer as Accepted, a real per-thread state change that's publicly visible and independently enforced. Deliberately exercises an ownership-gated state mutation on someone else's content, plus search by plant species and a public per-user profile showing their own question/answer history.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "RecentThreads", "Footer"] },
+      { "name": "Sign Up", "path": "/signup", "sections": ["SignUpForm"] },
+      { "name": "Log In", "path": "/login", "sections": ["LoginForm"] },
+      { "name": "Questions", "path": "/questions", "sections": ["Nav", "ThreadList", "SpeciesFilter"] },
+      { "name": "New Question", "path": "/questions/new", "sections": ["Nav", "NewThreadForm"] },
+      { "name": "Question Detail", "path": "/questions/[id]", "sections": ["Nav", "ThreadPost", "AnswerList", "NewAnswerForm"] },
+      { "name": "Search", "path": "/search", "sections": ["Nav", "SearchForm", "SearchResults"] },
+      { "name": "User Profile", "path": "/users/[username]", "sections": ["Nav", "ProfileHeader", "UserQuestionList", "UserAnswerList"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "sun-warmed and calm -- terracotta and leaf-green, plenty of white space, feels like a well-tended greenhouse rather than a generic forum.",
+      "brand_colors": { "primary": "#8C4A2F", "accent": "#4C6B4F" }
+    }
+  },
+  "acceptance_criteria": [
+    "Four related tables exist: User (id, email, passwordHash, username, createdAt), Thread (id, authorId FK to User, title, body, species, acceptedAnswerId FK to Comment nullable, createdAt), Comment (id, threadId FK to Thread, authorId FK to User, body, createdAt) -- comments here are flat answers to the question, not nested to each other, since the accepted-answer mechanic is this spec's own complex-relationship focus instead",
+    "Sign Up is genuine self-service registration (email, password, unique username) with a securely hashed password; a duplicate email or username is rejected with a clear error and no account created",
+    "Any visitor can read Home, Questions, Question Detail, Search, and User Profile pages without a session -- posting a question or answer, or accepting an answer, requires one",
+    "New Question requires an active session and lets the author set a title, body, and the plant species it's about",
+    "Question Detail's AnswerList shows every answer to that question in chronological order; a signed-in user can post a new answer via NewAnswerForm",
+    "ACCEPTED-ANSWER OWNERSHIP GATE (the central new surface this tier tests): only the original question's author can mark one of its answers as the accepted answer, which visibly marks that answer on the page and sets Thread.acceptedAnswerId -- verified directly against the API that a user who is NOT the question's author cannot accept an answer on it, even on their own answer to someone else's question, and that accepting a new answer un-marks any previously accepted one on the same question rather than allowing two simultaneously accepted answers",
+    "A user can edit or delete only their own questions and answers -- verified directly against the API with a second real account attempting to edit/delete the first user's content, which must be rejected",
+    "Questions page's SpeciesFilter narrows the list by plant species; Search finds questions by title/body text match, case-insensitive, and shows the species on each result",
+    "User Profile shows that user's username, every question they've asked, and every answer they've posted (each linking to its question), reachable without a session",
+    "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the Home page and a Question Detail page with an accepted answer",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}

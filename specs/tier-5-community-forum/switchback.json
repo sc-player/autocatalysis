@@ -1,0 +1,37 @@
+{
+  "project_id": "test-community-forum-switchback",
+  "project_type": "website",
+  "requirements": {
+    "description": "Switchback, a trail-running and ultramarathon community forum organized into named boards (Race Reports, Gear, Training) rather than one flat thread list. Deliberately exercises an added relational layer -- Board -> Thread -> Comment, a 3-deep ownership/containment chain -- plus cross-board search and nested comments together.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "BoardList", "RecentThreads", "Footer"] },
+      { "name": "Sign Up", "path": "/signup", "sections": ["SignUpForm"] },
+      { "name": "Log In", "path": "/login", "sections": ["LoginForm"] },
+      { "name": "Board", "path": "/boards/[slug]", "sections": ["Nav", "BoardHeader", "ThreadList"] },
+      { "name": "New Thread", "path": "/boards/[slug]/new", "sections": ["Nav", "NewThreadForm"] },
+      { "name": "Thread Detail", "path": "/threads/[id]", "sections": ["Nav", "ThreadPost", "NestedCommentTree", "NewCommentForm"] },
+      { "name": "Search", "path": "/search", "sections": ["Nav", "SearchForm", "SearchResults"] },
+      { "name": "User Profile", "path": "/users/[username]", "sections": ["Nav", "ProfileHeader", "UserThreadList"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "clean and outdoorsy -- trail-map greens and earth tones, legible in bright daylight (a lot of members will be reading this on a phone at a trailhead), not decorative.",
+      "brand_colors": { "primary": "#1F3D2B", "accent": "#D97B3F" }
+    }
+  },
+  "acceptance_criteria": [
+    "Four related tables exist: User (id, email, passwordHash, username, createdAt), Board (id, slug, name, description) seeded with at least Race Reports, Gear, and Training, Thread (id, boardId FK to Board, authorId FK to User, title, body, createdAt), Comment (id, threadId FK to Thread, authorId FK to User, parentCommentId FK to Comment nullable, body, createdAt)",
+    "Sign Up is genuine self-service registration (email, password, unique username) with a securely hashed password; a duplicate email or username is rejected with a clear error and no account created",
+    "Any visitor can read Home, Board, Thread Detail, Search, and User Profile pages without a session -- creating a thread or comment requires one",
+    "Home's BoardList shows every board with its name/description and links into it; each Board page lists only that board's own threads, newest first, and never a thread that belongs to a different board",
+    "New Thread is scoped to the board it was created from -- a thread created at /boards/race-reports/new must appear on the Race Reports board and nowhere else",
+    "Thread Detail supports nested comments (a reply may target the thread or another comment via parentCommentId) rendered as a real indented tree, at least 2 levels deep",
+    "A user can edit or delete only their own threads and comments -- verified directly against the API with a second real account attempting to edit/delete the first user's content, which must be rejected",
+    "CROSS-BOARD SEARCH (the central new surface this tier tests): the Search page finds threads by title/body text match across every board at once, each result showing which board it belongs to and linking correctly into it",
+    "User Profile shows that user's username and every thread they've authored across every board, newest first, each labeled with its board",
+    "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the Home page and a Board page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}

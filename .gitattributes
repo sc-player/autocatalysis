@@ -4,6 +4,23 @@
 * text=auto
 
 ###############################################################################
+# Force LF for everything under autocatalysis-container/ -- these files get
+# baked into or bind-mounted into a Linux container, and `text=auto` above
+# lets Windows' core.autocrlf convert them to CRLF on checkout. That's
+# silently harmless for Claude reading a .md agent file or Node reading a
+# .js file directly, but fatal for a shell script exec'd via its shebang
+# line inside the Linux container (`#!/usr/bin/env bash\r` -- the kernel
+# reads `bash\r` as the interpreter name, which doesn't exist). Found live
+# 2026-08-25: broke a freshly rebuilt image's claude-run.sh the first time
+# the image was rebuilt from a Windows checkout with this gap -- every
+# other file in container/ had the same CRLF issue, just never triggered a
+# visible failure because nothing else in that tree is shebang-exec'd.
+###############################################################################
+autocatalysis-container/** text eol=lf
+autocatalysis-container/Dockerfile text eol=lf
+*.sh text eol=lf
+
+###############################################################################
 # Set default behavior for command prompt diff.
 #
 # This is need for earlier builds of msysgit that does not have it on by

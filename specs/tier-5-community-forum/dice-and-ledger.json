@@ -1,0 +1,37 @@
+{
+  "project_id": "test-community-forum-dice-and-ledger",
+  "project_type": "website",
+  "requirements": {
+    "description": "Dice & Ledger, a forum for sharing homebrew tabletop RPG content (classes, monsters, one-shot adventures). Beyond threads and nested comments, any signed-in member can bookmark another member's post to their own personal saved list -- a genuine many-to-many relationship between User and Thread, distinct from authorship. Deliberately exercises that join-table relationship alongside search by game system/tag.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "RecentThreads", "Footer"] },
+      { "name": "Sign Up", "path": "/signup", "sections": ["SignUpForm"] },
+      { "name": "Log In", "path": "/login", "sections": ["LoginForm"] },
+      { "name": "Threads", "path": "/threads", "sections": ["Nav", "ThreadList", "SystemFilter"] },
+      { "name": "New Thread", "path": "/threads/new", "sections": ["Nav", "NewThreadForm"] },
+      { "name": "Thread Detail", "path": "/threads/[id]", "sections": ["Nav", "ThreadPost", "SaveButton", "NestedCommentTree", "NewCommentForm"] },
+      { "name": "Search", "path": "/search", "sections": ["Nav", "SearchForm", "SearchResults"] },
+      { "name": "Saved Posts", "path": "/saved", "sections": ["Nav", "SavedThreadList"] },
+      { "name": "User Profile", "path": "/users/[username]", "sections": ["Nav", "ProfileHeader", "UserThreadList"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "tavern-ledger aesthetic -- parchment texture cues without being kitschy, serif headings, feels handwritten and lived-in rather than corporate.",
+      "brand_colors": { "primary": "#2E2418", "accent": "#8A2E2E" }
+    }
+  },
+  "acceptance_criteria": [
+    "Five related tables exist: User (id, email, passwordHash, username, createdAt), Thread (id, authorId FK to User, title, body, gameSystem, tags array or join table, createdAt), Comment (id, threadId FK to Thread, authorId FK to User, parentCommentId FK to Comment nullable, body, createdAt), and a SavedThread join table (userId FK to User, threadId FK to Thread, savedAt) with a uniqueness constraint on (userId, threadId)",
+    "Sign Up is genuine self-service registration (email, password, unique username) with a securely hashed password; a duplicate email or username is rejected with a clear error and no account created",
+    "Any visitor can read Home, Threads, Thread Detail, Search, and User Profile pages without a session -- creating a thread/comment or saving a post requires one",
+    "Thread Detail supports nested comments (a reply may target the thread or another comment via parentCommentId) rendered as a real indented tree, at least 2 levels deep",
+    "SAVE/BOOKMARK RELATIONSHIP (the central new surface this tier tests): a signed-in user can save any thread (including one they didn't author) via Thread Detail's SaveButton, and unsave it; the same thread cannot be saved twice by the same user (a repeated save is a no-op, not a duplicate row); Saved Posts lists exactly that user's own saved threads and nobody else's, verified directly against the API with two real accounts",
+    "A user can edit or delete only their own threads and comments -- verified directly against the API with a second real account attempting to edit/delete the first user's content, which must be rejected",
+    "Threads page's SystemFilter narrows the thread list by game system (e.g. a specific TTRPG system tag); Search finds threads by title/body text match across all systems, each result showing its game system",
+    "User Profile shows that user's username and every thread they've authored, newest first -- it does not need to expose what they've saved (Saved Posts stays private to the signed-in owner, not shown on a public profile)",
+    "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the Home page and the Saved Posts page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}

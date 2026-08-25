@@ -1,0 +1,38 @@
+{
+  "project_id": "test-community-forum-grainline",
+  "project_type": "website",
+  "requirements": {
+    "description": "Grainline, a woodworking hobbyist forum. Any visitor can read; a registered member can start a thread and comment. Deliberately exercises genuinely nested (multi-level) comment threading -- a reply to a reply to a reply must render at the correct indentation and stay correctly attributed to its actual parent, not just its thread -- alongside tag-based browsing across threads.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "RecentThreads", "Footer"] },
+      { "name": "Sign Up", "path": "/signup", "sections": ["SignUpForm"] },
+      { "name": "Log In", "path": "/login", "sections": ["LoginForm"] },
+      { "name": "Threads", "path": "/threads", "sections": ["Nav", "ThreadList", "TagFilter"] },
+      { "name": "New Thread", "path": "/threads/new", "sections": ["Nav", "NewThreadForm"] },
+      { "name": "Thread Detail", "path": "/threads/[id]", "sections": ["Nav", "ThreadPost", "NestedCommentTree", "NewCommentForm"] },
+      { "name": "Tag", "path": "/tags/[tag]", "sections": ["Nav", "ThreadList"] },
+      { "name": "User Profile", "path": "/users/[username]", "sections": ["Nav", "ProfileHeader", "UserThreadList"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "warm workshop feel -- sawdust and honest materials, not glossy. Readable, unfussy, built for long threads.",
+      "brand_colors": { "primary": "#4A3222", "accent": "#C97B3D" }
+    }
+  },
+  "acceptance_criteria": [
+    "Four related tables exist: User (id, email, passwordHash, username, bio, createdAt), Thread (id, authorId FK to User, title, body, tags array or join table, createdAt), Comment (id, threadId FK to Thread, authorId FK to User, parentCommentId FK to Comment, nullable for a top-level comment, body, createdAt)",
+    "Sign Up is genuine self-service registration (email, password, a unique username) with a securely hashed password; a taken username or email shows a clear error with no account created",
+    "Any visitor (signed in or not) can read Home, Threads, Thread Detail, Tag, and User Profile pages -- only creating a thread or comment requires an active session",
+    "New Thread requires an active session (unauthenticated visitors are redirected to /login) and lets the author set a title, body, and one or more tags",
+    "NESTED THREADING (the central new surface this tier tests): a comment can reply either to the thread itself (parentCommentId null) or to another comment (parentCommentId set). Thread Detail renders the full tree at least 3 levels deep with correct visual indentation per depth, and every reply stays correctly attributed to its real parent comment, not just flattened into thread order",
+    "A signed-in user can post a top-level comment or a reply to any existing comment directly from Thread Detail without leaving the page",
+    "A user can edit or delete only their own threads and comments (verified directly against the API: a second real user account attempting to edit or delete the first user's thread or comment must be rejected, not merely hidden from that action in the UI)",
+    "Tag page lists every thread carrying that tag, newest first; Threads page's TagFilter lets a visitor narrow the full thread list by one or more tags",
+    "User Profile shows that user's username, bio, and every thread they've authored, newest first; it is reachable by any visitor without a session",
+    "A search input (part of ThreadList's or Nav's own scope) finds threads by title/body text match, case-insensitive",
+    "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths -- deeply nested comments must not overflow or become unreadable at 375px",
+    "Lighthouse performance and accessibility scores are both above 90 on the Home page and a Thread Detail page with at least 3 levels of nested comments",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}

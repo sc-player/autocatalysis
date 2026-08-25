@@ -1,0 +1,37 @@
+{
+  "project_id": "test-community-forum-patchbay-collective",
+  "project_type": "website",
+  "requirements": {
+    "description": "Patchbay Collective, a forum for vintage synthesizer and electronic-gear enthusiasts. Beyond the standard thread/comment model, every member maintains their own public gear list (a real relational table, not a bio text field) shown on their profile, and search spans both discussion threads and gear listings at once. Deliberately exercises a second first-class resource (Gear) owned per-user alongside the forum content itself.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "RecentThreads", "Footer"] },
+      { "name": "Sign Up", "path": "/signup", "sections": ["SignUpForm"] },
+      { "name": "Log In", "path": "/login", "sections": ["LoginForm"] },
+      { "name": "Threads", "path": "/threads", "sections": ["Nav", "ThreadList"] },
+      { "name": "New Thread", "path": "/threads/new", "sections": ["Nav", "NewThreadForm"] },
+      { "name": "Thread Detail", "path": "/threads/[id]", "sections": ["Nav", "ThreadPost", "NestedCommentTree", "NewCommentForm"] },
+      { "name": "Search", "path": "/search", "sections": ["Nav", "SearchForm", "SearchResults"] },
+      { "name": "User Profile", "path": "/users/[username]", "sections": ["Nav", "ProfileHeader", "GearList", "UserThreadList"] },
+      { "name": "My Gear", "path": "/settings/gear", "sections": ["Nav", "GearManager"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "moody analog-hardware aesthetic -- dark backgrounds, warm LED-orange accents, monospace touches. Feels like a well-loved studio, not a storefront.",
+      "brand_colors": { "primary": "#181818", "accent": "#FF8A3D" }
+    }
+  },
+  "acceptance_criteria": [
+    "Five related tables exist: User (id, email, passwordHash, username, bio, createdAt), Thread (id, authorId FK to User, title, body, createdAt), Comment (id, threadId FK to Thread, authorId FK to User, parentCommentId FK to Comment nullable, body, createdAt), GearItem (id, ownerId FK to User, name, manufacturer, category, notes, createdAt)",
+    "Sign Up is genuine self-service registration (email, password, unique username) with a securely hashed password; a duplicate email or username is rejected with a clear error and no account created",
+    "Any visitor can read Home, Threads, Thread Detail, Search, and User Profile pages without a session -- creating a thread/comment or managing gear requires one",
+    "Thread Detail supports nested comments (a reply may target the thread or another comment via parentCommentId) rendered as a real indented tree, at least 2 levels deep",
+    "My Gear lets a signed-in user add, edit, and delete entries in their own GearItem list (name, manufacturer, category, notes) -- a user can never modify another user's gear entries, verified directly against the API with a second real account and a guessed/reused GearItem id belonging to the first user",
+    "User Profile's GearList publicly shows that user's gear list (read-only to visitors) alongside their thread history -- reachable without a session",
+    "SEARCH ACROSS TWO RESOURCE TYPES (the central new surface this tier tests): the Search page's SearchForm returns matches from both Thread (title/body) and GearItem (name/manufacturer) in one result set, each result clearly labeled by type and linking to the right place (a thread or a user's profile)",
+    "A user can edit or delete only their own threads and comments, independently verified against the API the same way as gear ownership above",
+    "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the Home page and the Search page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+  ],
+  "customer_info": null
+}
