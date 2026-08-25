@@ -152,12 +152,43 @@ against real data, not synthetic:
   `container/agents`/`container/workflows` — **needs an image rebuild**
   before Reporting can actually call it).
 
-**Still not validated live in a real workflow run** — the script itself was
-validated by hand against three real past runs' archived data (the best
-available substitute, since no T4/T5 spec has been written yet), but
-Reporting has never actually invoked it as part of a live agent execution.
-Next real step: write the T4/T5 specs and run them (this also gives a
-first live test of every T4/T5 agent, not just Reporting).
+**2026-08-25: validated live — T4 fully complete, first real end-to-end run
+of the whole 21-step workflow.** `specs/tier-4-simple-saas-app/basecairn.json`
+ran via `run-full-workflow.sh`, deployed, and was independently verified
+live in production (a real signup through the deployed app reaching
+`/dashboard` with real session/data, not just an HTTP 200 check). Full
+account: `../autocatalysis-runs/run-2026-08-25_111227-tier4-basecairn-SUCCESS/REPORT.md`.
+All 14 acceptance criteria traced and met. Six real bugs found and fixed
+live along the way (a NextAuth redirect-chain gap, a mobile nav overlap,
+two WCAG contrast failures, a `typescript@^7.0.2` version-resolution
+crash, and — caught only by Requirements Tracer's first-ever live run —
+`/spec-input`'s unwrapped `<pre>` overflowing to 4887px at every
+breakpoint, plus the same underlying flex-wrap defect class in three other
+components once Requirements Tracer went looking). Requirements Tracer,
+Reporting, and `compute-agent-report.js` are all now live-validated, not
+just built: Reporting correctly disclosed both of the cost-attribution
+script's known limitations (the resumed-run cost undercount, the ~27%
+per-row discrepancy) in its own output exactly as designed, rather than
+presenting either as more precise than it is.
+
+**A real gap this run surfaced and worked around, not yet fixed
+structurally**: the `.env` used for this run (copied from the main
+checkout) had no `NEON_API_KEY`/`NEON_PROJECT_ID` — those credentials
+existed for the Aug 24 T3 runs (confirmed: both provisioned real isolated
+Neon branches) but never made it back into the main checkout's `.env`,
+almost certainly because they were added to a since-cleaned-up worktree's
+own copy instead. `.env` is gitignored and per-checkout by design, so this
+will recur for the next fresh worktree unless something durable changes —
+worth a decision (a documented central secrets location, a setup script,
+or just discipline about updating the main checkout's `.env` before
+cleaning up a worktree) rather than rediscovering this each time. The run
+itself recovered cleanly: Backend Developer built and fully validated
+against a local `embedded-postgres` instance rather than blocking, and
+once the user added the credentials mid-run, the session resumed via
+`claude --resume` (a manual invocation — this was a deliberate
+`requestEscalation` stop, not a 429, so `run_full_workflow_resumable`'s
+auto-resume loop doesn't apply; see its own file for that boundary) and
+completed successfully.
 
 | Category (planned)     |                            |                               |                             |                            |                          |                        |                          |                   |                        |
 |------------------------|----------------------------|-------------------------------|-----------------------------|----------------------------|--------------------------|------------------------|--------------------------|-------------------|------------------------|

@@ -221,13 +221,22 @@ may turn out not worth doing on review.
   when that work actually starts; whether a separate external MCP proxy
   service is needed at all vs. the in-container server calling a
   project-tracking API directly (leaning toward the latter for simplicity).
-- **Test project specs #4 (Simple SaaS App) and #5 (Community/Forum)** —
-  T1/T2/T3 all have specs now; #4/#5 remain entirely unwritten, per the
-  original `testing-plan.md` roadmap. **The only remaining step** before a
-  T4/T5 run — all 41 planned agents are built and wired into
-  `website-workflow.md` (2026-08-24; see `IMPLEMENTATION-STATUS.md`), so
-  writing these specs and running them is what's actually left, not
-  further agent/workflow work.
+- **Test project spec #5 (Community/Forum)** — 5 variants written
+  (2026-08-25, `specs/tier-5-community-forum/`) but none run yet. T4
+  (Simple SaaS App) is done: `basecairn.json` ran full end-to-end
+  (2026-08-25), deployed, and was verified live in production — see
+  `IMPLEMENTATION-STATUS.md`.
+- **`.env` has no durable central home, and this already caused a real
+  gap (2026-08-25).** `NEON_API_KEY`/`NEON_PROJECT_ID` existed for the Aug
+  24 T3 runs but were gone from the main checkout's `.env` by the time the
+  T4 run needed them — almost certainly added to a since-cleaned-up
+  worktree's own copy and never propagated back. `.env` is gitignored and
+  per-checkout by design (correctly, for a secrets file), but nothing
+  currently keeps the main checkout's copy authoritative/current as
+  worktrees come and go. Worth a decision before this recurs a third time:
+  a documented "always add new credentials to the main checkout's `.env`
+  first, then copy into a worktree" discipline, a small setup script that
+  copies from a fixed host-local location, or something else.
 - **Phase 2 (Cloud Automation) and Phase 3 (Customer Experience)**, per
   `plans/PROJECT-OVERVIEW.md` — the big-picture roadmap beyond local
   testing. Phase 3 specifically (customer handoff/delivery) already has its
