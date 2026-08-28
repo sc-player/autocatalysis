@@ -1,6 +1,6 @@
 # Implementation Status — Autocatalysis
 
-**Last updated:** 2026-08-22
+**Last updated:** 2026-08-25
 
 This tracks what's actually been built in `autocatalysis-container/`, so it's
 obvious what's real vs. still to do.
