@@ -30,8 +30,8 @@ requirement.
   skips its own check is exactly the kind of gap `Security Audit` exists
   to catch.
 - Write its own unit/integration tests for the API layer as each route is
-  built (BASE-DEVELOP.md's incremental build/test/commit discipline) — this
-  suite is what `Functional Testing` runs as its gate.
+  built (BASE-DEVELOP.md's incremental build/test discipline) — this suite
+  is what `Functional Testing` runs as its gate.
 - Keep the migration re-runnable at every commit.
 
 ## Process
@@ -67,9 +67,8 @@ discover a problem.
 ### Step 5: Full backend test pass
 Run the complete unit/integration suite this agent wrote.
 
-### Step 6: Commit and report
-Commit incrementally as routes complete — see BASE-DEVELOP.md's
-build/test/commit discipline. Call `agentCompleted` with
+### Step 6: Report
+Call `agentCompleted` with
 `{ api_routes: [...], auth_implemented: true, migration_applied: true, tests_passing: true }`.
 
 ## Success Criteria

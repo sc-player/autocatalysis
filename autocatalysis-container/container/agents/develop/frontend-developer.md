@@ -55,9 +55,8 @@ waiting until everything is built to find out something's wrong.
 ### Step 4: Full test pass + build
 Run `npm run build` and the full `npx playwright test` suite.
 
-### Step 5: Commit and report
-Commit incrementally as components complete — see BASE-DEVELOP.md's
-build/test/commit discipline. Call `agentCompleted` with
+### Step 5: Report
+Call `agentCompleted` with
 `{ components: [...], tests_passing: true, build_successful: true }`.
 
 ## Success Criteria

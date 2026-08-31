@@ -820,6 +820,98 @@ anything structurally different (mobile/desktop, brownfield). Also
 unverified: whether judging all 21 agents instead of 7 candidates
 materially changes Workflow Planner's own turn/cost footprint at scale.
 
+## Incremental-commit discipline wasn't happening — every dev-agent step was one giant commit (2026-08-31)
+
+Noticed live during the `dice-and-ledger` T5 run: `backend-developer`'s
+entire step (Next.js scaffold, Prisma migration, NextAuth auth + middleware
+boundary, and all 8 CRUD routes across 4 resources) landed as a single
+commit. Checked whether this was specific to this run by pulling the git
+history out of every archived run with a backend/frontend-developer step
+(`grainline`, `patchbay-collective`, `basecairn`, `marlowe-finch`,
+`salt-and-ember`, `aldercrest`) — all 6 showed the identical pattern:
+`backend-developer` and `frontend-developer` each produced essentially one
+commit for their entire step (occasionally 2-4, still bundling multiple
+routes/pages per commit, never the "one route/one component at a time"
+`BASE-DEVELOP.md` already asked for). This predates every change made
+2026-08-31 — `aldercrest` and `marlowe-finch` ran under the old inline
+per-agent commit instructions (before `BASE-DEVELOP.md` existed), same
+result.
+
+Root cause: structural, not wording. Every dev-agent file had exactly one
+numbered Process step that mentions `git_commit` (`backend-developer.md`
+Step 6, `frontend-developer.md` Step 5), positioned after the entire
+per-item build loop, titled "Commit and report." A numbered step read in
+sequence reads as "do this once, here," regardless of the word
+"incrementally" in that same step's body text — the structural position
+wins over the adjacent prose. Fix: moved the `git_commit` call into each
+per-item step itself (`backend-developer.md` Steps 2/3/4 — migration, auth,
+each CRUD route; `frontend-developer.md` Steps 2/3 — scaffold, each
+component), immediately after that piece is built and tested. The old
+final step is now "Report" (not "Commit and report") and explicitly says
+everything should already be committed by the time it runs.
+`BASE-DEVELOP.md`'s shared discipline section now documents this finding
+directly so a future develop-category agent isn't written with the same
+trailing-commit-step shape. Not yet re-verified live — the next T5 run
+(`switchback` or `terracotta-circle`) is the first real test of whether the
+structural fix actually produces incremental commits, not just a better
+worded instruction that fails the same way.
+
+## Commit discipline rebuilt as a universal work-cycle, not a rule stated anywhere per-agent (2026-08-31)
+
+Second iteration on the same day, superseding the entry directly below.
+That first consolidation (moving the rule into `BASE-AGENT.md`'s
+Conventions, keeping a bare `git_commit` cue inline in each
+backend-developer/frontend-developer loop step) was itself replaced before
+ever being tested live. Checked the actual git history first:
+`backend-developer.md`'s *original* text, present since the file's
+creation, already said "Commit incrementally as routes complete (not one
+giant commit at the end)" — as explicit a warning as prose gets — and it
+still failed identically across all 6 archived runs. The `BASE-DEVELOP.md`
+consolidation restated the same rule differently; `dice-and-ledger`
+(2026-08-31) ran under it and produced the identical one-giant-commit
+result, live-confirmed the same day. Two different wordings, same
+structural failure both times: a numbered step whose sole job is "commit,"
+positioned last, gets treated as the commit point regardless of what its
+own sentence says.
+
+Rather than try a third wording, `BASE-AGENT.md` now has a new top-level
+section, "The Universal Work Cycle," defining the generic shape every
+agent's Process implicitly follows (start → determine work → do one unit
+→ commit it → repeat → report) and stating directly that no agent's
+Process should ever have a step whose sole content is "commit and
+report" — commit is part of whichever step (or loop iteration) produced
+something real, not a step of its own. `backend-developer.md` and
+`frontend-developer.md` were stripped back to pure content in every Step —
+zero mentions of `git_commit`/"commit" anywhere in either file's Process
+section now; the generic cycle in `BASE-AGENT.md` is the only place commit
+timing is described, for every agent, not just these two. `BASE-DEVELOP.md`
+updated to point there instead of restating anything.
+
+Not yet verified live — this is now the third wording tried for the same
+underlying rule (after the original per-agent text and the `BASE-DEVELOP.md`
+version, both of which failed), but the first one built on a genuinely
+different structural premise rather than just better phrasing. The next T5
+run (`switchback` or `terracotta-circle`) is the real test.
+
+## Commit discipline consolidated into BASE-AGENT.md, not left as a Develop-only rule (2026-08-31)
+
+Follow-up to the entry above. The commit-discipline paragraph just added to
+`BASE-DEVELOP.md` was itself judged to be the wrong home for it — the
+underlying rule ("commit each unit of work as it completes, never in a
+trailing step") isn't actually Develop-specific, it's how every agent that
+commits at all should behave, and having it live in one category's base
+file invited a second, differently-worded copy to accumulate in another
+category's base file later. Moved it to `BASE-AGENT.md`'s existing
+"Commit style" Conventions bullet (previously a thin, unenforced one-liner
+whose own example — `frontend-developer: build Hero, Features, CTA
+components` — quietly modeled the same bundling this whole investigation
+was about) and replaced it with the full rule plus the structural finding.
+`BASE-DEVELOP.md` now just points there. `backend-developer.md` and
+`frontend-developer.md` keep the mechanical `git_commit` call inline in
+each per-item step (Steps 2/3/4 and 2/3 respectively) — that placement
+isn't optional discipline text, it's the actual fix — but no longer repeat
+the rationale, which now lives in one place.
+
 ## `git_commit` now logs to the session stream (2026-08-30)
 
 It was the one state-changing MCP tool that never called `appendLog`

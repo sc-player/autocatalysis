@@ -19,22 +19,24 @@ directly rather than deferring to this one.
 
 ---
 
-## Build, test, and commit incrementally — not everything-then-test-everything
+## Build and test in small increments — not everything-then-test-everything
 
 Write and verify in small increments as you go (one component, one API
 route, one migration step at a time), not the whole feature followed by one
-big test/commit pass at the end. Run the relevant subset of tests
-immediately after each piece completes, rather than waiting until
-everything is built to find out something's wrong — a failure caught
-against the one piece that just changed is far cheaper to diagnose than the
-same failure discovered later against a much larger diff, and it's the
-difference between "which of these 12 things I just built broke this" and
-"this one thing I just built broke this." Commit as each piece completes,
-not in one commit at the very end — every commit should leave the app in a
-genuinely buildable state, not a half-finished one. This was previously
-stated near-identically in `frontend-developer.md` (Step 5) and
-`backend-developer.md` (Step 6/Responsibilities, which explicitly
-cross-referenced Frontend Developer's own version) — now stated once, here.
+big test pass at the end. Run the relevant subset of tests immediately after
+each piece completes, rather than waiting until everything is built to find
+out something's wrong — a failure caught against the one piece that just
+changed is far cheaper to diagnose than the same failure discovered later
+against a much larger diff, and it's the difference between "which of these
+12 things I just built broke this" and "this one thing I just built broke
+this."
+
+Commit each piece too — but that's no longer stated here specifically, or
+in any individual Develop agent's own Process section. `BASE-AGENT.md`'s
+"The Universal Work Cycle" now owns commit timing for every agent, not a
+Develop-only variant and not something restated per file — see that
+section for the full rationale (2026-08-31, moved after confirming two
+different per-category wordings here weren't actually being followed).
 
 ## Missing dependency: hard blocker vs. honest log-fallback
 

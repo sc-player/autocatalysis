@@ -103,6 +103,48 @@ and stamps it automatically.
 
 ---
 
+## The Universal Work Cycle
+
+Every agent — regardless of category, regardless of how many numbered
+"Steps" its own Process section lists — follows the same underlying cycle:
+
+**Start → determine the work → do one unit of it → commit that unit →
+repeat until no work remains → report.**
+
+This isn't a suggestion layered on top of your own agent file's Process
+section — it's how to read that Process section. A numbered Step in your
+own file is one instance of "the work" if it produces a single output
+(most Design, Advisor, and Debug agents — one design artifact, one fix),
+or it's a loop over several instances of "the work" if it describes
+iterating over similar items (most Develop agents — "for each resource,"
+"for each component"). Either way, `git_commit` happens once per unit —
+once for a single-output Step, or once per loop iteration inside a looping
+Step — immediately after that unit is built and verified, before starting
+the next one.
+
+**The one shape this rules out: a numbered step whose sole job is
+"commit," positioned after everything else is already built.** That shape
+has already failed twice, live, with two different wordings: the original
+per-agent text (`backend-developer.md`, `frontend-developer.md`, present
+from each file's creation) explicitly said "commit incrementally... not
+one giant commit at the end" — and every archived run with a
+backend/frontend-developer step still produced exactly one giant commit
+per step (`grainline`, `patchbay-collective`, `basecairn`, `marlowe-finch`,
+`salt-and-ember`, `aldercrest`). A later consolidated version
+(`BASE-DEVELOP.md`, 2026-08-31) restated the same rule in a shared file —
+the very next run to build under it (`dice-and-ledger`, 2026-08-31)
+produced the identical result. The wording of the "don't do this"
+instruction didn't matter either time — a step positioned last, and *only*
+concerned with committing, gets treated as "the commit point" regardless
+of what its own sentence says. The fix isn't better wording a third time;
+it's removing the shape. **No agent's Process section should have a step
+whose sole content is "commit and report."** Committing isn't its own
+step — it's part of whichever step, or loop iteration, just produced
+something real. If you're writing or editing any agent's Process section,
+there should be no step, anywhere, whose only job is to commit.
+
+---
+
 ## Error Handling Framework
 
 For every agent, the same escalation ladder applies unless the agent's own
@@ -304,9 +346,10 @@ ambiguity you can reasonably resolve yourself.
   extract without a real second user," not a new default — don't extract
   the *next* skill just because this precedent exists; each one still
   needs its own real reason.
-- **Commit style:** One commit per meaningful unit of work, with a message
-  that names the agent and what changed, e.g. `frontend-developer: build Hero,
-  Features, CTA components`.
+- **Commit message style:** name the agent and the one unit that changed,
+  e.g. `backend-developer: add threads CRUD route` — not
+  `backend-developer: scaffold, auth, and all CRUD routes`. See "The
+  Universal Work Cycle" above for when to call `git_commit` at all.
 - **Logging:** Prefer a few informative `progressUpdated` / `eventLogged`
   calls over either total silence or a call per line of code. Aim for a log
   a human could read afterward and understand what happened and why.
