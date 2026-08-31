@@ -173,8 +173,33 @@ may turn out not worth doing on review.
   save/bookmark join table), `terracotta-circle.json` (ownership-gated
   state mutation) are written but have never been run. The next one is
   Workflow Planner's second live test, exercising the 2026-08-30 full-roster
-  generalization (see `CHANGELOG.md`) for the first time — check Neon
-  branch quota first (7/10 used as of 2026-08-30).
+  generalization (see `CHANGELOG.md`) for the first time — Neon branch
+  quota re-checked 2026-08-31, still 7/10 used (`production`, `template`,
+  `basecairn`, `grainline`, `marlowe-finch`, `salt-and-ember`,
+  `patchbay-collective`), 3 free, unchanged since last check.
+  **Pre-run checks done 2026-08-31, no container needed:**
+  - Manually traced the new full-roster judgment against
+    `patchbay-collective.json`'s actual spec (the only spec with known-good
+    live results) — reproduces the exact same 19-included/2-excluded
+    outcome (`image-curator` and `integration-developer` excluded) the real
+    run produced. First confirmation this design doesn't silently change
+    the answer for a spec already proven correct.
+  - That trace caught a real gap: `image-curator.md`'s own "When Called"
+    stated no trigger condition at all (the exclusion logic only lived
+    internally in its Step 2) — traced the cause to `website-workflow.md`
+    (deleted 2026-08-30) having carried this exact trigger text at the
+    workflow-file level, never migrated into `image-curator.md` itself
+    during the roster generalization. Fixed — without it, Workflow Planner
+    had no documented reason to exclude Image Curator for a future
+    image-light spec (harmless in practice, since Step 2 already
+    self-no-ops, but the reasoning was undocumented).
+  - `.env` in the checkout that will run this has all 6 needed keys
+    (`CLAUDE_AUTH_TOKEN`, `GITHUB_TOKEN`, `NEON_API_KEY`, `NEON_PROJECT_ID`,
+    `PEXELS_TOKEN`, `VERCEL_TOKEN`) — no `UNSPLASH_TOKEN` needed anymore.
+  - No image rebuild needed — nothing under `container/bin/` changed
+    functionally today; `docker-compose.yml`'s new `/skills` mount takes
+    effect on the next `docker compose run`, no rebuild required for a
+    volume mount.
 - **Project Manager correctly *skipping* Image Curator is still
   unexercised.** Every real spec run so far has had real image needs. A
   text-only spec would be the next test of that specific skip path.

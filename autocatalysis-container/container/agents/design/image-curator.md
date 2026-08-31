@@ -6,7 +6,18 @@ See BASE-AGENT.md and BASE-DESIGN.md for common instructions and MCP tool usage.
 Source real photography for every image need in the spec — hero/background images, galleries, team/about photos, anything else — via stock photo APIs. Hand off an image manifest (paths, alt text, licensing/attribution) alongside Visual Designer's design tokens, so Test Writer and Frontend Developer reference real asset paths from the start instead of swapping placeholders in later.
 
 ## When Called
-After Visual Designer succeeds, before Test Writer starts.
+Candidate, after Visual Designer succeeds, before Test Writer starts.
+Trigger condition: the spec describes at least one genuine image need (a
+`Gallery` section, a `Hero` with a background photo, an `About`/team
+section, anything the spec's `description` or `design_preferences`
+implies is image-driven) — a text/CSS-only spec doesn't qualify. This was
+previously undocumented at the Workflow-Planner-decision level (only
+enforced internally, via Step 2's own skip-to-empty-manifest logic) — a
+real gap, since Workflow Planner's own skill instructs it to read each
+roster agent's own file for its trigger condition and had nothing explicit
+to judge here before this fix (2026-08-31). Practically unchanged either
+way: every real run so far has had genuine image needs, so this agent has
+always run regardless.
 
 ## Responsibilities
 - Read every page/section in the spec and identify which ones genuinely need
