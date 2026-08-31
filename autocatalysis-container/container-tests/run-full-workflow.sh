@@ -41,6 +41,7 @@ set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 
 ensure_mcp_deps
+ensure_env_file
 
 export AGENT_PROMPT="Read /workflows/WORKFLOW.md and execute it end to end for the project at /workspace/.spec.json. Play each agent role in sequence per its own definition in /agents/, following BASE-AGENT.md's shared framework and the workflow's own Prerequisites and error handling. Proceed autonomously through the full sequence without stopping for confirmation, until the project is complete or requestEscalation is genuinely needed."
 

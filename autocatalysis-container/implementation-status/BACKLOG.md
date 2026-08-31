@@ -194,27 +194,21 @@ may turn out not worth doing on review.
 
 ## Documentation health
 
-- **28 of 46 `container/agents/**/*.md` files have CRLF line endings in
-  this working tree, despite `.gitattributes` pinning `eol=lf` for
-  everything under `autocatalysis-container/` (found 2026-08-31, while
-  writing `BASE-ADVISOR.md` — a multi-line `perl` regex silently failed to
-  match because of this).** The git blobs themselves are stored correctly
-  as LF (confirmed via `git show`) — this is a working-tree-only artifact:
-  the `eol=lf` attribute was added 2026-08-25, but git only re-applies line
-  ending conversion when it *writes* a file to the working tree (checkout,
-  merge), not retroactively when `.gitattributes` changes. Any file
-  checked out before that date, on a machine with `core.autocrlf=true`
-  (true here), keeps its CRLF until something touches it. Low real risk —
-  the original incident this attribute exists to prevent was a shebang
-  line breaking inside the Linux container (`.sh` files only, and none of
-  those have CRLF), and Claude/Node reading a `.md`/`.js` file with CRLF is
-  silently harmless per `.gitattributes`'s own comment — but it did cause
-  real friction (the failed regex above) and is inconsistent with the
-  stated policy. Fix: `git add --renormalize .` from a clean working tree,
-  review the resulting diff (should be line-ending-only across the 28
-  files, no content changes), then commit. Not done here — touches many
-  files as a pure mechanical diff, flagged for a deliberate pass rather
-  than folded into this session's content changes.
+- **28 of 46 `container/agents/**/*.md` files had CRLF line endings in
+  the working tree — resolved 2026-08-31 via `git add --renormalize .`,
+  committed alongside that session's content changes.** Root cause: the
+  `eol=lf` attribute was added 2026-08-25, but git only re-applies line
+  ending conversion when it *writes* a file (checkout, merge), not
+  retroactively when `.gitattributes` changes — any file checked out
+  before that date, on a machine with `core.autocrlf=true` (true here),
+  kept its CRLF until something touched it. The committed blobs are now
+  confirmed clean LF. One residual, harmless quirk: some local working-tree
+  files still show CRLF bytes on disk even after `git checkout -- .`, since
+  git's checkout optimization skips rewriting a file it judges unchanged
+  after filtering — cosmetic only, doesn't affect the repo, other clones,
+  or CI. If this specific class of friction (a raw multi-line regex/`perl`
+  script silently failing to match) recurs, check for this before assuming
+  the regex itself is wrong.
 - **This file (`BACKLOG.md`) needs the discipline stated at the top
   actually followed** — add on defer, delete on resolve. Easy to let it
   silently go stale, which is exactly why `IMPLEMENTATION-STATUS.md` got
@@ -222,21 +216,22 @@ may turn out not worth doing on review.
   (2026-08-30) — periodically re-read this file end to end and delete
   anything a later `CHANGELOG.md` entry has already resolved, rather than
   letting resolved items accumulate.
-- **`workspace/.claude-usage.json` can get silently overwritten by an
-  unrelated `docker compose run` targeting the same bind-mounted
-  `/workspace`, discovered writing marlowe-finch's `REPORT.md`
-  (2026-08-24).** Its final cost/turn numbers (20 turns, 77s) don't match
-  the real ~87-minute run reconstructable from `.session-log.jsonl` —
-  something else must have written to the same path afterward, before
-  archival. `.session-log.jsonl` wasn't affected (each MCP tool call
-  appends directly, no truncating open/write), so the *narrative* stayed
-  recoverable and the report got written from that instead, but the
-  cost/cache-ratio data for that run is genuinely gone. Nothing currently
-  protects `.claude-usage.json` specifically — worth either a note-to-self
-  discipline (never point a scratch/verification `docker compose run` at
-  the live bind-mounted `/workspace` while a real run's data still needs
-  archiving) or a structural fix (e.g. per-run-scoped filenames instead of
-  one fixed path reused across every invocation).
+- **`workspace/.claude-usage.json` overwrite protection — fixed
+  2026-08-31.** Root incident: it got silently overwritten by an unrelated
+  `docker compose run` targeting the same bind-mounted `/workspace`,
+  discovered writing marlowe-finch's `REPORT.md` (2026-08-24) — the run's
+  real cost/cache-ratio data was genuinely lost, though
+  `.session-log.jsonl`'s narrative survived (append-only, not subject to
+  the same overwrite risk). Fix: `run_claude`/`run_full_workflow_resumable`
+  (`container-tests/lib/common.sh`) now copy `.claude-usage.json` to a
+  timestamped, uniquely-named snapshot immediately after each run
+  completes, still inside that same container session, before anything
+  else gets a chance to touch the same fixed filename.
+  `reset-workspace.sh` needed no changes (it already archives everything in
+  `workspace/`). `reporting.md` still reads the fixed filename by default,
+  but its Error Handling now checks for a timestamped snapshot first before
+  falling back to reconstructing from `.session-log.jsonl` alone. **Not
+  yet exercised live** — no run has hit this path since the fix landed.
 
 ## Longer-term / strategic (from original planning docs)
 
@@ -269,15 +264,18 @@ may turn out not worth doing on review.
     less-optional advisor consultation aren't mutually exclusive — an
     advisor's standing knowledge *is* effectively a best-practices doc,
     just invoked live instead of read directly.
-  - **Granularity** — one universal doc, one per agent category (this
-    would live naturally alongside the still-unbuilt `BASE-DEVELOP.md`
-    above), or one per stack/framework (Next.js-specific hygiene looks
+  - **Granularity** — one universal doc, one per agent category (the
+    5 category `BASE-*.md` files built 2026-08-31 — `BASE-DEVELOP.md`,
+    `BASE-ADVISOR.md`, `BASE-DEBUG.md`, `BASE-DESIGN.md`,
+    `BASE-DEPLOYMENT.md` — are a natural home for this if it goes this
+    route), or one per stack/framework (Next.js-specific hygiene looks
     different from a hypothetical future non-Next.js target)?
-  - **Relates to, but isn't the same as, the "Skills vs Agents" item
-    below** — that's about reusable *operations* (git/GitHub/npm
-    procedures agents call like functions); this is about reusable
-    *standards* (durable knowledge agents build against). Worth deciding
-    both together rather than in isolation, since they're both really
+  - **Relates to, but isn't the same as, the "Skills vs Agents" concept
+    built 2026-08-31 (`container/skills/`)** — that's reusable
+    *operations* (a callable procedure, e.g. `neon-branch-provisioning`);
+    this is reusable *standards* (durable knowledge agents build against,
+    not something with steps to follow). Worth deciding this one with that
+    precedent in mind rather than in isolation, since they're both really
     "how does shared knowledge get structured across agents" questions.
 - **`--model` tiering per workflow step**, instead of the current
   single-model monolithic session. Evidence so far (cache-read ratios of
@@ -296,17 +294,22 @@ may turn out not worth doing on review.
   work actually starts; whether a separate external MCP proxy service is
   needed at all vs. the in-container server calling a project-tracking API
   directly (leaning toward the latter for simplicity).
-- **`.env` has no durable central home, and this already caused a real
-  gap (2026-08-25).** `NEON_API_KEY`/`NEON_PROJECT_ID` existed for the Aug
-  24 T3 runs but were gone from the main checkout's `.env` by the time the
-  T4 run needed them — almost certainly added to a since-cleaned-up
-  worktree's own copy and never propagated back. `.env` is gitignored and
-  per-checkout by design (correctly, for a secrets file), but nothing
-  currently keeps the main checkout's copy authoritative/current as
-  worktrees come and go. Worth a decision before this recurs again: a
-  documented "always add new credentials to the main checkout's `.env`
-  first, then copy into a worktree" discipline, a small setup script that
-  copies from a fixed host-local location, or something else.
+- **`.env` fresh-worktree gap — half-fixed 2026-08-31.** New
+  `ensure_env_file()` in `container-tests/lib/common.sh`, called from both
+  launcher scripts alongside the existing `ensure_mcp_deps()` (same
+  pattern, not a new script) — if the current checkout has no `.env` at
+  all, copies it from the main checkout (resolved via the same
+  `git rev-parse --git-common-dir` trick `reset-workspace.sh` already
+  uses). Leaves an existing `.env` alone rather than overwriting it, even
+  if it's missing a key the main checkout has since gained. **This only
+  closes the "fresh worktree has no `.env` at all" half of the original
+  gap.** The other half — the actual root cause of the T4 incident
+  (2026-08-25): a credential added to a worktree's `.env` never
+  propagating back to the main checkout before that worktree was cleaned
+  up — is still a discipline this doesn't automate; a script can't know a
+  human just added a credential somewhere. Still worth remembering: add a
+  new credential to the *main* checkout's `.env` first, then let it flow
+  out to new worktrees from there.
 - **Phase 2 (Cloud Automation) and Phase 3 (Customer Experience)**, per
   `plans/PROJECT-OVERVIEW.md` — the big-picture roadmap beyond local
   testing. Phase 3 specifically (customer handoff/delivery) already has its
@@ -319,14 +322,60 @@ may turn out not worth doing on review.
 
 ## From original planning docs (plans/step-1, plans/step-2)
 
-- **"Skills vs Agents" concept, apparently abandoned without a decision.**
-  `plans/step-1/agent-library-spec.md` describes reusable named operations
-  (git operations, GitHub operations, npm operations) that agents would
-  reference like functions, documented separately from full agent files.
-  No "skills" directory or reference exists anywhere in the current agent
-  architecture — it was never implemented, but also never explicitly
-  dropped. Worth a deliberate keep-or-drop call rather than it just quietly
-  never happening.
+- **"Skills vs Agents" concept — built 2026-08-31.** New
+  `container/skills/` directory (mounted at `/skills`, `--add-dir /skills`
+  added to both launcher scripts in `container-tests/lib/common.sh`), one
+  markdown file per skill (Purpose/Parameters/Procedure/Output/Error
+  Handling), referenced by an agent's own new "## Skills Used" section
+  (parallel to "## MCP Tools Used") — documented as a convention in
+  `BASE-AGENT.md`. 5 built, none with a real second caller yet — each
+  justified differently, not a blanket "extract everything":
+  - `neon-branch-provisioning` (from `deployment-planner.md` Step 4a)
+  - `vercel-project-linking` and `vercel-env-var-push` (from
+    `deployment-executor.md` Steps 2-3)
+  - `vercel-deployment-status-check` (from `deployment-validator.md`'s
+    entire Process) — deliberately platform-named rather than generic,
+    reserving the extension point for a future `<platform>-deployment-
+    status-check.md` sibling per the "Deployment verification is
+    Vercel-specific" item below, without speculatively building that
+    sibling now
+  - `pid-file-backgrounding` (from `BASE-AGENT.md`'s Conventions *and*
+    `process-manager.md`'s Process — this one had a genuine 2-file
+    duplication even with only one real caller)
+  **Explicitly considered and dropped**: GitHub operations (nothing in the
+  codebase does repo/collaborator management) and npm operations (every
+  reference is already a single bare command, no procedure to extract) —
+  confirmed empty, not just skipped.
+  **3 more built the same day, same platform-named reasoning as
+  `vercel-deployment-status-check`** — a project's real technology choices
+  (ORM, auth library, image-sourcing provider) each get their own skill
+  instead of the agent that uses them hardcoding one option inline:
+  - `prisma-schema-setup` (from `data-model-designer.md` Step 3, including
+    the real `prisma@^6` vs. unversioned-resolves-to-v7 gotcha)
+  - `nextauth-credentials-setup` (from `backend-developer.md` Step 3,
+    including the `NEXTAUTH_SECRET`/production-URL-derivation gotchas —
+    notably still couples to Vercel internally for the URL-derivation
+    step, flagged explicitly in the skill file rather than pretending it's
+    platform-neutral)
+  - `pexels-image-sourcing` (from `image-curator.md` Step 4). **Unsplash
+    support removed entirely, not just left un-extracted (2026-08-31,
+    explicit user call)** — `UNSPLASH_TOKEN` dropped from `.env.example`
+    and `environment-validator.md`'s presence check, and
+    `image-curator.md`'s Step 3-4 branch between the two providers is
+    gone; Pexels is now the only path, hard-blocking if `PEXELS_TOKEN` is
+    absent. Reinstating Unsplash later means restoring the branch in
+    `image-curator.md` (or building a parallel `unsplash-image-sourcing`
+    skill) plus the env var, not a from-scratch design — this was a
+    removal of working code, not a gap that was never built.
+  **Considered and ruled out as not skill-shaped**: Next.js/React/Tailwind
+  (the framework itself) and Playwright (the test framework) — both are
+  woven through nearly every agent rather than being one bounded procedure
+  within one agent's job; extracting either would mean pulling out "how to
+  use the framework," not "one operation."
+  **Not yet exercised live** — the next T3/T4/T5 run that invokes any of
+  the deployment agents, Process Manager, Data Model Designer, Backend
+  Developer, or Image Curator is the first real test that dispatching to a
+  skill file actually works inside the container.
 - **Post-launch monitoring/observability has no owner.** `plans/step-1/container-spec.md`'s
   "What's NOT Included" names "monitoring/observability agents" and nothing
   since has picked this up — every agent built so far is about the *build*

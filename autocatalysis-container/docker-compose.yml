@@ -7,6 +7,7 @@ services:
     volumes:
       - ./container/agents:/agents
       - ./container/workflows:/workflows
+      - ./container/skills:/skills
       - ./workspace:/workspace
       - ./container/mcp:/mcp
       # Claude Code CLI persists each session's transcript under

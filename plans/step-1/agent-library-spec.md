@@ -236,6 +236,15 @@ agents/
 
 Skills are like functions that agents call. They're documented separately and agents reference them by name.
 
+*Built 2026-08-31 as `container/skills/` — see
+`autocatalysis-container/implementation-status/BACKLOG.md`'s "Skills vs
+Agents" entry for what actually shipped. The specific examples above
+(git/GitHub/npm operations) didn't end up being the real motivating
+cases — nothing in the codebase does GitHub repo management, and npm
+calls never grew past single commands — the first 5 skills instead came
+from deployment/process-management procedures that were genuinely
+duplicated or worth naming per-platform.*
+
 ---
 
 ## Writing Agents

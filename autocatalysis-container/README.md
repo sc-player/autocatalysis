@@ -34,6 +34,8 @@ autocatalysis-container/
 │   │   └── validation/
 │   ├── workflows/                # Workflow files (top-level, not nested under
 │   │   └── WORKFLOW.md           # agents/ — see "Design notes" below)
+│   ├── skills/                     # Reusable named operations agent files
+│   │   └── ...                       # reference by path (e.g. skills/neon-branch-provisioning.md)
 │   ├── mcp/                        # Local MCP server (stdio)
 │   │   ├── package.json
 │   │   ├── project-state-server.js

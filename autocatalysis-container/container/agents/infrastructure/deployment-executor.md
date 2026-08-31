@@ -55,36 +55,11 @@ deployment credentials, not a bug: log it and escalate with a clear
 "missing credential" reason rather than failing silently.
 
 ### Step 2: Link to this project's own Vercel project
-`execute_command("vercel link --project <project_id> --yes --token $VERCEL_TOKEN")`
-using the spec's `project_id` as the Vercel project name. Auto-creates the
-project on first run for this spec, links to it on every rerun after —
-either way, isolates this deploy from every other spec's deployments
-instead of falling back to the shared directory-name default. Do this
-before Step 3, every time, even on a rerun.
+Follow `skills/vercel-project-linking.md` with `project_id` from
+`getProjectSpec()`. Do this before Step 3, every time, even on a rerun.
 
 ### Step 3: Push session-scoped env vars to the real Vercel project
-Find every variable name any earlier agent set via `set_env_var` this
-session — the session log records the name (never the value) each time:
-`execute_command("jq -r 'select(.event_type==\"env_var_set\") | .message | split(\" \")[0]' .session-log.jsonl | sort -u")`.
-
-For each name found, **except `NEXTAUTH_URL`** (excluded deliberately — see
-`backend-developer.md`'s "Deriving the production URL" callout; pushing a
-session-local value like `http://localhost:3000` as the real production
-`NEXTAUTH_URL` would override the correct Vercel-derived one in code and
-break auth in production, the opposite of what this step is for), push its
-*current* value to Vercel:
-
-```
-name="<the variable name>"
-value="$(printenv "$name")"
-vercel env rm "$name" production --yes --token=$VERCEL_TOKEN >/dev/null 2>&1 || true
-printf '%s' "$value" | vercel env add "$name" production --token=$VERCEL_TOKEN
-```
-
-(`vercel env rm` first, ignoring failure, makes this idempotent on a rerun
-— `vercel env add` alone errors if the name already exists, confirmed live
-2026-08-24.) If no `env_var_set` events exist at all, this step is a no-op
-— most specs (every T1/T2 spec so far) never call `set_env_var`.
+Follow `skills/vercel-env-var-push.md` with `excluded_vars=["NEXTAUTH_URL"]`.
 
 ### Step 4: Deploy
 `execute_command("vercel deploy --prod --token $VERCEL_TOKEN --yes")` (adjust
@@ -112,19 +87,15 @@ what that curl returns — see Responsibilities.
 - Missing `VERCEL_TOKEN` → `requestEscalation` immediately with a clear
   "missing deployment credential" reason — this is expected for some local
   test runs, not a real failure.
-- `vercel link` itself fails to run or exits non-zero → retry once per
-  BASE-DEPLOYMENT.md; if still failing, `agentFailed` with the full command
-  output — don't fall through to an unlinked `vercel deploy`, which would
-  silently deploy to the shared default project again.
-- `vercel env add` fails for a name that isn't the expected "already
-  exists" case (Step 3 already handles that via `env rm` first) → retry
-  once per BASE-DEPLOYMENT.md; if still failing, `agentFailed` with the
-  full output — don't deploy anyway with a missing credential, that just
-  reproduces the exact bug this step exists to prevent.
+- Step 2 (linking) or Step 3 (env push) fails → see that step's own skill
+  file's Error Handling.
 - Deploy command itself fails to run or exits non-zero (not "the URL it
   returned looks off" — an actual command failure) → retry once per
   BASE-DEPLOYMENT.md; if still failing, `agentFailed` with the full command
   output, then escalate.
+
+## Skills Used
+`vercel-project-linking` (Step 2), `vercel-env-var-push` (Step 3)
 
 ## MCP Tools Used
 `agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`,

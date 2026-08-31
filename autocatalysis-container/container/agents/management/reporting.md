@@ -100,8 +100,16 @@ N, acceptance_criteria_total: M, per_agent_table_included: true|false }`.
 
 ## Error Handling
 - `.claude-usage.json` missing or looks corrupted/overwritten (see
-  implementation-status/BACKLOG.md's marlowe-finch incident) → reconstruct cost/turn narrative
-  from `.session-log.jsonl` instead (append-only, not subject to the same
+  implementation-status/BACKLOG.md's marlowe-finch incident) → first check
+  for a timestamped `.claude-usage.<timestamp>.json` snapshot in the
+  workspace (`list_files`) — every `run_claude`/`run_full_workflow_resumable`
+  invocation writes one immediately after completing, specifically as a
+  backstop against this exact overwrite (see `container-tests/lib/common.sh`).
+  If one exists and looks intact, use it in place of the clobbered fixed
+  filename (pass its path as `compute-agent-report.js`'s second argument)
+  rather than falling straight to reconstruction. Only if no usable
+  snapshot exists either, reconstruct cost/turn narrative from
+  `.session-log.jsonl` instead (append-only, not subject to the same
   overwrite risk), note the substitution explicitly in the report rather
   than silently presenting recovered data as if it were the original
   source. `compute-agent-report.js` needs both files — skip Step 2b and

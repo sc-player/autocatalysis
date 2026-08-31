@@ -20,6 +20,7 @@ set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
 
 ensure_mcp_deps
+ensure_env_file
 
 AGENT_PATH="${1:?Usage: run-single-agent.sh <agent-path-under-/agents, e.g. infrastructure/environment-validator>}"
 AGENT_SLUG="$(basename "$AGENT_PATH")"

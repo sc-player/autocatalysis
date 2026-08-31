@@ -83,41 +83,9 @@ If the spec does need it:
 Only reached when Step 4 decided a database is needed. Check
 `execute_command("test -n \"$NEON_API_KEY\" && test -n \"$NEON_PROJECT_ID\" && echo present")`.
 
-**Both set** — provision a fresh branch scoped to this run rather than
-reusing whatever `DATABASE_URL` is already in the environment (a shared,
-persistent database accumulates schema drift and stray test data across
-separate runs — see `implementation-status/BACKLOG.md`):
-1. Find the dedicated, permanently-empty **`template`** branch to copy from:
-   `execute_command("curl -sS https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches -H \"Authorization: Bearer $NEON_API_KEY\"")`.
-   Find the entry whose `name` is exactly `template` and note its `id`.
-   **Never branch from the project's default branch directly** — Neon
-   branches are copy-on-write from whatever branch you name as parent at
-   creation time, and the default branch accumulates real schema/data from
-   real runs over time (this happened for real, 2026-08-23 — see
-   `implementation-status/BACKLOG.md`). `template` exists specifically so every isolated branch
-   starts from a genuinely clean, stable base regardless of what else has
-   happened on the default branch since.
-   **`template` not found** — this is a real gap, not something to route
-   around by falling back to the default branch: `eventLogged` a clear
-   warning that isolation is degraded (branches will copy whatever's
-   currently on the default branch instead of a guaranteed-clean base), then
-   continue using the default branch as parent so the run isn't blocked
-   entirely.
-2. Build a branch name from this spec's `project_id` (`getProjectSpec()`)
-   plus a timestamp for uniqueness across reruns of the same spec, e.g.
-   `<project_id>-<unix-timestamp>`.
-3. Create it, parented to `template`: `execute_command("curl -sS -X POST https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches -H \"Authorization: Bearer $NEON_API_KEY\" -H 'Content-Type: application/json' -d '{\"branch\":{\"name\":\"<branch_name>\",\"parent_id\":\"<template_branch_id>\"},\"endpoints\":[{\"type\":\"read_write\"}]}'")`.
-   Parse the response's `branch.id`.
-4. Fetch its connection string: `execute_command("curl -sS 'https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/connection_uri?branch_id=<branch_id>&database_name=neondb&role_name=neondb_owner' -H \"Authorization: Bearer $NEON_API_KEY\"")`.
-   Parse the response's `uri`.
-5. `set_env_var("deployment-planner", "DATABASE_URL", "<uri>")` — every later step in this
-   session (Data Model Designer's/Backend Developer's Prisma commands, the
-   running app itself) now uses this branch. This is session-scoped only,
-   not written to any file — see `set_env_var`'s description in
-   BASE-AGENT.md.
-6. `eventLogged` noting a branch was provisioned — the branch **name and
-   id**, and which branch it was parented to, only — never the connection
-   string (it carries the DB password).
+**Both set** — follow `skills/neon-branch-provisioning.md` with
+`agent_slug="deployment-planner"`, `project_id` from `getProjectSpec()`,
+`target_env_var="DATABASE_URL"`, `template_branch_name="template"`.
 
 **Either unset** — this is the normal case for a setup that hasn't opted
 into per-run isolation, not a degraded one: skip provisioning and continue
@@ -157,11 +125,11 @@ stack on their own.
 - Spec is ambiguous about any of these preferences → use the stated
   defaults, log the assumption, don't escalate over ambiguity you can
   reasonably resolve yourself.
-- Branch creation or connection-string fetch (Step 4a) fails or errors →
-  retry once per BASE-DEPLOYMENT.md; if it still fails, `eventLogged` the
-  failure and fall back to the existing `DATABASE_URL` rather than blocking
-  the run — per-run isolation is an enhancement over the shared-database
-  default, not a requirement for the build to proceed.
+- Step 4a (branch provisioning) fails → see
+  `skills/neon-branch-provisioning.md`'s own Error Handling.
+
+## Skills Used
+`neon-branch-provisioning` (Step 4a)
 
 ## MCP Tools Used
 `agentStarted`, `getProjectSpec`, `execute_command`, `set_env_var`,

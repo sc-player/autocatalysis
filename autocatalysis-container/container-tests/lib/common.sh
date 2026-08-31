@@ -23,6 +23,37 @@ ensure_mcp_deps() {
   fi
 }
 
+# .env is gitignored and per-checkout by design (correctly, for a secrets
+# file) -- but that means a fresh worktree has no .env at all unless someone
+# remembers to copy one in, and a credential added to one worktree's .env
+# never reaches any other checkout on its own. This bit for real: T4's
+# NEON_API_KEY/NEON_PROJECT_ID existed for the Aug 24 T3 runs but were gone
+# by the time T4 needed them, added to a since-cleaned-up worktree's own
+# copy and never propagated back to the main checkout (see
+# implementation-status/BACKLOG.md). This only closes the "fresh worktree
+# has no .env at all" half of that gap -- if current .env exists (even if
+# it's missing a key the main checkout's now has), it's left alone rather
+# than silently overwritten, since a worktree's .env may have been
+# deliberately edited for that checkout's own testing. The other half
+# (remembering to add a new credential to the *main* checkout's .env first,
+# so it's there for the next worktree to copy) is still a discipline this
+# doesn't automate -- there's no way for a script to know a human just
+# added a credential somewhere.
+ensure_env_file() {
+  if [ -f .env ]; then
+    return 0
+  fi
+  local main_git_dir main_env
+  main_git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+  main_env="$(dirname "$main_git_dir")/autocatalysis-container/.env"
+  if [ -f "$main_env" ] && [ "$main_env" != "$(pwd)/.env" ]; then
+    echo "==> .env missing (fresh worktree/clone?) -- copying from the main checkout ($main_env)"
+    cp "$main_env" .env
+  else
+    echo "==> .env missing and no main-checkout copy found to copy from -- copy .env.example to .env and fill in CLAUDE_AUTH_TOKEN before continuing"
+  fi
+}
+
 # Runs claude-run inside the container with the standard MCP config and tool
 # allowlist. Set AGENT_PROMPT before calling. Any arguments are passed
 # through as extra flags to the inner claude-run invocation (e.g.
@@ -54,6 +85,19 @@ ensure_mcp_deps() {
 # figure won't reflect real spend, but the raw token counts are accurate
 # either way.
 #
+# Also copies .claude-usage.json to a timestamped, uniquely-named snapshot
+# immediately after the run completes, still inside this same container
+# session -- a real incident (marlowe-finch, 2026-08-24, see
+# implementation-status/BACKLOG.md) lost a completed run's cost/cache-ratio
+# data when an unrelated later `docker compose run` against the same
+# bind-mounted /workspace overwrote the fixed .claude-usage.json filename
+# before the run was archived via reset-workspace.sh. Reporting.md still
+# reads the fixed filename (unchanged behavior) -- this snapshot is a
+# backstop that survives even if that fixed name gets clobbered later,
+# since nothing else will target this exact timestamped name, and
+# reset-workspace.sh already archives every file in workspace/ so it needs
+# no changes to pick this up.
+#
 # The raw stream-json is deliberately redirected to the file only (`>`), not
 # duplicated to the container's own stdout (`tee`) the way it used to be --
 # 2026-08-24: that raw stream is extremely verbose (every thinking block,
@@ -75,8 +119,9 @@ run_claude() {
     tail -F /workspace/.session-log.jsonl 2>/dev/null | jq -r --unbuffered "(.timestamp) + \" [\" + (.agent_slug // \"?\") + \"] [\" + .event_type + \"] \" + (.message // \"\")" &
     TAIL_PID=$!
     set -o pipefail
-    claude-run -p "$AGENT_PROMPT" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents '"$*"' --allowedTools "$ALLOWED_TOOLS" --output-format stream-json --verbose > /workspace/.claude-usage.json
+    claude-run -p "$AGENT_PROMPT" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents --add-dir /skills '"$*"' --allowedTools "$ALLOWED_TOOLS" --output-format stream-json --verbose > /workspace/.claude-usage.json
     EXIT=$?
+    cp /workspace/.claude-usage.json "/workspace/.claude-usage.$(date +%Y%m%d-%H%M%S).json" 2>/dev/null || true
     kill $TAIL_PID 2>/dev/null
     exit $EXIT
   '
@@ -147,8 +192,9 @@ run_full_workflow_resumable() {
       tail -F /workspace/.session-log.jsonl 2>/dev/null | jq -r --unbuffered "(.timestamp) + \" [\" + (.agent_slug // \"?\") + \"] [\" + .event_type + \"] \" + (.message // \"\")" &
       TAIL_PID=$!
       set -o pipefail
-      claude-run '"$resume_flag"' -p "$AGENT_PROMPT" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents '"$*"' --allowedTools "$ALLOWED_TOOLS" --output-format stream-json --verbose '"$redirect_op"' /workspace/.claude-usage.json
+      claude-run '"$resume_flag"' -p "$AGENT_PROMPT" --mcp-config /mcp/mcp-config.json --add-dir /workspace --add-dir /agents --add-dir /skills '"$*"' --allowedTools "$ALLOWED_TOOLS" --output-format stream-json --verbose '"$redirect_op"' /workspace/.claude-usage.json
       EXIT=$?
+      cp /workspace/.claude-usage.json "/workspace/.claude-usage.$(date +%Y%m%d-%H%M%S).json" 2>/dev/null || true
       kill $TAIL_PID 2>/dev/null
       exit $EXIT
     '

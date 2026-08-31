@@ -40,21 +40,21 @@ misconfiguration). More fundamentally, if this agent's instructions are
 executing at all, Claude's own auth has already succeeded — there's nothing
 further to verify.
 
-Only check `GITHUB_TOKEN`, `VERCEL_TOKEN`, and `PEXELS_TOKEN` /
-`UNSPLASH_TOKEN`, and all are optional at this stage — note if missing via
-`eventLogged`, don't fail on them (deployment/GitHub agents, and
-`image-curator` if the spec actually needs real images, will fail clearly
-later if they're actually needed and absent).
+Only check `GITHUB_TOKEN`, `VERCEL_TOKEN`, and `PEXELS_TOKEN`, and all are
+optional at this stage — note if missing via `eventLogged`, don't fail on
+them (deployment/GitHub agents, and `image-curator` if the spec actually
+needs real images, will fail clearly later if they're actually needed and
+absent).
 
 Use exactly this via `execute_command`, which reports presence/absence
 without ever printing a value into tool output or logs — don't improvise
 your own check (e.g. `env | grep TOKEN` or `${VAR:-unset}`), both of which
 print the actual secret value if the variable is set:
 ```
-env | grep -oE '^(GITHUB_TOKEN|VERCEL_TOKEN|PEXELS_TOKEN|UNSPLASH_TOKEN)=' | sed 's/=$//'
+env | grep -oE '^(GITHUB_TOKEN|VERCEL_TOKEN|PEXELS_TOKEN)=' | sed 's/=$//'
 ```
-The output is just the names of whichever of those four are actually set —
-compare that list against the four names to know what's present/missing.
+The output is just the names of whichever of those three are actually set —
+compare that list against the three names to know what's present/missing.
 This exact pattern is also the canonical presence-check convention
 documented in `develop/BASE-DEVELOP.md` (which names this file as its
 origin) — `backend-developer.md` and `integration-developer.md` both use

@@ -42,31 +42,19 @@ needs a real image, log that via `eventLogged` and skip straight to Step 5
 with an empty manifest — don't invent image needs.
 
 ### Step 3: Check for an API key
-Check `PEXELS_TOKEN` (preferred — instant key issuance, no review queue)
-or `UNSPLASH_TOKEN` (fallback — Unsplash now gates even Demo-tier keys
-behind a multi-day review) in the environment via
-`execute_command("env | grep -E 'PEXELS|UNSPLASH'")` —
-only to confirm presence, never log the key value itself. If Step 2 found
-real image needs and neither key is present, this is a hard blocker: call
-`agentFailed` with exactly that, then `requestEscalation` — do not fall
-back to placeholder graphics or a generation API not yet decided on. This
-is a missing-credential gap the human needs to close (see `.env.example`),
-not something to work around.
+Check `PEXELS_TOKEN` in the environment via
+`execute_command("env | grep -E 'PEXELS'")` — only to confirm presence,
+never log the key value itself. If Step 2 found real image needs and the
+key isn't present, this is a hard blocker: call `agentFailed` with exactly
+that, then `requestEscalation` — do not fall back to placeholder graphics
+or a generation API not yet decided on. This is a missing-credential gap
+the human needs to close (see `.env.example`), not something to work
+around.
 
 ### Step 4: Source and download images
-For each identified need, query the API (Pexels: `GET
-https://api.pexels.com/v1/search?query=...` with
-`Authorization: $PEXELS_TOKEN`; Unsplash, if that's the key present
-instead: `GET https://api.unsplash.com/search/photos?query=...&orientation=...`
-with `Authorization: Client-ID $UNSPLASH_TOKEN`) via `execute_command`
-(`curl`). Pick
-results that actually match the section's subject and the spec's tone
-(read `design_preferences.tone` — e.g. "elegant, minimal" should bias away
-from busy/cluttered stock photos). Download each chosen image into
-`public/images/{section-slug}/{n}.jpg` via `execute_command` (`curl -o`).
-If a query returns too few usable results, broaden the search terms before
-concluding the need can't be filled — only escalate if genuinely stuck
-after trying a meaningfully different query.
+Follow `skills/pexels-image-sourcing.md` with `image_needs` from Step 2,
+`tone` from `design_preferences.tone`, and
+`output_path_pattern="public/images/{section-slug}/{n}.jpg"`.
 
 ### Step 5: Write the manifest
 Write `design-system/images.json` (via `write_file`):
@@ -112,7 +100,11 @@ look for it.
   rephrased search terms (a genuinely different query, not the same one
   again) before treating it as stuck.
 - Rate-limited → back off and retry once; if still rate-limited, escalate
-  rather than silently shipping fewer images than the spec requires.
+  rather than silently shipping fewer images than the spec requires. (See
+  also `skills/pexels-image-sourcing.md`'s own Error Handling.)
+
+## Skills Used
+`pexels-image-sourcing` (Step 4)
 
 ## MCP Tools Used
 `agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`, `execute_command`,

@@ -193,10 +193,8 @@ Before running any command, ask: **could this fail to return on its own?**
 - **A long-running/foreground process** (a dev server, a watcher, anything
   without a natural exit) must never be run as a plain blocking call —
   background it explicitly and track its PID in a file so a later call can
-  actually stop it (see Conventions below for the worked Next.js example;
-  the same pattern — `<command> & echo $! > /tmp/some.pid`, not a shell
-  variable, which doesn't survive between separate `execute_command` calls
-  either) applies to any long-running process, not just that one.
+  actually stop it. See `skills/pid-file-backgrounding.md` for the full
+  procedure and the real gotchas it exists to avoid.
 - **A command that's usually fast but could occasionally hang** (a network
   call, a query against something that might be slow or unreachable) should
   get its own explicit timeout (`curl --max-time 10`, `timeout 30 <cmd>`)
@@ -285,7 +283,27 @@ ambiguity you can reasonably resolve yourself.
 - **Workspace root:** `/workspace`. Project spec at `/workspace/.spec.json`
   (read via `getProjectSpec`, not directly — the tool is the source of truth).
 - **Agent lookup:** `/agents/{slug}.md`.
-- **Workflow lookup:** `/workflows/{workflow-name}.md`.
+- **Workflow lookup:** `/workflows/WORKFLOW.md` (a single file — see
+  `WORKFLOW.md`'s own Agent Roster, not a per-project-type filename).
+- **Skill lookup:** `/skills/{skill-name}.md` — a reusable, named
+  multi-step *operation* an agent follows (parameters, procedure, output,
+  its own Error Handling). An agent that uses one lists it under its own
+  "## Skills Used" section, parallel to "## MCP Tools Used." Unlike the
+  `BASE-*.md` category files (which only centralize a principle already
+  confirmed duplicated across 2+ files), the first skills (2026-08-31) were
+  built for two different reasons, neither requiring an existing second
+  caller: (1) a genuine 2-*file* duplication even with one caller — the
+  same full procedure independently described in both `BASE-AGENT.md` and
+  the one agent that does it (`pid-file-backgrounding`); (2) naming a
+  skill after the specific stack/platform it implements
+  (`vercel-deployment-status-check`, not a generic name) when the
+  conceptual operation is known to need per-platform variants eventually —
+  the name itself reserves the extension point for a future
+  `<platform>-deployment-status-check.md` sibling, without speculatively
+  building that sibling now. Both are deliberate exceptions to "don't
+  extract without a real second user," not a new default — don't extract
+  the *next* skill just because this precedent exists; each one still
+  needs its own real reason.
 - **Commit style:** One commit per meaningful unit of work, with a message
   that names the agent and what changed, e.g. `frontend-developer: build Hero,
   Features, CTA components`.
@@ -317,39 +335,12 @@ ambiguity you can reasonably resolve yourself.
   which is both unnecessary here and a known source of indefinite hangs in
   this container (see `implementation-status/CHANGELOG.md`).
 - **Starting and stopping a Next.js server manually (outside Playwright's
-  own `webServer`-managed lifecycle, e.g. to check something by hand):
-  track the PID in a file, don't hunt for it by name afterward, and don't
-  rely on a shell variable.** There is no `next stop` command — like any
-  Unix long-running server (nginx, postgres, redis included, absent an
-  init-system wrapper), the only real shutdown mechanism is sending the
-  right signal to the right PID, and Next.js's actual contribution is
-  handling `SIGTERM`/`SIGINT` gracefully when it receives one. Every
-  `execute_command` call runs in its own fresh subshell (see
-  `project-state-server.js`'s `execAsync` — no state, including shell
-  variables, survives between calls; the one exception is an environment
-  variable set via `set_env_var`, which lives on the MCP server's own
-  process and so *does* reach every later call — that's what it's for, not
-  a substitute for PID tracking), so capture the PID to a **file** in
-  the same call that starts the server:
-  `./node_modules/.bin/next start & echo $! > /tmp/next-server.pid`. Stop
-  it in a later call with `kill "$(cat /tmp/next-server.pid)"` (plain
-  SIGTERM), then `rm -f /tmp/next-server.pid`. Three real gotchas this
-  avoids: (1) a shell variable like `NEXT_PID=$!` silently doesn't exist
-  once that `execute_command` call returns — a later call referencing it
-  is referencing nothing. (2) `npm run start &` interposes npm's own
-  wrapper process between your shell and the actual server, so `$!` often
-  captures *npm's* PID, not the real one — killing it can leave the actual
-  server running; invoking `next start` directly sidesteps this entirely.
-  (3) Once genuinely running, `next start`'s process renames itself to
-  `next-server` — a `pkill -f "next start"` issued later won't match
-  anything, silently killing nothing. Together these produced a real,
-  recurring failure: a stale server survives, keeps listening on the port,
-  and a later Playwright run's `reuseExistingServer` option happily
-  reconnects to it and tests old output instead of your fresh build (see
-  `implementation-status/CHANGELOG.md`).
-  **If you're cleaning up an orphan from an earlier, unrelated invocation**
-  (you don't have its PID — this is the only situation where you don't),
-  `pkill -f "next-server"` — never `pkill -f "next start"`, for the same
-  rename reason above — is the fallback, not the first choice. Confirm the
-  port is actually free before starting a new server rather than assuming
-  either kill worked.
+  own `webServer`-managed lifecycle, e.g. to check something by hand):**
+  follow `skills/pid-file-backgrounding.md` with `start_command="./node_modules/.bin/next start"`,
+  `pid_file_path="/tmp/next-server.pid"`, `orphan_process_name="next-server"`
+  (Next.js's process renames itself to `next-server` once actually
+  running, which is *why* `orphan_process_name` differs from
+  `start_command` here — see the skill's own note on this). Note: an
+  environment variable set via `set_env_var` lives on the MCP server's own
+  process and *does* reach every later call, unlike a shell variable — but
+  that's for credentials/config, not a substitute for PID tracking.

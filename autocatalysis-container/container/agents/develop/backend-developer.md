@@ -19,10 +19,10 @@ requirement.
 - Apply Data Model Designer's Prisma schema to a real database
   (`DATABASE_URL`) via a migration — this is a hard requirement, not
   optional groundwork.
-- Implement login using Deployment Planner's auth choice (NextAuth v4,
-  `next-auth@^4` — not the v5/Auth.js beta — Credentials provider by
-  default) and enforce Architecture Designer's auth boundary (session-gated
-  middleware over the admin route group).
+- Implement login using Deployment Planner's auth choice
+  (`skills/nextauth-credentials-setup.md` by default) and enforce
+  Architecture Designer's auth boundary (session-gated middleware over the
+  admin route group).
 - Implement CRUD API routes for every resource per Architecture Designer's
   route mapping, with real input validation and real authorization on
   every mutating route — the middleware boundary is the first line of
@@ -52,39 +52,10 @@ Handling. If present, run the Prisma migration (`npx prisma migrate dev` or
 the project's equivalent) against it.
 
 ### Step 3: Implement auth
-Build the login flow and session issuance per Deployment Planner's choice,
-and the middleware enforcing Architecture Designer's route-group boundary.
-
-**Before anything else in this step**, NextAuth needs `NEXTAUTH_SECRET` set
-or every request touching it fails server-side (`MissingSecretError`,
-`[NO_SECRET]`) — this is not optional, and finding it out reactively via a
-failing test is a needless detour (it happened for real, 2026-08-24, on the
-marlowe-finch T3 run's first attempt). Generate one and set it now:
-`execute_command("openssl rand -base64 32")`, then
-`set_env_var("backend-developer", "NEXTAUTH_SECRET", "<generated value>")`.
-Also `set_env_var("backend-developer", "NEXTAUTH_URL", "http://localhost:3000")` — needed for
-this session's own local verification (below), but **do not** read
-`NEXTAUTH_URL` for the production URL in the actual NextAuth config; see
-the callout below for why.
-
-Verify manually (a real login attempt, a real rejected unauthenticated
-request) before moving on — this is the highest-stakes piece to get right
-early.
-
-**Deriving the production URL — don't hardcode or guess it.** A Vercel
-project's actual domain isn't known until after its first deploy
-(confirmed live, 2026-08-24 — a freshly created project has no alias at
-all), so a static `NEXTAUTH_URL` set now would either be wrong or force a
-wasteful deploy-then-redeploy cycle just to fix it. Instead, derive it in
-code: Vercel automatically injects `VERCEL_PROJECT_PRODUCTION_URL` (the
-stable production domain, unlike per-deployment `VERCEL_URL`) into every
-deployment's runtime environment with no configuration needed. Wherever
-NextAuth's config needs the site URL, use something equivalent to
-`process.env.NEXTAUTH_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? \`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}\` : 'http://localhost:3000')`
-— this session's own `NEXTAUTH_URL` (localhost) is used for local
-verification now, and production correctly falls through to Vercel's own
-value once deployed, without Deployment Executor ever needing to know or
-set the real domain.
+Follow `skills/nextauth-credentials-setup.md` with
+`agent_slug="backend-developer"` for the secret/URL setup, then build the
+middleware enforcing Architecture Designer's route-group boundary on top
+of it.
 
 ### Step 4: Implement CRUD routes
 For each resource in Architecture Designer's plan, build its API routes
@@ -128,6 +99,9 @@ build/test/commit discipline. Call `agentCompleted` with
 - A requirement seems logically inconsistent (e.g. conflicting validation
   rules in the spec) → call `logic-debugger` or, if genuinely blocking,
   `requestEscalation`.
+
+## Skills Used
+`nextauth-credentials-setup` (Step 3)
 
 ## MCP Tools Used
 `agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`,
