@@ -30,7 +30,7 @@ build work. All 42 planned agents are built (see `AGENT-STATUS.md`).
 **Tier validation:**
 - T1 (Simple Static Page): 3/3 specs passed live.
 - T2 (Multi-Page Marketing Site): 3/3 specs passed live.
-- T3 (Portfolio+Admin): 1/3 specs passed live (2 written, unrun).
+- T3 (Portfolio+Admin): 3/3 specs passed live — fully validated.
 - T4 (Simple SaaS App): 1/1 spec passed live.
 - T5 (Community/Forum): 2/5 specs passed live (3 written, unrun).
 
@@ -41,8 +41,8 @@ per-project-type `website-workflow.md` + candidate-filtering design — see
 `CHANGELOG.md` for the full account. Not yet live-tested; the next T5 run
 is its first real exercise.
 
-**What's next**: run the 5 remaining written-but-unrun specs (2 T3, 3 T5)
-to close out Phase 1 tier validation — see `BACKLOG.md` for the specific
-items and what each one is meant to stress. Phase 2 (Cloud Automation) and
-Phase 3 (Customer Experience) are the next major phases after that, per
-`plans/PROJECT-OVERVIEW.md`.
+**What's next**: run the 3 remaining written-but-unrun T5 specs
+(`switchback`, `dice-and-ledger`, `terracotta-circle`) to close out Phase 1
+tier validation — see `BACKLOG.md` for what each is meant to stress. Phase 2
+(Cloud Automation) and Phase 3 (Customer Experience) are the next major
+phases after that, per `plans/PROJECT-OVERVIEW.md`.

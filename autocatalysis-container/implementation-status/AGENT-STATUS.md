@@ -126,9 +126,9 @@ increase the odds a relevant situation comes up.
 - **T2 (Multi-Page Marketing Site)**: fully built (6/6) and validated
   live — all 3 specs passed (`aperture-photography-studio`,
   `riverbend-conservation-trust`, `marrow-and-vine-bistro`).
-- **T3 (Portfolio+Admin)**: fully built (7/7); 1 of 3 specs passed live
-  (`aldercrest-design-studio`). `marlowe-finch-law-partners` and
-  `salt-and-ember-supper-club` not yet run.
+- **T3 (Portfolio+Admin)**: fully built (7/7); 3/3 specs passed live
+  (`aldercrest-design-studio`, `marlowe-finch-law-partners`,
+  `salt-and-ember-supper-club`, all by 2026-08-24) — T3 is fully validated.
 - **T4 (Simple SaaS App)**: fully built (3/3); 1 of 1 spec passed live
   (`basecairn`).
 - **T5 (Community/Forum)**: fully built (15/15, including Workflow

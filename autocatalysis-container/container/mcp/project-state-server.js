@@ -110,6 +110,17 @@ function findExecution(state, executionId) {
 
 const server = new McpServer({ name: "project-state-server", version: "0.1.0" });
 
+// Naming convention, audited and kept deliberately 2026-08-31 (see
+// implementation-status/BACKLOG.md's MCP-server-standardization item):
+// Context/Reporting tools below (getProjectSpec, agentStarted, eventLogged,
+// requestEscalation, etc.) use camelCase, matching MCP's own verb-phrase
+// tool-naming style. File operation tools (execute_command, read_file,
+// git_commit, etc.) use snake_case, matching the shell/filesystem
+// primitives they mirror. Kept as two conventions on purpose, not
+// unified into one -- each half reads naturally in its own domain, and
+// BASE-AGENT.md's own "Context" / "Reporting" / "File operations" section
+// split already mirrors this exact boundary.
+
 // --- Context tools -----------------------------------------------------------
 
 server.tool(
@@ -133,14 +144,18 @@ server.tool(
 server.tool(
   "getPreviousAgentOutput",
   "Get the most recent completed result for a given agent slug.",
-  { agentName: z.string().describe("Agent slug, e.g. 'visual-designer'") },
-  async ({ agentName }) => {
+  // Named agent_slug, not agentName, to match every other tool that
+  // identifies an agent (agentStarted, progressUpdated, eventLogged,
+  // set_env_var, requestEscalation, git_commit) -- this was the one
+  // outlier, fixed 2026-08-31 as part of a tool-surface consistency pass.
+  { agent_slug: z.string().describe("Agent slug, e.g. 'visual-designer'") },
+  async ({ agent_slug }) => {
     const state = await loadState();
     const matches = state.executions
-      .filter((e) => e.agent_slug === agentName && e.status === "complete")
+      .filter((e) => e.agent_slug === agent_slug && e.status === "complete")
       .sort((a, b) => (a.completed_at < b.completed_at ? 1 : -1));
     if (matches.length === 0) {
-      return errorResult(`No completed execution found for agent '${agentName}'`);
+      return errorResult(`No completed execution found for agent '${agent_slug}'`);
     }
     return textResult(matches[0].result ?? null);
   }
@@ -290,18 +305,53 @@ server.tool(
 
 server.tool(
   "requestEscalation",
-  "Signal that autonomous execution is stuck and needs human help. Stops the workflow.",
-  { agent_slug: z.string(), reason: z.string(), context: z.any().optional() },
-  async ({ agent_slug, reason, context }) => {
+  "Signal that autonomous execution is stuck and needs human help. Stops the workflow. Pass the execution_id you're currently acting under, if you have one, so it's recorded which specific run escalated -- not required, since an escalation can also come from coordinator-level judgment (e.g. project-manager's own stuck detection) with no single execution to point at.",
+  {
+    agent_slug: z.string(),
+    reason: z.string(),
+    context: z.any().optional(),
+    execution_id: z.number().int().optional(),
+  },
+  async ({ agent_slug, reason, context, execution_id }) => {
     const state = await loadState();
     state.status = "escalated";
+    // Best-effort: if the execution_id is stale or unknown, still escalate
+    // rather than erroring -- a human is already needed, this shouldn't be
+    // the thing that blocks that.
+    if (execution_id !== undefined) {
+      const execution = findExecution(state, execution_id);
+      if (execution) {
+        execution.status = "escalated";
+        execution.completed_at = new Date().toISOString();
+      }
+    }
     await saveState(state);
-    await appendLog({ agent_slug, event_type: "escalation", message: reason, metadata: context });
+    await appendLog({
+      execution_id: execution_id ?? null,
+      agent_slug,
+      event_type: "escalation",
+      message: reason,
+      metadata: context,
+    });
     return textResult({ ok: true, status: "escalated" });
   }
 );
 
 // --- File operation tools (operate on the container filesystem directly) -----
+//
+// Deliberately not one uniform group behaviorally, audited 2026-08-31: half
+// of these (execute_command, read_file, write_file, list_files) never call
+// appendLog, while the other half (set_env_var, git_commit) always do. Not
+// an oversight -- execute_command alone is called dozens of times per agent
+// in a normal run (every test run, every build, every probe); logging each
+// call would flood .session-log.jsonl's narrated stream with routine noise
+// that's already visible in that call's own return value to the calling
+// agent. set_env_var and git_commit log because each is a rare,
+// narratively-significant, durable-state-changing event a human watching
+// the live tail actually wants to see -- the same bar eventLogged's own
+// docstring sets ("log what would help someone reconstruct what happened,
+// not everything"). If a future file-op tool is added, apply this same
+// test rather than defaulting either way.
 
 // Long-running autonomous sessions call execute_command many times across
 // many agents in one continuous conversation (npm installs, test runs,
@@ -395,12 +445,13 @@ server.tool(
 server.tool(
   "set_env_var",
   "Set an environment variable for the rest of this session -- every later execute_command call (and anything it spawns, e.g. Prisma CLI, a dev server) will see the new value. Session-scoped only: not written to any file, doesn't survive a container restart. Use for a per-run credential/connection-string override (e.g. a freshly provisioned database branch's DATABASE_URL) that must reach real tooling, not just this MCP server's own bookkeeping.",
-  { agent_slug: z.string(), name: z.string(), value: z.string() },
-  async ({ agent_slug, name, value }) => {
+  { agent_slug: z.string(), name: z.string(), value: z.string(), execution_id: z.number().int().optional() },
+  async ({ agent_slug, name, value, execution_id }) => {
     process.env[name] = value;
     // Never log the value itself -- this exists specifically for
     // connection strings/credentials.
     await appendLog({
+      execution_id: execution_id ?? null,
       agent_slug,
       event_type: "env_var_set",
       message: `${name} set for the remainder of this session`,
@@ -438,8 +489,8 @@ server.tool(
 server.tool(
   "git_commit",
   "Stage all changes and commit them in the workspace git repo.",
-  { agent_slug: z.string(), message: z.string() },
-  async ({ agent_slug, message }) => {
+  { agent_slug: z.string(), message: z.string(), execution_id: z.number().int().optional() },
+  async ({ agent_slug, message, execution_id }) => {
     try {
       await execAsync("git add -A", { cwd: WORKSPACE_DIR });
       const { stdout } = await execAsync(`git commit -m ${JSON.stringify(message)}`, {
@@ -449,6 +500,7 @@ server.tool(
         cwd: WORKSPACE_DIR,
       });
       await appendLog({
+        execution_id: execution_id ?? null,
         agent_slug,
         event_type: "git_commit",
         message,

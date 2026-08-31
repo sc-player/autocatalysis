@@ -27,7 +27,7 @@ files — use the tools below.
   criteria, design preferences. Call this first, at the start of the workflow.
 - **`getProjectState()`** — Current status, progress, and full execution
   history for this project.
-- **`getPreviousAgentOutput(agentName)`** — The most recent completed result
+- **`getPreviousAgentOutput(agent_slug)`** — The most recent completed result
   from a specific agent (e.g. `getPreviousAgentOutput("visual-designer")` to
   get design tokens before building components).
 
@@ -57,13 +57,17 @@ files — use the tools below.
   command run, a file created, a decision made. Used for debugging and audit
   trail; log what would help someone reconstruct what happened, not
   everything.
-- **`requestEscalation(agent_slug, reason, context?)`** — Call when you are
-  stuck and cannot proceed without a human. This stops the workflow. Only use
-  this as a last resort — see "Error Handling Framework" below.
+- **`requestEscalation(agent_slug, reason, context?, execution_id?)`** — Call
+  when you are stuck and cannot proceed without a human. This stops the
+  workflow. Pass `execution_id` when you're escalating out of a specific
+  agent run (most cases); omit it for coordinator-level escalation with no
+  single execution to point at. Only use this as a last resort — see "Error
+  Handling Framework" below.
 
 **Always pass your own `agent_slug`** to `progressUpdated`, `eventLogged`,
-`set_env_var`, and `requestEscalation` — every log line needs to say who's
-speaking, and you're the only one who reliably knows (2026-08-24: an
+`set_env_var`, `git_commit`, and `requestEscalation` — every log line needs
+to say who's speaking, and you're the only one who reliably knows
+(2026-08-24: an
 earlier design tried inferring "the current agent" server-side from
 `execution_id`, but that breaks the moment a debugger is called mid-workflow
 or a session resumes after an interruption — see "If This Conversation Was
@@ -77,7 +81,7 @@ and stamps it automatically.
 
 - **`execute_command(command)`** — Run a bash command in `/workspace`. Returns
   `{ exitCode, stdout, stderr }`.
-- **`set_env_var(agent_slug, name, value)`** — Set an environment variable for
+- **`set_env_var(agent_slug, name, value, execution_id?)`** — Set an environment variable for
   the rest of this session; every later `execute_command` call sees it (see
   Conventions below — this is the one form of state that *does* survive
   between calls). Session-scoped only, never written to a file — including
@@ -87,7 +91,7 @@ and stamps it automatically.
   `/workspace`.
 - **`write_file(path, content)`** — Write a file, creating parent directories
   as needed.
-- **`git_commit(agent_slug, message)`** — Stage and commit everything
+- **`git_commit(agent_slug, message, execution_id?)`** — Stage and commit everything
   currently in the workspace. Logs a `git_commit` event (message + short
   hash) to `.session-log.jsonl` automatically, the same way `set_env_var`
   logs `env_var_set` — every commit shows up in the live-tailed session

@@ -60,14 +60,23 @@ console.log(`  -> execution_id = ${executionId}\n`);
 await step("progressUpdated", () =>
   client.callTool({
     name: "progressUpdated",
-    arguments: { execution_id: executionId, activity_description: "Checking node/npm versions" },
+    arguments: {
+      agent_slug: "environment-validator",
+      execution_id: executionId,
+      activity_description: "Checking node/npm versions",
+    },
   })
 );
 
 await step("eventLogged", () =>
   client.callTool({
     name: "eventLogged",
-    arguments: { execution_id: executionId, event_type: "command_executed", message: "node --version" },
+    arguments: {
+      agent_slug: "environment-validator",
+      execution_id: executionId,
+      event_type: "command_executed",
+      message: "node --version",
+    },
   })
 );
 
@@ -79,7 +88,7 @@ await step("agentCompleted", () =>
 );
 
 await step("getPreviousAgentOutput", () =>
-  client.callTool({ name: "getPreviousAgentOutput", arguments: { agentName: "environment-validator" } })
+  client.callTool({ name: "getPreviousAgentOutput", arguments: { agent_slug: "environment-validator" } })
 );
 
 const failStarted = await step("agentStarted (2nd, for failure path)", () =>
@@ -95,7 +104,14 @@ await step("agentFailed", () =>
 );
 
 await step("requestEscalation", () =>
-  client.callTool({ name: "requestEscalation", arguments: { reason: "stuck after 3 retries" } })
+  // agent_slug is required (was already, pre-existing test bug fixed here);
+  // execution_id passed to exercise the 2026-08-31 addition that marks the
+  // specific escalating execution in .project-state.json, not just the
+  // top-level status.
+  client.callTool({
+    name: "requestEscalation",
+    arguments: { agent_slug: "frontend-developer", execution_id: failId, reason: "stuck after 3 retries" },
+  })
 );
 
 await step("write_file", () =>

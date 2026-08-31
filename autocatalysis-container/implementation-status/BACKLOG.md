@@ -44,22 +44,28 @@ may turn out not worth doing on review.
   of the sleep duration? (Recurred again on grainline's T5 run, 2026-08-28,
   two separate times — manual `--resume` via a one-off script both times.
   Still not root-caused.)
-- **Standardize and simplify the MCP server (`project-state-server.js`).**
-  The tool surface has grown ad hoc across several sessions (14 tools →
-  15 with `set_env_var`, added reactively as each need came up) with real
-  inconsistencies worth a holistic pass rather than continuing to patch one
-  at a time: `execution_id` is optional on `eventLogged`/`progressUpdated`
-  (and `set_env_var` doesn't take it at all), which is exactly what caused
-  the log-attribution gap found 2026-08-24 — a fresh look might reveal more
-  of the same pattern. Two naming conventions coexist (camelCase for
-  event/context tools, snake_case for file/process ops) with a comment
-  explaining the split but no re-examination of whether it should hold
-  going forward. Worth a dedicated pass once there's a natural pause,
-  rather than mid-run-diagnosis pressure — audit every tool's parameter
-  shape for consistency (required vs. optional, naming), reconsider the
-  category boundaries, and decide whether the growing "file/process-op"
-  category (`execute_command`, `set_env_var`, `read_file`, `write_file`,
-  `git_commit`, `list_files`) still hangs together as one thing.
+- **Standardize and simplify the MCP server (`project-state-server.js`) —
+  audit pass done 2026-08-31.** Findings and fixes, verified live against a
+  real MCP client via `container-tests/mcp/smoke-test.mjs` (all 15 tools
+  pass) plus a one-off scratch script confirming the new behavior end to
+  end: `getPreviousAgentOutput`'s one outlier param (`agentName`) renamed to
+  `agent_slug`, matching every other tool. `execution_id` is now a
+  consistent optional param logged as `execution_id ?? null` across every
+  tool that calls `appendLog` (`requestEscalation` and `git_commit` didn't
+  take it at all before; `set_env_var` didn't either) — `requestEscalation`
+  additionally now marks the specific escalating execution's status in
+  `.project-state.json`, not just the top-level run status, when given one.
+  The camelCase/snake_case split and the "only some file-op tools log"
+  split were both real, but on inspection each is a deliberate, defensible
+  design choice rather than an oversight — documented explicitly in the
+  server file itself (2 new comment blocks) instead of unifying either.
+  **Found and fixed 2 more pre-existing bugs along the way**, unrelated to
+  this audit's original scope: `smoke-test.mjs`'s own `progressUpdated`,
+  `eventLogged`, and `requestEscalation` calls all omitted the
+  already-required `agent_slug` param — the smoke test itself was passing
+  by accident (each `step()` call swallows the error and reports FAIL
+  without stopping the suite), so this had been silently broken for a
+  while. All fixed, full suite now genuinely all-green.
 - **Deployment verification is Vercel-specific with no hedge.**
   `deployment-executor.md`/`deployment-validator.md` both hardcode Vercel
   CLI commands with no "adjust for the actual platform" language, even
@@ -105,10 +111,6 @@ may turn out not worth doing on review.
   (`br-winter-recipe-ayehnwta`) is the parent every isolated branch copies
   from — keep it genuinely empty, nothing should ever migrate schema onto
   it directly.
-- **Run the other 2 T3 spec variants** — `marlowe-finch-law-partners.json`
-  (real FK relationship, rich-text XSS surface) and
-  `salt-and-ember-supper-club.json` (independent resources, explicit
-  security bar) are written but have never been run.
 - **Run the remaining 3 T5 spec variants** — `switchback.json` (Board→
   Thread→Comment containment layer), `dice-and-ledger.json` (many-to-many
   save/bookmark join table), `terracotta-circle.json` (ownership-gated

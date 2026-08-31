@@ -521,6 +521,98 @@ well-audited library rather than a hand-rolled session mechanism. One
 workflow file handles every project-type complexity level, not a fork per
 tier.
 
+## T3 fully validated live: marlowe-finch-law-partners and salt-and-ember-supper-club both passed (2026-08-24)
+
+**Recovered from staleness 2026-08-31**: the original `IMPLEMENTATION-STATUS.md`
+never recorded either run happening — it still said "not yet run" as of its
+last edit, even though both completed the same day these T3 agents were
+built. Reconstructed here from each run's own `REPORT.md`
+(`../autocatalysis-runs/run-2026-08-24_002957-marlowe-finch-law-partners-t3-complete/`
+and `run-2026-08-24_113807-salt-and-ember-supper-club-t3-complete/`), not
+from memory.
+
+**`marlowe-finch-law-partners`** — first live full run since the per-project
+Vercel/Neon isolation work and the deployment-executor/deployment-validator
+split landed, both confirmed working end to end on a real unattended run
+(not just targeted single-agent probes). Full pass, all 19 steps, one
+`agentFailed` (a real accessibility defect — skipped heading level on 2
+pages, fixed and reverified), zero escalations. Deployed and independently
+re-verified: a scratch probe logged in as the real admin against the live
+site and confirmed a genuine server-side session, not just a locally-passing
+test. Real findings, several with lasting consequences for the codebase:
+- **Backend Developer discovered `NEXTAUTH_SECRET` was never set —
+  reactively, via a failing Functional Testing gate.** This is the actual
+  incident that motivated `backend-developer.md`'s standing fix (generate
+  and `set_env_var` it proactively in Step 3) — this run is the "before"
+  case.
+- **Two test-mechanics bugs, both diagnosed and fixed by
+  `test-failure-debugger`**: a `getByText` assertion against an
+  inline-edit `<input>` (structurally can't match input *values*, fixed
+  with `toHaveValue()`), and a strict-mode violation from duplicate
+  `getByText('Jordan Blake')` matches after a second suite run — root
+  cause, fixture-creating tests with fixed names and no cleanup, run
+  multiple times against the database that becomes production. **This is
+  the direct origin of `BASE-AGENT.md`'s test-data-hygiene convention and
+  `test-writer.md`'s afterEach teardown instruction**, written after the
+  user found the consequence live (see below).
+- **Security Audit caught a genuinely new `NEXTAUTH_URL` production-domain
+  gap and called Backend Developer as a reactive sub-task
+  (`called_by_execution_id`) — the first live exercise of that mechanism
+  in this project's history.** Backend Developer implemented a
+  `VERCEL_PROJECT_PRODUCTION_URL`-derivation fallback in code, which is
+  what `backend-developer.md` now does proactively (confirmed automatic,
+  no reactive fix needed, on salt-and-ember below).
+- **Found live by the user, not by any validation gate**: 4 duplicate
+  "Jordan Blake" attorneys and 3 duplicate practice areas on the public
+  deployed site, plus 5 hidden duplicate draft case studies — the direct
+  consequence of the test-data-hygiene bug above. Per explicit user
+  decision, left in place as a preserved real-world example rather than
+  cleaned up; the fix that prevents recurrence was what got prioritized.
+
+**`salt-and-ember-supper-club`** — hit the real 5-hour rate limit mid-run
+(after Image Curator, before Test Writer); `run_full_workflow_resumable`'s
+auto-resume loop didn't survive its own ~10-hour wait (see `BACKLOG.md`),
+recovered via a manual `--resume`. Once resumed, full pass, all 19 steps,
+one `agentFailed` (two real accessibility defects, both fixed and
+reverified), zero escalations. $12.67 total cost (cumulative across the
+resume), ~142:1 cache-read ratio, 267 turns. Deployed and independently
+re-verified against the live production URL. First full run to confirm,
+live, three fixes built the same day as marlowe-finch: the `agent_slug`-
+required logging change (no `execution_id: null` attribution gaps
+anywhere in this run's log), the container-stdout swap (Docker Desktop
+showed the curated log tail, not the raw stream-json firehose), and the
+test-data-hygiene convention (Test Writer proactively wrote its own
+cleanup convention, unprompted, and genuinely left no leftover fixture
+rows — unlike marlowe-finch). Other findings:
+- **Backend Developer built the `NEXTAUTH_URL` fix in from the start —
+  no reactive correction needed**, confirming marlowe-finch's fix actually
+  generalized.
+- **Functional Testing correctly distinguished a measurement failure from
+  a genuine defect**: its own rerun errored on all 5 tests, root-caused to
+  port contention from an orphaned `next-server` process left by an
+  earlier session (the exact `npm run dev &`-captures-the-wrong-PID gotcha
+  `BASE-AGENT.md`'s Conventions section documents) — not a backend defect,
+  killed the orphan, reran clean 5/5.
+- **Frontend Developer found and fixed two real, unrelated bugs during its
+  own build/test loop**, both only reproducible against a real
+  `next build && next start`: 6 DB-backed pages being statically
+  prerendered (Next.js saw no dynamic API usage at build time — fixed with
+  `export const dynamic = 'force-dynamic'`), and a post-login redirect
+  hitting a stale unauthenticated prefetch in Next's client Router Cache
+  (fixed with a hard `window.location.href` navigation).
+- **E2E Testing's double-submit-protection check fired and passed for the
+  first time live** — verified via `dispatchEvent`-based rapid
+  double-clicks on two real mutating forms, no leftover test data
+  afterward.
+- **Accessibility Testing found two genuine WCAG AA contrast failures**
+  (an event-date label at 2.41:1, every form/card border at 1.41:1, both
+  needing higher ratios) — routed back, fixed, reverified clean.
+- **Deployment Executor's env-var-push step correctly generalized beyond
+  the two variables it was written against** — pushed 4 variables
+  (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `DATABASE_URL`,
+  `NEXTAUTH_SECRET`) via the generic "discover every `set_env_var` name
+  from the session log" mechanism, not a hardcoded list.
+
 ## 2026-08-24: all 17 remaining T4/T5 agents built
 
 3 Management + 14 (9 Dev Advisors, Dependency Resolver, OS Troubleshooter,
