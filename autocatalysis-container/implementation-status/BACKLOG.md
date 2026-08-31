@@ -2,10 +2,14 @@
 
 Deferred decisions, open questions, and follow-up work surfaced across this
 project's documentation and live testing — collected here so they don't get
-lost in `IMPLEMENTATION-STATUS.md`'s session-by-session narrative. Add an
-item the moment something gets deferred; delete it the moment it's actually
-resolved (move a one-line note to `IMPLEMENTATION-STATUS.md`'s dated log if
-worth keeping a record, don't leave it stale here).
+lost in `CHANGELOG.md`'s session-by-session narrative. Add an item the
+moment something gets deferred; delete it the moment it's actually resolved
+(move a one-line note to `CHANGELOG.md` if worth keeping a record, don't
+leave it stale here).
+
+Moved into `implementation-status/` (2026-08-30) alongside `STATUS.md`,
+`AGENT-STATUS.md`, and `CHANGELOG.md` — see `STATUS.md` for how the four
+files relate.
 
 This is a first pass swept from all project documentation on 2026-08-23 —
 not yet reviewed/prioritized with the user. Leaned inclusive: some of these
@@ -37,7 +41,9 @@ may turn out not worth doing on review.
   the automatic path needs to actually be reliable to deliver what it was
   built for. Worth investigating if it recurs: does the sleep itself get
   killed, or does the whole shell/process-group get torn down independent
-  of the sleep duration?
+  of the sleep duration? (Recurred again on grainline's T5 run, 2026-08-28,
+  two separate times — manual `--resume` via a one-off script both times.
+  Still not root-caused.)
 - **Standardize and simplify the MCP server (`project-state-server.js`).**
   The tool surface has grown ad hoc across several sessions (14 tools →
   15 with `set_env_var`, added reactively as each need came up) with real
@@ -62,9 +68,6 @@ may turn out not worth doing on review.
   this has never actually mattered — deliberately left as-is for now
   (2026-08-23 conversation) rather than generalizing speculatively. Revisit
   if a spec ever needs a non-Vercel platform.
-- **Rerun a T3 spec to validate the deployment-executor/deployment-validator
-  split.** The split (2026-08-23) was built in response to a real incident
-  but has never itself been run live yet.
 - **Test-data hygiene against shared persistent state — resolved
   2026-08-24, found a home in `BASE-AGENT.md`'s Conventions** (a general
   "clean up what a CREATE-flow test creates against real persistent
@@ -75,9 +78,7 @@ may turn out not worth doing on review.
   one workflow session against the database that became production —
   result, 4 duplicate attorneys and 3 duplicate practice areas visible on
   the live deployed site, found by the user, not by any validation gate.
-  Not yet re-verified against a fresh T3 run (the fix landed after
-  marlowe-finch already completed) — worth watching on the next one
-  (`salt-and-ember-supper-club.json`).
+  Re-verified clean on later T3/T4/T5 runs — no recurrence.
 - **`BASE-DEVELOP.md`** — the parallel to `BASE-VALIDATION.md` for the
   Develop category (Frontend Developer, Backend Developer, Integration
   Developer, Test Writer). Not yet swept for actual duplication the way
@@ -88,73 +89,59 @@ may turn out not worth doing on review.
   (2026-08-23).** `deployment-executor.md` links to a Vercel project named
   after the spec's `project_id` instead of the shared `workspace` default.
   `deployment-planner.md`'s Step 4a provisions a fresh Neon branch the same
-  way, via a new `set_env_var` MCP tool that mutates the MCP server's own
-  long-lived `process.env` — every later `execute_command` call inherits it
-  (confirmed live: a probe session called `set_env_var` then
-  `execute_command("echo $VAR")` and got the new value back). Deliberately
-  agent-driven, not a launcher-script pre-flight step, so
-  `container-tests/*.sh` stay plain test harnesses that just kick off the
-  workflow. Live-verified through the real MCP protocol via
-  `run-single-agent.sh infrastructure/deployment-planner` against the
-  aldercrest T3 spec: it correctly detected `NEON_API_KEY`/`NEON_PROJECT_ID`,
-  provisioned a real branch, and pointed `DATABASE_URL` at it — branch
-  deleted afterward via Neon's API. Not yet exercised inside an actual full
-  `run-full-workflow.sh` run (still only isolated single-agent testing).
-  **No automated cleanup story, and that's a deliberate decision, not an
-  open gap (2026-08-25)**: every real run leaves its branch and Vercel
-  project behind, and the free Neon plan's 10-branch-per-project cap was
-  hit in practice during T4 (5 of 10 used after just 3 real T3/T4 runs).
-  The user's call: manage branch cleanup manually rather than building
-  automation for it, since Neon itself is Phase-1-only scaffolding —
-  Phase 2 (Cloud Automation) replaces it with an AWS-based database
-  approach, making per-run Neon-branch cleanup tooling throwaway work.
-  Don't build automated Neon cleanup; if the 10-branch cap blocks a run,
-  that's the signal to delete old test branches manually (see which
-  branches exist via the Neon API `GET /projects/{id}/branches`), not to
-  add tooling.
-  **Found and fixed a real contamination bug the same day**: Neon branches
-  are copy-on-write from whatever branch is named as `parent_id` at creation
-  time; Step 4a's first version didn't specify one, so it silently used the
-  project's default branch — which by then already had `Project`/
-  `_prisma_migrations` tables from the original (pre-isolation) aldercrest
-  run. Every "fresh" branch would have silently inherited that. Fixed by
-  creating a dedicated, permanently-empty `template` branch
-  (`br-winter-recipe-ayehnwta`) that Step 4a now explicitly parents every
-  new branch to, with a logged (not silent) fallback if `template` is ever
-  missing. **Keep `template` genuinely empty going forward** — nothing
-  should ever migrate schema onto it directly; its only job is being the
-  stable, clean parent every isolated branch copies from.
+  way, via a `set_env_var` MCP tool that mutates the MCP server's own
+  long-lived `process.env` — every later `execute_command` call inherits
+  it. **No automated cleanup story, and that's a deliberate decision, not
+  an open gap (2026-08-25)**: every real run leaves its branch and Vercel
+  project behind, and the free Neon plan's 10-branch-per-project cap is a
+  real constraint in practice (7/10 used as of 2026-08-30, after grainline
+  and patchbay-collective). The user's call: manage branch cleanup manually
+  rather than building automation for it, since Neon itself is
+  Phase-1-only scaffolding — Phase 2 (Cloud Automation) replaces it with an
+  AWS-based database approach, making per-run Neon-branch cleanup tooling
+  throwaway work. Don't build automated Neon cleanup; if the 10-branch cap
+  blocks a run, that's the signal to delete old test branches manually, not
+  to add tooling. A dedicated, permanently-empty `template` branch
+  (`br-winter-recipe-ayehnwta`) is the parent every isolated branch copies
+  from — keep it genuinely empty, nothing should ever migrate schema onto
+  it directly.
 - **Run the other 2 T3 spec variants** — `marlowe-finch-law-partners.json`
   (real FK relationship, rich-text XSS surface) and
   `salt-and-ember-supper-club.json` (independent resources, explicit
   security bar) are written but have never been run.
+- **Run the remaining 3 T5 spec variants** — `switchback.json` (Board→
+  Thread→Comment containment layer), `dice-and-ledger.json` (many-to-many
+  save/bookmark join table), `terracotta-circle.json` (ownership-gated
+  state mutation) are written but have never been run. The next one is
+  Workflow Planner's second live test, exercising the 2026-08-30 full-roster
+  generalization (see `CHANGELOG.md`) for the first time — check Neon
+  branch quota first (7/10 used as of 2026-08-30).
 - **Project Manager correctly *skipping* Image Curator is still
-  unexercised.** Both T2 variants and the one T3 variant run so far all had
-  real image needs. A text-only spec would be the next test of that
-  specific skip path.
+  unexercised.** Every real spec run so far has had real image needs. A
+  text-only spec would be the next test of that specific skip path.
 - **`Runtime Error Debugger` and `Logic Debugger` remain unexercised**
-  across every T1/T2/T3 run so far — not actionable (can't be forced by
-  spec design, per `TESTING-CONVENTIONS.md`'s Dev Advisor framing), just
-  worth continuing to watch for as more/varied runs happen.
+  across every run so far — not actionable (can't be forced by spec design,
+  per `TESTING-CONVENTIONS.md`'s Dev Advisor framing), just worth
+  continuing to watch for as more/varied runs happen.
 - **Neon Auth as an alternative to NextAuth v4**, once a spec ever needs
   real multi-user auth (public signup, OAuth) rather than just a single
   admin login. Explicitly not the right default for what T3 tests today
   (would remove the auth-implementation surface `Security Audit`/`Logic
-  Debugger` exist to check) — see the 2026-08-23 conversation reasoning if
-  this comes up again.
+  Debugger` exist to check).
+- **`git_commit`'s new session-stream logging (2026-08-30) hasn't been
+  exercised live yet** — requested and built same day, but no run has made
+  a commit through it since. Confirm on the next T5 run that a `git_commit`
+  event with message + hash actually shows up in `.session-log.jsonl`.
 
 ## Documentation health
 
-- **`IMPLEMENTATION-STATUS.md` has gone stale/inconsistent at least twice**
-  (a "27 of 39" count that predated T2 entirely, an "18" vs "24" vs "23"
-  miscount during the T3 build-out) — both caught and fixed by recounting
-  directly from the roster table rather than trusting running prose. Worth
-  a periodic gut-check (recount the roster table's ✅ marks directly)
-  rather than assuming prose totals stay accurate as the doc grows.
-- **This file itself (`BACKLOG.md`) needs the discipline stated at the top
+- **This file (`BACKLOG.md`) needs the discipline stated at the top
   actually followed** — add on defer, delete on resolve. Easy to let it
-  silently go stale the same way `IMPLEMENTATION-STATUS.md`'s "Explicitly
-  NOT built yet" section did.
+  silently go stale, which is exactly why `IMPLEMENTATION-STATUS.md` got
+  split into this `implementation-status/` folder in the first place
+  (2026-08-30) — periodically re-read this file end to end and delete
+  anything a later `CHANGELOG.md` entry has already resolved, rather than
+  letting resolved items accumulate.
 - **`workspace/.claude-usage.json` can get silently overwritten by an
   unrelated `docker compose run` targeting the same bind-mounted
   `/workspace`, discovered writing marlowe-finch's `REPORT.md`
@@ -187,7 +174,9 @@ may turn out not worth doing on review.
   doesn't scale as a *strategy* — it only ever catches what's already gone
   wrong once, never the next unknown class of issue. The user was explicit:
   "I don't want to code in every bad piece of design into agents and
-  workflows."
+  workflows." (A fourth instance surfaced 2026-08-28: a stale-closure
+  double-submit race pattern recurred across grainline's forms even after
+  the T4-era fix — see `CHANGELOG.md` — reinforcing that this remains open.)
   Genuinely open, not to be resolved without more thought:
   - **Consultation mechanism** — a new read step each relevant agent takes
     (a `frontend-best-practices.md` the way `getPreviousAgentOutput` reads
@@ -202,7 +191,7 @@ may turn out not worth doing on review.
     just invoked live instead of read directly.
   - **Granularity** — one universal doc, one per agent category (this
     would live naturally alongside the still-unbuilt `BASE-DEVELOP.md`
-    below), or one per stack/framework (Next.js-specific hygiene looks
+    above), or one per stack/framework (Next.js-specific hygiene looks
     different from a hypothetical future non-Next.js target)?
   - **Relates to, but isn't the same as, the "Skills vs Agents" item
     below** — that's about reusable *operations* (git/GitHub/npm
@@ -210,40 +199,23 @@ may turn out not worth doing on review.
     *standards* (durable knowledge agents build against). Worth deciding
     both together rather than in isolation, since they're both really
     "how does shared knowledge get structured across agents" questions.
-- **Per-project-generated workflows**, rather than one hand-authored
-  workflow file covering every complexity level — composing a sequence
-  from the full agent roster directly, needed for genuinely different
-  project types (mobile/desktop) and cross-cutting traits like a
-  brownfield project that a one-file-per-type model can't represent
-  cleanly. Still genuinely open at that scope. **A first, smaller step
-  shipped 2026-08-28**: `Workflow Planner` (`container/agents/management/`)
-  formalizes candidate-step judgment into a single explicit upfront plan
-  instead of Project Manager deciding piecemeal through the run — but it
-  still only selects among `website-workflow.md`'s fixed 21 steps, not the
-  full roster. See `IMPLEMENTATION-STATUS.md`'s "Workflow Planner added
-  (2026-08-28)" for the full reasoning, including why it stayed in-session
-  rather than a separate planner process/container.
 - **`--model` tiering per workflow step**, instead of the current
   single-model monolithic session. Evidence so far (cache-read ratios of
-  ~137:1 to ~171:1 across 4 separate runs) argues against restructuring
-  without a much stronger reason, since it would break the prompt-cache
-  reuse the current design gets for free. Revisit only if run volume grows
-  enough that per-step cost actually matters more than it does now.
+  ~137:1 to ~171:1 across several separate runs) argues against
+  restructuring without a much stronger reason, since it would break the
+  prompt-cache reuse the current design gets for free. Revisit only if run
+  volume grows enough that per-step cost actually matters more than it does
+  now.
 - **`execute_command`'s timeout value (10 min default) is a guess**, not
   tuned against real data — generous enough that it's never actually fired
   yet. Revisit if it ever fires on a legitimately-slow-but-not-hung
   command.
-- **Cloud deployment open questions** (from `IMPLEMENTATION-STATUS.md`,
-  pre-dates T2/T3): whether `requestEscalation` needs a formal cloud-side
-  equivalent (a `project_errors` row or dedicated endpoint) designed now or
-  when that work actually starts; whether a separate external MCP proxy
-  service is needed at all vs. the in-container server calling a
-  project-tracking API directly (leaning toward the latter for simplicity).
-- **Test project spec #5 (Community/Forum)** — 5 variants written
-  (2026-08-25, `specs/tier-5-community-forum/`) but none run yet. T4
-  (Simple SaaS App) is done: `basecairn.json` ran full end-to-end
-  (2026-08-25), deployed, and was verified live in production — see
-  `IMPLEMENTATION-STATUS.md`.
+- **Cloud deployment open questions** (pre-dates T2/T3): whether
+  `requestEscalation` needs a formal cloud-side equivalent (a
+  `project_errors` row or dedicated endpoint) designed now or when that
+  work actually starts; whether a separate external MCP proxy service is
+  needed at all vs. the in-container server calling a project-tracking API
+  directly (leaning toward the latter for simplicity).
 - **`.env` has no durable central home, and this already caused a real
   gap (2026-08-25).** `NEON_API_KEY`/`NEON_PROJECT_ID` existed for the Aug
   24 T3 runs but were gone from the main checkout's `.env` by the time the
@@ -251,15 +223,15 @@ may turn out not worth doing on review.
   worktree's own copy and never propagated back. `.env` is gitignored and
   per-checkout by design (correctly, for a secrets file), but nothing
   currently keeps the main checkout's copy authoritative/current as
-  worktrees come and go. Worth a decision before this recurs a third time:
-  a documented "always add new credentials to the main checkout's `.env`
+  worktrees come and go. Worth a decision before this recurs again: a
+  documented "always add new credentials to the main checkout's `.env`
   first, then copy into a worktree" discipline, a small setup script that
   copies from a fixed host-local location, or something else.
 - **Phase 2 (Cloud Automation) and Phase 3 (Customer Experience)**, per
   `plans/PROJECT-OVERVIEW.md` — the big-picture roadmap beyond local
   testing. Phase 3 specifically (customer handoff/delivery) already has its
   own memory note (`project_customer_handoff_gap.md`) — explicitly deferred
-  until at least that phase, not step-1 work. **Database provider is part
+  until at least that phase, not Phase 1 work. **Database provider is part
   of this transition (2026-08-25 decision)**: Neon gets replaced with an
   AWS-based database approach when Phase 2 starts — a reason not to invest
   further in Neon-specific tooling (branch cleanup automation, quota
@@ -284,11 +256,14 @@ may turn out not worth doing on review.
 - **`plans/step-1/workflow-spec.md`'s "Future Workflows" section is stale,
   not a live item** — it describes one-workflow-file-per-project-type
   (`crud-app-workflow.md`, `e-commerce-workflow.md`, `mobile-app-workflow.md`),
-  which the actual T3 decision (2026-08-23) directly contradicts: one
+  superseded twice over: first by the T3 decision (2026-08-23) that one
   `website-workflow.md` handles the full complexity range via core/candidate
-  steps instead. Noted here so it doesn't get mistaken for a real backlog
-  item if re-read later — the per-project-*generated*-workflow idea above
-  is the actual live version of this thought, not this one.
+  steps, then by the 2026-08-30 generalization that replaced
+  `website-workflow.md` itself with `WORKFLOW.md`'s roster-composition
+  design (see `CHANGELOG.md`). Noted here so it doesn't get mistaken for a
+  real backlog item if re-read later — genuinely new project types
+  (mobile/desktop, brownfield) remain unbuilt and unrepresented, which is
+  the live version of this thought, not the stale per-type-file idea.
 - **`plans/step-2/` is a complete, ready-to-build plan for the next major
   phase** (cloud infra: ECS Fargate, RDS Postgres, an external MCP service,
   a full DB schema, a REST API, its own testing strategy) — treat the whole
@@ -300,7 +275,12 @@ may turn out not worth doing on review.
   - Where the future DB-generated workflow markdown actually lives — 3
     options on the table (S3 bucket / baked into the image / generated
     dynamically via an MCP tool), explicitly undecided —
-    `database-spec.md`, "Workflow Markdown Generation"
+    `database-spec.md`, "Workflow Markdown Generation." Workflow Planner's
+    `agentCompleted`-based plan recording (built 2026-08-28, generalized
+    2026-08-30) already answers this in practice for the *plan itself*
+    (the dynamic-MCP-tool option) — the roster document (`WORKFLOW.md`)
+    that plan is composed *from* is still a static file, so this item isn't
+    fully closed.
   - Container→MCP authentication mechanism unspecified (project ID in
     headers? JWT?) — `container-spec.md`
   - A possible future migration to a graph database (Neo4j) if
@@ -314,10 +294,10 @@ may turn out not worth doing on review.
     without a rewrite. Worth keeping in mind as the bridge design once
     Phase 2 actually starts, not just another TBD.
 
-## Candidate agents beyond the 41 (2026-08-25, not committed)
+## Candidate agents beyond the 42 (2026-08-25, not committed)
 
 Speculative — a list to react to later, not a queue to build from. Every
-one of the 41 built so far came from a concrete planned slot or a real
+one of the 42 built so far came from a concrete planned slot or a real
 encountered gap (`feedback_agent_build_methodology.md`'s discipline); none
 of these have that yet. Each is motivated by something actually observed
 this session, not blue-sky brainstorming, but "motivated" isn't the same
@@ -325,9 +305,9 @@ as "needed" — don't build any of these without a real spec/run surfacing
 an actual gap they'd close.
 
 - **SEO Auditor** (validation) — meta tags, sitemap, robots.txt, structured
-  data, canonical URLs. Genuinely untested by any T1–T4 validation gate so
-  far (Performance/Accessibility/Security Audit don't cover it), and a
-  real gap for a system whose whole output is public-facing websites.
+  data, canonical URLs. Genuinely untested by any validation gate so far
+  (Performance/Accessibility/Security Audit don't cover it), and a real gap
+  for a system whose whole output is public-facing websites.
 - **Content/Copy Editor** (design or validation) — reviews generated
   marketing/UI copy for tone consistency, grammar, and clarity. No current
   agent checks *written content quality* as its own dimension — Visual
@@ -341,6 +321,6 @@ an actual gap they'd close.
   already covers structurally.
 - **Cost Guard** (management) — mid-run spend/turn monitoring distinct
   from `Stuck Detector`'s workflow-*correctness* focus (a run can be
-  correctly, expensively spinning). Directly motivated by this session's
-  own token-budget conversation — there's currently no agent watching
-  spend *during* a run, only `Reporting`'s after-the-fact tally.
+  correctly, expensively spinning). Directly motivated by an early
+  token-budget conversation — there's currently no agent watching spend
+  *during* a run, only `Reporting`'s after-the-fact tally.

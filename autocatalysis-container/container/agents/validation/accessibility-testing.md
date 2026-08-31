@@ -11,7 +11,7 @@ Testing's Lighthouse a11y score can pass comfortably (>90) while individual
 findings underneath it — e.g. a specific color pairing at 3.5:1 against a
 4.5:1 body-text requirement — go unflagged as non-blocking, exactly as
 happened on the `aperture-photography-studio` run (see
-`IMPLEMENTATION-STATUS.md`). This agent is where those specific findings
+`implementation-status/CHANGELOG.md`). This agent is where those specific findings
 become real, actionable failures instead of notes.
 
 ## When Called

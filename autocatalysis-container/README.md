@@ -11,7 +11,9 @@ project end to end. It's deliberately structured so that a later cloud
 deployment requires no changes to agent definitions or workflow files — only
 the transport underneath the MCP tools changes.
 
-See `IMPLEMENTATION-STATUS.md` for what's built vs. still stubbed out.
+See `implementation-status/STATUS.md` for current state, or
+`implementation-status/AGENT-STATUS.md` for what's built vs. still stubbed
+out agent-by-agent.
 
 ## Layout
 
@@ -31,7 +33,7 @@ autocatalysis-container/
 │   │   ├── management/
 │   │   └── validation/
 │   ├── workflows/                # Workflow files (top-level, not nested under
-│   │   └── website-workflow.md   # agents/ — see "Design notes" below)
+│   │   └── WORKFLOW.md           # agents/ — see "Design notes" below)
 │   ├── mcp/                        # Local MCP server (stdio)
 │   │   ├── package.json
 │   │   ├── project-state-server.js

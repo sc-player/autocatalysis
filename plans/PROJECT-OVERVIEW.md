@@ -1,5 +1,9 @@
 # Autocatalysis — Project Overview
 
+*The original vision/roadmap doc — for current progress against it (Phase 1
+is nearly complete as of 2026-08-30), see
+`autocatalysis-container/implementation-status/STATUS.md`.*
+
 **Vision:** AI agents autonomously build software from customer descriptions
 
 **Target Market:** Non-technical customers who want custom software without hiring developers

@@ -9,8 +9,8 @@ resource named in the spec maps to routes — before Data Model Designer or
 Backend Developer start, so they build against a coherent structure instead
 of each independently improvising boundaries that might not agree. Also the
 destination for a later "this looks architectural, not component-level"
-hand-off from validation agents, per `website-workflow.md`'s Decision
-Points.
+reactive hand-off from validation agents (see e.g. `e2e-testing.md`'s Error
+Handling).
 
 ## When Called
 - **Candidate**, after Deployment Planner, before Data Model Designer.

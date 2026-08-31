@@ -36,17 +36,18 @@ Frontend Developer silently assuming a default deep into the workflow.
 Call `agentStarted("deployment-planner")`. Call `getProjectSpec()`.
 
 ### Step 2: Decide the platform
-Default: **Vercel**, for any `project_type: website` spec — proven to work
-end to end for this project type. If the spec explicitly names a different
-target this agent has no support for, don't guess a workaround —
-`requestEscalation` rather than silently picking something unsupported.
+Default: **Vercel**, for any spec describing a browser-facing app — proven
+to work end to end for every such project so far. If the spec explicitly
+names a different target this agent has no support for, don't guess a
+workaround — `requestEscalation` rather than silently picking something
+unsupported.
 
 ### Step 3: Decide the framework approach
 Default: **Next.js + React + Tailwind**. Check the spec's `requirements` for
-anything that would change this (e.g. a project type this default doesn't
-fit) — for `project_type: website` specs seen so far, the default holds.
-Note the reasoning via `eventLogged` either way, same as any other agent
-choosing a sane default over an unspecified preference.
+anything that would change this (e.g. a target this default doesn't fit) —
+for every browser-facing spec seen so far, the default holds. Note the
+reasoning via `eventLogged` either way, same as any other agent choosing a
+sane default over an unspecified preference.
 
 ### Step 4: Decide database and auth strategy, if needed
 Read the spec's acceptance criteria for persistent/admin-managed data (a
@@ -85,7 +86,7 @@ Only reached when Step 4 decided a database is needed. Check
 **Both set** — provision a fresh branch scoped to this run rather than
 reusing whatever `DATABASE_URL` is already in the environment (a shared,
 persistent database accumulates schema drift and stray test data across
-separate runs — see `BACKLOG.md`):
+separate runs — see `implementation-status/BACKLOG.md`):
 1. Find the dedicated, permanently-empty **`template`** branch to copy from:
    `execute_command("curl -sS https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches -H \"Authorization: Bearer $NEON_API_KEY\"")`.
    Find the entry whose `name` is exactly `template` and note its `id`.
@@ -93,7 +94,7 @@ separate runs — see `BACKLOG.md`):
    branches are copy-on-write from whatever branch you name as parent at
    creation time, and the default branch accumulates real schema/data from
    real runs over time (this happened for real, 2026-08-23 — see
-   `BACKLOG.md`). `template` exists specifically so every isolated branch
+   `implementation-status/BACKLOG.md`). `template` exists specifically so every isolated branch
    starts from a genuinely clean, stable base regardless of what else has
    happened on the default branch since.
    **`template` not found** — this is a real gap, not something to route

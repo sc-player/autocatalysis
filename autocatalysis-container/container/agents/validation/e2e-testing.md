@@ -77,21 +77,28 @@ two requests instead of one.
   `called_by_execution_id` set to this execution. Don't route back through
   Frontend Developer just to have it re-diagnose something already
   diagnosed — that wastes a full cycle on no new information.
+- An uncaught runtime exception (Step 4) matches a diagnosis Frontend
+  Developer already logged for it → call `runtime-error-debugger` directly,
+  same reasoning as the test-failure branch above — don't re-diagnose a
+  known issue.
 - A form fires two requests on a rapid double-click (Step 6) → back to
   Frontend Developer with the specific form/endpoint — this is a build gap
   (missing disable-while-in-flight), not a debugger-shaped problem.
-- Any other failure sends the workflow back to Frontend Developer with the
-  specific failure details (per the workflow's decision points and
-  BASE-VALIDATION.md's "You are a gate, not a fixer").
 - If the failure looks like an architecture problem rather than a component
-  bug (e.g. broken routing across pages), call `architecture-designer` for
-  guidance before sending back to Frontend Developer.
+  bug (e.g. broken routing across pages) → call `architecture-designer`
+  reactively, with `called_by_execution_id` set, for a diagnosis of whether
+  it's genuinely structural before routing back to Frontend or Backend
+  Developer.
+- Any other failure (undiagnosed, or a build/console/responsive issue) sends
+  the workflow back to Frontend Developer with the specific failure details
+  (per BASE-VALIDATION.md's "You are a gate, not a fixer").
 
 ## MCP Tools Used
 `agentStarted`, `execute_command`, `getPreviousAgentOutput`, `agentCompleted`,
 `agentFailed`, `eventLogged`
 
 ## Next Agent
-On success: `performance-testing`. On failure: `test-failure-debugger`
-directly if the failure matches an already-logged diagnosis, otherwise
-`frontend-developer` (with the failure details attached).
+On success: `visual-validation`. On failure: `test-failure-debugger` or
+`runtime-error-debugger` directly if the failure matches an already-logged
+diagnosis, `architecture-designer` reactively if it looks structural,
+otherwise `frontend-developer` (with the failure details attached).

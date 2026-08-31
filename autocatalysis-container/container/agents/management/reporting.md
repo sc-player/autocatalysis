@@ -100,7 +100,7 @@ N, acceptance_criteria_total: M, per_agent_table_included: true|false }`.
 
 ## Error Handling
 - `.claude-usage.json` missing or looks corrupted/overwritten (see
-  BACKLOG.md's marlowe-finch incident) → reconstruct cost/turn narrative
+  implementation-status/BACKLOG.md's marlowe-finch incident) → reconstruct cost/turn narrative
   from `.session-log.jsonl` instead (append-only, not subject to the same
   overwrite risk), note the substitution explicitly in the report rather
   than silently presenting recovered data as if it were the original

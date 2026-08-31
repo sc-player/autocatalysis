@@ -17,7 +17,7 @@ After Visual Designer succeeds, before Test Writer starts.
   images nobody asked for.
 - For each image need, query a stock photo API for real, relevant, properly
   licensed photography — never generate a placeholder graphic standing in
-  for a photo. That gap (see `IMPLEMENTATION-STATUS.md`'s T1 findings on
+  for a photo. That gap (see `implementation-status/CHANGELOG.md`'s T1 findings on
   `photography-studio`) is the entire reason this agent exists.
 - Download the actual image files into the workspace, sized reasonably for
   web use (don't ship a 6000px source file for a 1200px display slot).

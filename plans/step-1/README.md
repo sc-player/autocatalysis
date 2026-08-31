@@ -1,5 +1,10 @@
 # Autocatalysis — Step 1: Local Autonomous Development Testing
 
+*This is the original design plan, written before any of it was built —
+frozen historical intent, not kept in sync with what actually happened. For
+what's actually built and its current status, see
+`autocatalysis-container/implementation-status/STATUS.md`.*
+
 **Goal:** Prove that AI agents can autonomously build software in a containerized environment
 
 **Duration:** 4-6 weeks

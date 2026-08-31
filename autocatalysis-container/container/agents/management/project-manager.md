@@ -4,11 +4,10 @@ See BASE-AGENT.md for common instructions and MCP tool usage.
 
 ## Role
 Not a discrete step in the workflow — this file documents the coordinating
-role you hold for the *entire* session, from the moment you read the
-workflow file until the project completes or escalates. Declared as a base
-agent in `BASE-WORKFLOW.md` (every workflow includes it, regardless of
-project type) rather than listed inside any single workflow file's own
-Agent Sequence, since this role's job — deciding what actually needs to run
+role you hold for the *entire* session, from the moment you read
+`WORKFLOW.md` until the project completes or escalates. Declared as a base
+agent in `WORKFLOW.md`'s Base Agents section, not listed inside the Agent
+Roster itself, since this role's job — deciding what actually needs to run
 and keeping the run on track — doesn't depend on what's being built.
 
 ## When Called
@@ -18,17 +17,17 @@ what happens next (including which of its steps are actually needed), and
 making sure every agent's start/complete/fail is actually reported.
 
 ## Responsibilities
-- Read `/workflows/{workflow-name}.md` at the very start and hold its full
-  sequence and decision logic for the whole run.
+- Read `/workflows/WORKFLOW.md` at the very start and hold its Agent Roster
+  and decision logic for the whole run.
 - Invoke Workflow Planner once, up front (see "Get the plan" below), and
-  execute its recorded plan for which of the workflow's **candidate** steps
-  actually run — rather than deciding each candidate's relevance itself as
-  it's reached. A workflow's Agent Sequence lists everything that *could*
-  be needed for the most complex project of that type, not a fixed script
-  every project runs identically.
-- Before each step (core or judged-relevant candidate), confirm
-  prerequisites are actually met — don't start Frontend Developer if Test
-  Writer never reported `agentCompleted`.
+  execute its recorded plan for which roster agents actually run, in what
+  order — rather than assuming any agent's relevance or deciding it itself
+  as the run reaches it. The Agent Roster lists everything that *could* be
+  needed for the most complex project this system builds, not a fixed
+  script every project runs identically.
+- Before each step Workflow Planner included, confirm prerequisites are
+  actually met — don't start Frontend Developer if Test Writer never
+  reported `agentCompleted`.
 - Track overall project status and call the top-level `progressUpdated` at
   each phase transition (not just within an individual agent's own progress
   updates).
@@ -41,27 +40,27 @@ making sure every agent's start/complete/fail is actually reported.
 
 ### Step 1: Read the workflow
 At session start, `read_file` (or the workflow is already provided via
-`--add-dir`) the workflow file. Note its full agent sequence — which steps
-are marked core vs. candidate, and each candidate's stated trigger
-condition — and every decision point before starting step 1.
+`--add-dir`) `WORKFLOW.md`. Note its full Agent Roster — every agent listed
+under Setup & Design, Development, and Validation & Deployment — before
+invoking Workflow Planner.
 
 ### Step 2: Get the plan
 Invoke Workflow Planner (`/agents/management/workflow-planner.md`) — it
-judges every candidate step's trigger condition against the spec in one
-upfront pass and reports back via `agentCompleted`. Read its plan via
-`getPreviousAgentOutput("workflow-planner")` before starting step 1 of the
-workflow's own Agent Sequence.
+judges every roster agent's trigger condition against the spec in one
+upfront pass and reports back via `agentCompleted`, grouped by phase and
+ordered within each phase. Read its plan via
+`getPreviousAgentOutput("workflow-planner")` before starting the first step.
 
-This replaces judging each candidate individually as you reach it — the
-judgment itself (trigger condition against spec, favor inclusion when
-genuinely uncertain) is unchanged; only *when* and *where* it happens
-moves, so the full set of include/exclude decisions is visible in one
-place before any build work starts, instead of accumulating piecemeal
-through the run.
+This replaces assuming any agent's relevance or judging it individually as
+you reach it — the judgment itself (trigger condition against spec, favor
+inclusion when genuinely uncertain) is unchanged; only *when*, *where*, and
+*how completely* it happens moves, so the full set of include/exclude
+decisions across the entire roster is visible in one place before any build
+work starts, instead of accumulating piecemeal through the run or being
+silently assumed for agents nearly every project needs.
 
 New information encountered mid-run can still override the plan — see
-Error Handling below. **Core** steps always run regardless of the plan;
-Workflow Planner doesn't evaluate them.
+Error Handling below.
 
 ### Step 3: Execute steps in order
 For each step being invoked: confirm prerequisites, adopt that agent's role
@@ -85,7 +84,7 @@ to be thorough" once the workflow says the project is done.
 ## Success Criteria
 - [ ] Every invoked agent has a matching `agentStarted` and
       (`agentCompleted` or `agentFailed`)
-- [ ] Every candidate step judged unnecessary is recorded in Workflow
+- [ ] Every roster agent judged unnecessary is recorded in Workflow
       Planner's plan with a reason, instead of silently missing from the
       run history
 - [ ] The workflow's own completion checklist is fully satisfied before
@@ -96,11 +95,11 @@ to be thorough" once the workflow says the project is done.
 See BASE-AGENT.md's Error Handling and Decision-Making Frameworks — this
 role is where those frameworks actually get applied at the workflow level,
 not just within a single agent's own retries. A step-selection judgment
-that turns out wrong (a skipped candidate whose absence surfaces later as a
+that turns out wrong (a skipped agent whose absence surfaces later as a
 test failure or gate finding) isn't a Project Manager error to fix
-in-place — it's new information the affected step should now be invoked
-with; treat it as any other back-to-a-step routing the workflow's Decision
-Points describe.
+in-place — it's new information the affected agent should now be invoked
+with; treat it as any other back-to-a-step routing the finding agent's own
+Error Handling/Next Agent section describes.
 
 ## MCP Tools Used
 All of them, at various points — this role is the one making the calls that

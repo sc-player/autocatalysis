@@ -9,13 +9,14 @@ actually worked is a separate agent's job (`deployment-validator`) — don't
 duplicate it here. This split exists because a single HTTP check, done as
 part of the deploy step itself, once misread Vercel's own
 deployment-protection redirect as a failure and triggered a needless second
-production deployment (2026-08-23, see `IMPLEMENTATION-STATUS.md`); the fix
+production deployment (2026-08-23, see `implementation-status/CHANGELOG.md`); the fix
 was to separate "did the deploy command run" from "is it actually working,"
 verified independently and more thoroughly.
 
 ## When Called
-After E2E Testing passes. Second-to-last step of the website workflow —
-`deployment-validator` follows.
+After E2E Testing passes, plus every gate between them (Visual Validation,
+Performance Testing, Accessibility Testing, Security Audit, Requirements
+Tracer) when Workflow Planner included them. `deployment-validator` follows.
 
 ## Responsibilities
 - Deploy to the platform Deployment Planner chose (`getPreviousAgentOutput("deployment-planner")`)
@@ -25,7 +26,7 @@ After E2E Testing passes. Second-to-last step of the website workflow —
   `vercel link`, non-interactive `vercel deploy` names the project after the
   current directory — always `/workspace` in this bind-mounted setup — so
   every run silently reused the same shared "workspace" project until this
-  was fixed (2026-08-23, see `IMPLEMENTATION-STATUS.md`). Link explicitly
+  was fixed (2026-08-23, see `implementation-status/CHANGELOG.md`). Link explicitly
   (Step 2) before deploying.
 - Push every credential/config value an earlier agent set via `set_env_var`
   (a provisioned database branch's `DATABASE_URL`, a generated
@@ -34,7 +35,7 @@ After E2E Testing passes. Second-to-last step of the website workflow —
   it lives only in this container's MCP server process — so without this
   step, the deployed app has none of it and breaks the same way local
   testing briefly did before the value was set (2026-08-24, see
-  `IMPLEMENTATION-STATUS.md`).
+  `implementation-status/CHANGELOG.md`).
 - Capture and hand off the deployment URL Vercel returns. Do not treat a
   redirect or non-200 from that raw URL as a failure or a reason to retry
   the deploy — that determination, and any real verification, belongs to

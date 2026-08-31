@@ -8,7 +8,7 @@ Run a security audit — baseline checks for every project, real depth
 (injection risk, session security, authorization coverage) when the
 project actually has a database or auth surface to audit. First tier this
 agent has real material to work with (see
-`IMPLEMENTATION-STATUS.md`'s T3 notes) — no T1/T2 spec has had a database
+`implementation-status/AGENT-STATUS.md`'s T3 notes) — no T1/T2 spec has had a database
 or login.
 
 ## When Called

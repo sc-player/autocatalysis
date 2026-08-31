@@ -67,7 +67,7 @@ wrong and why it matters (not just "performance could be better").
 
 ## Error Handling
 - Lighthouse tracing fails to start (e.g. the `/dev/shm` issue this
-  container hit before — see `IMPLEMENTATION-STATUS.md`) → this is a
+  container hit before — see `implementation-status/CHANGELOG.md`) → this is a
   measurement failure, not evidence of bad performance. Don't report a
   resulting 0/null score as a real finding. Retry once; if it still can't
   measure, `requestEscalation` rather than reporting a false failure.

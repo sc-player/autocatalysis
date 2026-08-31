@@ -15,7 +15,7 @@
  *   .session-log.jsonl     - append-only event log, one JSON object per line
  *
  * Runtime-verified against @modelcontextprotocol/sdk 1.30.0 — see
- * ../container-tests/mcp/smoke-test.mjs and ../IMPLEMENTATION-STATUS.md.
+ * ../container-tests/mcp/smoke-test.mjs and ../implementation-status/CHANGELOG.md.
  */
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -326,7 +326,7 @@ function capOutput(text, maxChars = MAX_COMMAND_OUTPUT_CHARS) {
 // Framework can actually run -- retry, call a debugger, escalate. A hung
 // command never returns at all, so none of that machinery ever gets a
 // chance to fire; the whole session just goes silent until a human notices
-// and manually intervenes (see IMPLEMENTATION-STATUS.md's 2026-08-23
+// and manually intervenes (see implementation-status/CHANGELOG.md's 2026-08-23
 // Backend Developer incident -- a manually-started `next start` server,
 // run without backgrounding it, froze the entire session for 20+ minutes
 // with zero recovery possible, and the transcript up to that point was
@@ -438,14 +438,23 @@ server.tool(
 server.tool(
   "git_commit",
   "Stage all changes and commit them in the workspace git repo.",
-  { message: z.string() },
-  async ({ message }) => {
+  { agent_slug: z.string(), message: z.string() },
+  async ({ agent_slug, message }) => {
     try {
       await execAsync("git add -A", { cwd: WORKSPACE_DIR });
       const { stdout } = await execAsync(`git commit -m ${JSON.stringify(message)}`, {
         cwd: WORKSPACE_DIR,
       });
-      return textResult({ ok: true, output: stdout });
+      const { stdout: hash } = await execAsync("git rev-parse --short HEAD", {
+        cwd: WORKSPACE_DIR,
+      });
+      await appendLog({
+        agent_slug,
+        event_type: "git_commit",
+        message,
+        metadata: { hash: hash.trim() },
+      });
+      return textResult({ ok: true, output: stdout, hash: hash.trim() });
     } catch (err) {
       return errorResult(`git commit failed: ${err.stderr ?? err.message}`);
     }

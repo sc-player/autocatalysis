@@ -1,5 +1,11 @@
 # Autocatalysis — Step 2: Cloud Infrastructure
 
+*Ready-to-build plan for the next phase, written before Step 1 (this repo's
+`autocatalysis-container/`) was proven out — not yet started. See
+`autocatalysis-container/implementation-status/BACKLOG.md`'s "From original
+planning docs" section for which decisions in this plan are still genuinely
+open vs. already settled by how Step 1 actually turned out.*
+
 **Goal:** Deploy infrastructure to run Step 1 containers in the cloud
 
 **Duration:** TBD after Step 1 completes

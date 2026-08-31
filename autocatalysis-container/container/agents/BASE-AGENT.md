@@ -7,12 +7,11 @@ repeating this content.
 ---
 
 This file covers what you do once you're playing a specific agent role. How
-you got that role — reading a workflow file, moving through an agent
-sequence, whether there's a coordinating session at all — is covered in
-`/workflows/BASE-WORKFLOW.md`, read via whichever workflow file invoked you
-(if any; a standalone single-agent test run, e.g. via
-`container-tests/run-single-agent.sh`, has no workflow file and doesn't need
-one).
+you got that role — reading `/workflows/WORKFLOW.md`, moving through the
+composed Agent Roster, whether there's a coordinating session at all — is
+covered there (if invoked via a workflow at all; a standalone single-agent
+test run, e.g. via `container-tests/run-single-agent.sh`, has no workflow
+document and doesn't need one).
 
 ---
 
@@ -88,8 +87,13 @@ and stamps it automatically.
   `/workspace`.
 - **`write_file(path, content)`** — Write a file, creating parent directories
   as needed.
-- **`git_commit(message)`** — Stage and commit everything currently in the
-  workspace.
+- **`git_commit(agent_slug, message)`** — Stage and commit everything
+  currently in the workspace. Logs a `git_commit` event (message + short
+  hash) to `.session-log.jsonl` automatically, the same way `set_env_var`
+  logs `env_var_set` — every commit shows up in the live-tailed session
+  stream without needing a separate `eventLogged` call, giving finer-grained
+  visibility into a developer agent's actual progress than waiting for its
+  `agentCompleted`.
 - **`list_files(directory?)`** — List a directory's contents (defaults to the
   workspace root).
 
@@ -140,7 +144,7 @@ For every agent, the same escalation ladder applies unless the agent's own
    "distinct" attempt can itself sprawl long enough to blow through any
    reasonable budget without ever technically repeating itself. 30 minutes
    is a starting number, not a tuned one (same honest caveat as
-   `execute_command`'s own timeout in `BACKLOG.md`) — revisit once there's
+   `execute_command`'s own timeout in `implementation-status/BACKLOG.md`) — revisit once there's
    real data on how often it actually fires.
 3. **The debugger gets the same budget, one level up**: one fix attempt and
    retest against the failure it was handed; if that doesn't resolve it
@@ -219,7 +223,7 @@ re-deciding anything, just re-applying a decision that didn't survive the
 interruption. Skipping this reproduces the exact bug this mechanism was
 built to catch (auth/DB config silently missing) — see the
 `deployment-planner` Step 4a / `backend-developer` NEXTAUTH_SECRET incident
-in `IMPLEMENTATION-STATUS.md` for what it looks like when this goes
+in `implementation-status/CHANGELOG.md` for what it looks like when this goes
 unnoticed.
 
 ---
@@ -296,7 +300,7 @@ ambiguity you can reasonably resolve yourself.
   each run created. The result: 4 duplicate attorneys and 3 duplicate
   practice areas, all `published: true`, visible on the live deployed site
   (found by the user, 2026-08-24, not caught by any validation gate — see
-  `IMPLEMENTATION-STATUS.md`). Fixed-name determinism is still the right
+  `implementation-status/CHANGELOG.md`). Fixed-name determinism is still the right
   call for readable, reproducible tests; pair it with an `afterEach`/
   `afterAll` teardown that deletes what the test created via the same
   admin API being tested, so reruns don't accumulate. A test that only
@@ -307,7 +311,7 @@ ambiguity you can reasonably resolve yourself.
   workspace-local `npx playwright install chromium` is enough — never add
   `--with-deps`. That flag re-triggers a system-level `apt-get install`,
   which is both unnecessary here and a known source of indefinite hangs in
-  this container (see `IMPLEMENTATION-STATUS.md`).
+  this container (see `implementation-status/CHANGELOG.md`).
 - **Starting and stopping a Next.js server manually (outside Playwright's
   own `webServer`-managed lifecycle, e.g. to check something by hand):
   track the PID in a file, don't hunt for it by name afterward, and don't
@@ -338,7 +342,7 @@ ambiguity you can reasonably resolve yourself.
   recurring failure: a stale server survives, keeps listening on the port,
   and a later Playwright run's `reuseExistingServer` option happily
   reconnects to it and tests old output instead of your fresh build (see
-  `IMPLEMENTATION-STATUS.md`).
+  `implementation-status/CHANGELOG.md`).
   **If you're cleaning up an orphan from an earlier, unrelated invocation**
   (you don't have its PID — this is the only situation where you don't),
   `pkill -f "next-server"` — never `pkill -f "next start"`, for the same

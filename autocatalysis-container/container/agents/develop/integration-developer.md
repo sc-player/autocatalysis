@@ -58,7 +58,7 @@ straight to Step 5 with an empty `integrations` array.
 For each identified integration, check its required env var(s) via
 `execute_command("env | grep -oE '^(VAR_NAME_1|VAR_NAME_2)='")` — presence
 only, never log a value (same discipline as `environment-validator.md`'s
-fix for the secret-leak bug, see `IMPLEMENTATION-STATUS.md`). Missing
+fix for the secret-leak bug, see `implementation-status/CHANGELOG.md`). Missing
 credentials are not a blocker here (see Responsibilities) — proceed to
 Step 4 either way and let the wrapper's own log-fallback path handle it at
 runtime.

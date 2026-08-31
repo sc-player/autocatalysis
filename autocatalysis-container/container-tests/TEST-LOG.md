@@ -30,8 +30,9 @@ with reasoning) or **NEEDS DECISION** (left for human review).
 - Workspace writable; `.git` was missing, initialized it, initial commit
   `e08a79c`.
 - No issues. Matches the two prior standalone runs of this agent
-  (2026-08-21) — see `IMPLEMENTATION-STATUS.md` "Resolved this session" for
-  the auth-check and git-config fixes that made this a clean, one-shot pass.
+  (2026-08-21) — see `implementation-status/CHANGELOG.md` "Resolved this
+  session" for the auth-check and git-config fixes that made this a clean,
+  one-shot pass.
 
 ---
 

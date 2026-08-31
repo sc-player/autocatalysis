@@ -38,7 +38,7 @@ ensure_mcp_deps() {
 # point of the hang, instead of nothing. Plain `json` mode buffers the
 # entire session into one object printed only at clean completion (see
 # REPORT.md process notes); a run killed before then (see
-# IMPLEMENTATION-STATUS.md's Backend Developer hang incident) leaves a
+# implementation-status/CHANGELOG.md's Backend Developer hang incident) leaves a
 # 0-byte file and an unrecoverable transcript. `stream-json` instead emits
 # one JSON object per line as events actually happen, redirected straight to
 # /workspace/.claude-usage.json as it's produced, so even a killed run

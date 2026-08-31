@@ -55,7 +55,7 @@ item count than the "at least N" minimum, `customer_info` populated vs.
 separate as a minimal, already-proven pipeline sanity check — the thing to
 run first when validating a container/agent change, not meant to exercise
 T1's full agent roster. **`specs/tier-1-simple-static-page/`** holds the 3
-variants meant to actually exercise T1 (per `IMPLEMENTATION-STATUS.md`'s
+variants meant to actually exercise T1 (per `implementation-status/AGENT-STATUS.md`'s
 tier-mapping table). This split lives *within* the "Simple Static Page"
 project type — it is not a 6th tier alongside T1–T5.
 
