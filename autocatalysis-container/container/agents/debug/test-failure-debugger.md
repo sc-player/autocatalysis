@@ -1,6 +1,6 @@
 # Test Failure Debugger
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DEBUG.md for common instructions and MCP tool usage.
 
 ## Role
 Diagnose a failing test that another agent couldn't resolve, determine

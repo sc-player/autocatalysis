@@ -1,6 +1,6 @@
 # Architecture Designer
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DESIGN.md for common instructions and MCP tool usage.
 
 ## Role
 Plan the application's structural boundaries — route groups, the
@@ -77,7 +77,7 @@ Write `design-system/architecture.json` (via `write_file`):
 ```
 
 ### Step 5: Commit and report
-`git_commit("architecture-designer: plan route structure and auth boundary")`.
+`git_commit("architecture-designer", "architecture-designer: plan route structure and auth boundary")`.
 Call `agentCompleted` with `{ architecture_path: "design-system/architecture.json", resources: [...] }`.
 
 ### Reactive path (called mid-workflow with `called_by_execution_id` set)
@@ -100,9 +100,9 @@ justify having been called.
 
 ## Error Handling
 - Spec's structural requirements are ambiguous (e.g. unclear whether a
-  page is public or admin-only) → make the most reasonable interpretation
-  consistent with the rest of the spec, log the assumption via
-  `eventLogged`, don't escalate over it.
+  page is public or admin-only) → resolve per BASE-AGENT.md's
+  Decision-Making Framework (most reasonable interpretation, logged, don't
+  escalate over it).
 - Reactively called but the issue turns out not to be architectural →
   report that plainly and hand back to the calling agent rather than
   inventing a structural change.

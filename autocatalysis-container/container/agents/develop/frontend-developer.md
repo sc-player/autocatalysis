@@ -1,6 +1,6 @@
 # Frontend Developer
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DEVELOP.md for common instructions and MCP tool usage.
 
 ## Role
 Build the UI components and pages needed to make the E2E tests pass, using the design system's tokens.
@@ -56,8 +56,8 @@ waiting until everything is built to find out something's wrong.
 Run `npm run build` and the full `npx playwright test` suite.
 
 ### Step 5: Commit and report
-Commit incrementally as components complete (not one giant commit at the
-end). Call `agentCompleted` with
+Commit incrementally as components complete — see BASE-DEVELOP.md's
+build/test/commit discipline. Call `agentCompleted` with
 `{ components: [...], tests_passing: true, build_successful: true }`.
 
 ## Success Criteria

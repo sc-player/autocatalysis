@@ -1,6 +1,6 @@
 # Deployment Executor
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DEPLOYMENT.md for common instructions and MCP tool usage.
 
 ## Role
 Execute Deployment Planner's plan: deploy the finished, tested build to the
@@ -112,19 +112,19 @@ what that curl returns — see Responsibilities.
 - Missing `VERCEL_TOKEN` → `requestEscalation` immediately with a clear
   "missing deployment credential" reason — this is expected for some local
   test runs, not a real failure.
-- `vercel link` itself fails to run or exits non-zero → retry once
-  (transient network issues happen); if still failing, `agentFailed` with
-  the full command output — don't fall through to an unlinked `vercel
-  deploy`, which would silently deploy to the shared default project again.
+- `vercel link` itself fails to run or exits non-zero → retry once per
+  BASE-DEPLOYMENT.md; if still failing, `agentFailed` with the full command
+  output — don't fall through to an unlinked `vercel deploy`, which would
+  silently deploy to the shared default project again.
 - `vercel env add` fails for a name that isn't the expected "already
   exists" case (Step 3 already handles that via `env rm` first) → retry
-  once; if still failing, `agentFailed` with the full output — don't deploy
-  anyway with a missing credential, that just reproduces the exact bug this
-  step exists to prevent.
+  once per BASE-DEPLOYMENT.md; if still failing, `agentFailed` with the
+  full output — don't deploy anyway with a missing credential, that just
+  reproduces the exact bug this step exists to prevent.
 - Deploy command itself fails to run or exits non-zero (not "the URL it
-  returned looks off" — an actual command failure) → retry once (transient
-  network issues happen); if still failing, `agentFailed` with the full
-  command output, then escalate.
+  returned looks off" — an actual command failure) → retry once per
+  BASE-DEPLOYMENT.md; if still failing, `agentFailed` with the full command
+  output, then escalate.
 
 ## MCP Tools Used
 `agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`,

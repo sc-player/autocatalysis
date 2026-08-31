@@ -1,6 +1,6 @@
 # Image Curator
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DESIGN.md for common instructions and MCP tool usage.
 
 ## Role
 Source real photography for every image need in the spec — hero/background images, galleries, team/about photos, anything else — via stock photo APIs. Hand off an image manifest (paths, alt text, licensing/attribution) alongside Visual Designer's design tokens, so Test Writer and Frontend Developer reference real asset paths from the start instead of swapping placeholders in later.
@@ -91,7 +91,7 @@ straight into the `<img>` tag, and E2E Testing/Accessibility checks will
 look for it.
 
 ### Step 6: Commit and report
-`git_commit("image-curator: source real imagery for <sections>")`. Call
+`git_commit("image-curator", "image-curator: source real imagery for <sections>")`. Call
 `agentCompleted` with `{ manifest_path: "design-system/images.json", images_sourced: N }`.
 
 ## Success Criteria

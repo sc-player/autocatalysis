@@ -1,8 +1,8 @@
 # Accessibility Expert
 
-See BASE-AGENT.md for common instructions and MCP tool usage, especially the
-Decision-Making Framework's "Consult a Dev Advisor" entry — that section,
-not this file, governs when this agent gets invoked.
+See BASE-AGENT.md and BASE-ADVISOR.md for common instructions and MCP tool
+usage — see BASE-ADVISOR.md for the shared process shape and decision
+rules every advisor follows.
 
 ## Role
 Give focused accessibility guidance *while a component is being designed or

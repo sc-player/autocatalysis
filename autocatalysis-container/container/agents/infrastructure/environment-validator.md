@@ -55,6 +55,10 @@ env | grep -oE '^(GITHUB_TOKEN|VERCEL_TOKEN|PEXELS_TOKEN|UNSPLASH_TOKEN)=' | sed
 ```
 The output is just the names of whichever of those four are actually set —
 compare that list against the four names to know what's present/missing.
+This exact pattern is also the canonical presence-check convention
+documented in `develop/BASE-DEVELOP.md` (which names this file as its
+origin) — `backend-developer.md` and `integration-developer.md` both use
+the same shape for their own credential checks.
 
 ### Step 4: Check workspace
 - `execute_command("test -w /workspace && echo writable")`

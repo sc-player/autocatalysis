@@ -268,7 +268,7 @@ workflow's stated success/failure paths and this framework:
   (`/agents/infrastructure/process-manager.md`) whenever a long-running
   process (a dev server, a build watcher) needs to be started, stopped, or
   cleaned up manually, so the PID-tracking discipline under "Avoiding
-  Unrecoverable Hangs" below is applied consistently instead of re-derived
+  Unrecoverable Hangs" above is applied consistently instead of re-derived
   from memory each time.
 - **Escalate** when you've exhausted the above, or when the workflow requires
   something outside your capabilities (e.g. a missing API key, a decision

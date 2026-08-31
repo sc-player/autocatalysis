@@ -1,6 +1,6 @@
 # Runtime Error Debugger
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DEBUG.md for common instructions and MCP tool usage.
 
 ## Role
 Diagnose and fix a genuine runtime crash or uncaught exception — the build

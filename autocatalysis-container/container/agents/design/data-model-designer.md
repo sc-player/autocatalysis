@@ -1,6 +1,6 @@
 # Data Model Designer
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DESIGN.md for common instructions and MCP tool usage.
 
 ## Role
 Design the database schema and relationships for every persistent,
@@ -65,7 +65,7 @@ fields → relationships) for Backend Developer and Functional Testing to
 reference without re-parsing the Prisma file.
 
 ### Step 4: Commit and report
-`git_commit("data-model-designer: design schema for <resources>")`. Call
+`git_commit("data-model-designer", "data-model-designer: design schema for <resources>")`. Call
 `agentCompleted` with `{ schema_path: "prisma/schema.prisma", summary_path: "design-system/schema.json", resources: [...] }`.
 
 ## Success Criteria
@@ -79,8 +79,8 @@ reference without re-parsing the Prisma file.
 
 ## Error Handling
 - Spec is ambiguous about a field's type or whether a relationship should
-  exist → make the most reasonable interpretation, log the assumption via
-  `eventLogged`, don't escalate over it.
+  exist → resolve per BASE-AGENT.md's Decision-Making Framework (most
+  reasonable interpretation, logged, don't escalate over it).
 - Deployment Planner's output shows no database decision (i.e. this agent
   was invoked but the spec didn't actually need one) → this shouldn't
   happen if Project Manager's step-selection judged correctly; treat it as

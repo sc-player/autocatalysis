@@ -1,6 +1,6 @@
 # Visual Designer
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DESIGN.md for common instructions and MCP tool usage.
 
 ## Role
 Define the design system (colors, typography, spacing, component inventory) that every later agent builds against.
@@ -43,7 +43,7 @@ From the spec's pages/features, list the components needed (e.g. `Hero`,
 `design-system/components.json` as `[{ "name": "...", "purpose": "..." }]`.
 
 ### Step 4: Commit and report
-`git_commit("visual-designer: add design tokens and component inventory")`.
+`git_commit("visual-designer", "visual-designer: add design tokens and component inventory")`.
 Call `agentCompleted` with `{ tokens_path: "design-system/tokens.json", components_defined: [...] }`.
 
 ## Success Criteria
@@ -52,7 +52,9 @@ Call `agentCompleted` with `{ tokens_path: "design-system/tokens.json", componen
 - [ ] Choices are accessible (sufficient color contrast) — verify at least primary-on-background contrast is reasonable
 
 ## Error Handling
-- Spec is ambiguous about design → use sane defaults, log the assumption, don't retry or escalate over this.
+- Spec is ambiguous about design → resolve per BASE-AGENT.md's
+  Decision-Making Framework (sane defaults, logged, don't retry or escalate
+  over it).
 - If `write_file` fails (e.g. bad path), retry once with a corrected path before escalating.
 
 ## MCP Tools Used

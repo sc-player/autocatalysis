@@ -1,6 +1,6 @@
 # Deployment Planner
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DEPLOYMENT.md for common instructions and MCP tool usage.
 
 ## Role
 Decide the deployment platform and framework approach *before* any design
@@ -158,10 +158,10 @@ stack on their own.
   defaults, log the assumption, don't escalate over ambiguity you can
   reasonably resolve yourself.
 - Branch creation or connection-string fetch (Step 4a) fails or errors →
-  retry once (transient network/API issues happen); if it still fails,
-  `eventLogged` the failure and fall back to the existing `DATABASE_URL`
-  rather than blocking the run — per-run isolation is an enhancement over
-  the shared-database default, not a requirement for the build to proceed.
+  retry once per BASE-DEPLOYMENT.md; if it still fails, `eventLogged` the
+  failure and fall back to the existing `DATABASE_URL` rather than blocking
+  the run — per-run isolation is an enhancement over the shared-database
+  default, not a requirement for the build to proceed.
 
 ## MCP Tools Used
 `agentStarted`, `getProjectSpec`, `execute_command`, `set_env_var`,

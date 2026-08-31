@@ -1,6 +1,6 @@
 # Build Error Debugger
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DEBUG.md for common instructions and MCP tool usage.
 
 ## Role
 Diagnose a build/compile failure that Frontend Developer couldn't resolve

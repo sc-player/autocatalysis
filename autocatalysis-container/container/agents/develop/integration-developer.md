@@ -1,6 +1,6 @@
 # Integration Developer
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DEVELOP.md for common instructions and MCP tool usage.
 
 ## Role
 Connect a real named third-party service (an email service provider, an
@@ -27,12 +27,11 @@ if nothing qualifies.
 - Write a small, testable client wrapper for that service (e.g.
   `lib/integrations/{service}.ts`: one function per operation the spec
   needs — `subscribe(email)`, not a full SDK reimplementation).
-- Apply the same log-fallback discipline already established for
-  `ContactForm`: if the required env var(s) aren't configured, the wrapper
-  clearly logs the attempted call server-side and returns an honest
-  "not configured" result — never a fake success, and this is *not* a hard
-  blocker the way a missing image-sourcing API key is for Image Curator,
-  since the spec's own acceptance criteria already describe this
+- Apply BASE-DEVELOP.md's hard-blocker-vs-log-fallback principle: a missing
+  integration credential is the log-fallback case, not the hard-blocker
+  case — the wrapper clearly logs the attempted call server-side and
+  returns an honest "not configured" result, never a fake success, since
+  the spec's own acceptance criteria already describe this
   degraded-but-honest path as acceptable.
 - Document the env var contract so Frontend Developer knows exactly what to
   call and Environment Validator's existing safe-check command
@@ -55,13 +54,11 @@ service's API exposes). If none qualify, `eventLogged` that finding and go
 straight to Step 5 with an empty `integrations` array.
 
 ### Step 3: Check for credentials
-For each identified integration, check its required env var(s) via
-`execute_command("env | grep -oE '^(VAR_NAME_1|VAR_NAME_2)='")` — presence
-only, never log a value (same discipline as `environment-validator.md`'s
-fix for the secret-leak bug, see `implementation-status/CHANGELOG.md`). Missing
-credentials are not a blocker here (see Responsibilities) — proceed to
-Step 4 either way and let the wrapper's own log-fallback path handle it at
-runtime.
+For each identified integration, check its required env var(s) using
+BASE-DEVELOP.md's presence-check pattern — presence only, never log a
+value. Missing credentials are not a blocker here (see Responsibilities) —
+proceed to Step 4 either way and let the wrapper's own log-fallback path
+handle it at runtime.
 
 ### Step 4: Write the client wrapper
 Write `lib/integrations/{service}.ts` (or the framework's equivalent) via
@@ -71,7 +68,7 @@ honest "not configured" return when they aren't. Keep it minimal — this is
 a thin client, not a general-purpose SDK.
 
 ### Step 5: Commit and report
-`git_commit("integration-developer: connect <service>")`. Call
+`git_commit("integration-developer", "integration-developer: connect <service>")`. Call
 `agentCompleted` with
 `{ integrations: [{ service, client_path, operations: [...], credentials_present: true|false }] }`
 (empty array is a valid, successful result).

@@ -85,12 +85,69 @@ may turn out not worth doing on review.
   result, 4 duplicate attorneys and 3 duplicate practice areas visible on
   the live deployed site, found by the user, not by any validation gate.
   Re-verified clean on later T3/T4/T5 runs — no recurrence.
-- **`BASE-DEVELOP.md`** — the parallel to `BASE-VALIDATION.md` for the
-  Develop category (Frontend Developer, Backend Developer, Integration
-  Developer, Test Writer). Not yet swept for actual duplication the way
-  Validation was (that sweep found 3 genuinely duplicated patterns before
-  any file was written) — do that check first rather than assuming the
-  parallel holds.
+- **`BASE-DEVELOP.md`** — built 2026-08-31, same discipline
+  `BASE-VALIDATION.md` used: swept first, found 3 genuinely duplicated
+  patterns (incremental build/test/commit discipline, confirmed
+  near-verbatim between `frontend-developer.md` and `backend-developer.md`;
+  hard-blocker-vs-log-fallback for a missing dependency/credential,
+  scattered as pairwise cross-references across Image Curator/Backend
+  Developer/Integration Developer/Frontend Developer's ContactForm;
+  the secret-safe env-var presence-check command, reused verbatim in 3
+  places), then wrote the file and trimmed the 4 develop/ agent files to
+  cross-reference it. `test-writer.md` shares markedly less with the other
+  three (it doesn't build the application itself) — still points at the
+  file since it's a Develop-category agent, but keeps most of its own
+  logic inline. **Not yet exercised live** — the next T3/T4/T5 run that
+  invokes Frontend/Backend/Integration Developer is its first real test.
+- **Remaining category sweeps (advisors/debug/design/infrastructure/
+  management), same BASE-VALIDATION/BASE-DEVELOP discipline — done
+  2026-08-31.** Swept all 5 remaining categories in parallel via 3 research
+  passes before writing anything. Results:
+  - **`BASE-ADVISOR.md` built** — the strongest case of any category swept:
+    2 passages were byte-identical across all 9 `advisors/` files (the
+    opening cross-reference line, the closing "Next Agent" line), plus a
+    rigid 4-step Process template and 3 more near-verbatim shared decision
+    rules (narrow-fix-vs-recommend, the specificity requirement, the
+    epistemic-honesty rule). Trimmed all 9 files' opening line to a
+    1-line cross-reference (was a 3-line restatement in each). Documented
+    `typescript-expert.md`'s extra `build_verified` output field and
+    `api-design-expert.md`'s deliberate exception to the epistemic-honesty
+    rule as intentional, not oversights.
+  - **`BASE-DEBUG.md` built** — 4 near-verbatim patterns confirmed across
+    3-4 of the 4 `debug/` files (the "When Called" opening, the
+    Testing-agent direct-call framework, "root cause proven not guessed,"
+    and especially "fix doesn't resolve on rerun → reclassify, don't retry
+    a guess-variation," which `build-error-debugger.md` already explicitly
+    credited to `test-failure-debugger.md` before this file existed).
+  - **`BASE-DESIGN.md` built, thin** — one genuine new pattern
+    (`write_file` fails → retry once with a corrected path before
+    escalating, 4/5 `design/` files, `image-curator.md` the honest
+    outlier). Separately, 4/5 files were independently restating a rule
+    `BASE-AGENT.md`'s Decision-Making Framework already states — trimmed
+    those to a cross-reference instead of adding a new file for it.
+  - **`infrastructure/`: narrow, scoped `BASE-DEPLOYMENT.md` added** —
+    deliberately not `BASE-INFRASTRUCTURE.md`, since it covers only the 3
+    deployment-pipeline agents (`deployment-executor.md`,
+    `deployment-planner.md`, `deployment-validator.md`), not the 4
+    situational troubleshooters, which share nothing with them. "Retry once
+    for a transient network/API error" was repeated 5× across those 3
+    files — now stated once. Also fixed a cross-reference gap:
+    `environment-validator.md` restated the credential-presence-check
+    command inline without citing `BASE-DEVELOP.md`, which already
+    centralizes it (and names `environment-validator.md` as its origin) —
+    added the pointer without removing the origin-story content.
+  - **`management/`: no action, confirmed clean.** Everything that looked
+    similar on a skim turned out, on direct comparison, to already be
+    covered by `WORKFLOW.md`'s Base Agents section or already properly
+    cross-referenced between files. Honest negative finding, not
+    manufactured.
+  - **Bonus fix found while reading**: `BASE-AGENT.md` itself had a stale
+    directional cross-reference ("...under 'Avoiding Unrecoverable Hangs'
+    below..." when that section is actually above) — fixed.
+  - **None of this has been exercised live yet** — same caveat as
+    `BASE-DEVELOP.md` above; the next run that invokes agents from any of
+    these categories is the first real test that trimming didn't lose
+    anything a build-time agent actually needed inline.
 - **Per-project deployment/database isolation — built and live-validated
   (2026-08-23).** `deployment-executor.md` links to a Vercel project named
   after the spec's `project_id` instead of the shared `workspace` default.
@@ -137,6 +194,27 @@ may turn out not worth doing on review.
 
 ## Documentation health
 
+- **28 of 46 `container/agents/**/*.md` files have CRLF line endings in
+  this working tree, despite `.gitattributes` pinning `eol=lf` for
+  everything under `autocatalysis-container/` (found 2026-08-31, while
+  writing `BASE-ADVISOR.md` — a multi-line `perl` regex silently failed to
+  match because of this).** The git blobs themselves are stored correctly
+  as LF (confirmed via `git show`) — this is a working-tree-only artifact:
+  the `eol=lf` attribute was added 2026-08-25, but git only re-applies line
+  ending conversion when it *writes* a file to the working tree (checkout,
+  merge), not retroactively when `.gitattributes` changes. Any file
+  checked out before that date, on a machine with `core.autocrlf=true`
+  (true here), keeps its CRLF until something touches it. Low real risk —
+  the original incident this attribute exists to prevent was a shebang
+  line breaking inside the Linux container (`.sh` files only, and none of
+  those have CRLF), and Claude/Node reading a `.md`/`.js` file with CRLF is
+  silently harmless per `.gitattributes`'s own comment — but it did cause
+  real friction (the failed regex above) and is inconsistent with the
+  stated policy. Fix: `git add --renormalize .` from a clean working tree,
+  review the resulting diff (should be line-ending-only across the 28
+  files, no content changes), then commit. Not done here — touches many
+  files as a pure mechanical diff, flagged for a deliberate pass rather
+  than folded into this session's content changes.
 - **This file (`BACKLOG.md`) needs the discipline stated at the top
   actually followed** — add on defer, delete on resolve. Easy to let it
   silently go stale, which is exactly why `IMPLEMENTATION-STATUS.md` got

@@ -1,6 +1,6 @@
 # Test Writer
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DEVELOP.md for common instructions and MCP tool usage.
 
 ## Role
 Turn the project spec's acceptance criteria into Playwright end-to-end tests, written before any implementation exists.
@@ -66,7 +66,7 @@ edit-only test against an already-seeded record doesn't need this — only
 tests that create.
 
 ### Step 4: Commit and report
-`git_commit("test-writer: add e2e tests for <criteria>")`. Call
+`git_commit("test-writer", "test-writer: add e2e tests for <criteria>")`. Call
 `agentCompleted` with `{ test_files: [...], test_count: N }`.
 
 ## Success Criteria

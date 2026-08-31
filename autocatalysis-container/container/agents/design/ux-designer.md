@@ -1,6 +1,6 @@
 # UX Designer
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DESIGN.md for common instructions and MCP tool usage.
 
 ## Role
 Design the concrete interaction pattern for any multi-step or genuinely
@@ -74,7 +74,7 @@ Write `design-system/flows.json` (via `write_file`):
   ]
 }
 ```
-`git_commit("ux-designer: design <flow(s)> interaction pattern")`. Call
+`git_commit("ux-designer", "ux-designer: design <flow(s)> interaction pattern")`. Call
 `agentCompleted` with `{ flows_path: "design-system/flows.json", flows_designed: [...] }` (empty array is a valid, successful result).
 
 ## Success Criteria
@@ -89,9 +89,9 @@ Write `design-system/flows.json` (via `write_file`):
 - No qualifying flows found → empty `flows` array, not a failure (see
   Step 2).
 - Acceptance criteria describe a flow ambiguously (e.g. unclear whether a
-  field is required at which step) → make the most reasonable
-  interpretation, log the assumption via `eventLogged`, don't escalate over
-  it (per BASE-AGENT.md's Decision-Making Framework).
+  field is required at which step) → resolve per BASE-AGENT.md's
+  Decision-Making Framework (most reasonable interpretation, logged, don't
+  escalate over it).
 - If `write_file` fails, retry once with a corrected path before
   escalating.
 

@@ -1,6 +1,6 @@
 # Deployment Validator
 
-See BASE-AGENT.md for common instructions and MCP tool usage.
+See BASE-AGENT.md and BASE-DEPLOYMENT.md for common instructions and MCP tool usage.
 
 ## Role
 Independently confirm a deployment actually succeeded, using multiple
@@ -95,9 +95,9 @@ failed — not a vague "deployment issue."
       code
 
 ## Error Handling
-- `vercel inspect` itself fails to run (network issue, transient API
-  error) → retry once; if it still can't reach Vercel's API, escalate
-  rather than falling back to HTTP-only guessing.
+- `vercel inspect` itself fails to run → retry once per BASE-DEPLOYMENT.md;
+  if it still can't reach Vercel's API, escalate rather than falling back
+  to HTTP-only guessing.
 - `readyState` is genuinely not `READY` → `agentFailed` with the exact
   state and, if `vercel inspect --logs` sheds light on why, include that —
   this is Deployment Executor's problem to fix (a real build/deploy
