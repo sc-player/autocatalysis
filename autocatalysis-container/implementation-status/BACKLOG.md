@@ -277,6 +277,32 @@ may turn out not worth doing on review.
     not something with steps to follow). Worth deciding this one with that
     precedent in mind rather than in isolation, since they're both really
     "how does shared knowledge get structured across agents" questions.
+  - **Survey done 2026-08-31, discussion held off pending more thought**:
+    audited every specific incident-driven rule found across
+    `container/agents/`/`container/skills/` and sorted by how well-backed
+    each actually is —
+    1. **Gate-enforced** (an independent validation agent re-checks the
+       artifact regardless of what the building agent remembered):
+       double-submit protection (`e2e-testing.md` Step 6), per-route
+       authorization (`security-audit.md`), no placeholder images
+       (`image-curator.md`'s own Success Criteria).
+    2. **Centralized in a skill or `BASE-*.md`**, no independent gate but
+       one canonical source instead of scattered copies: the
+       `NEXTAUTH_SECRET`/production-URL derivation, the Prisma version
+       pin, PID-file backgrounding, Neon branch parenting, the 3 Vercel
+       procedures, Pexels sourcing, secret-safe presence checks, the
+       Playwright `--with-deps` trap, `execute_command` hang avoidance.
+    3. **Only in one build agent's own file, no gate, no centralization**
+       (the actually fragile bucket — the shape that let the double-submit
+       bug recur once already, via `SearchForm`): just **one** case found —
+       CREATE-flow test-data cleanup (`test-writer.md`'s `afterEach`
+       instruction, `BASE-AGENT.md`'s stated principle, but nothing
+       independently scans the database afterward for leftover rows).
+    Bucket 3 turned out much smaller than expected going in — most rules
+    that looked like scattered incident-driven knowledge already have a
+    real home. If this comes back, the sharper question may be "does
+    test-data cleanup specifically need a gate" rather than a
+    general-purpose consultation mechanism.
 - **`--model` tiering per workflow step**, instead of the current
   single-model monolithic session. Evidence so far (cache-read ratios of
   ~137:1 to ~171:1 across several separate runs) argues against
