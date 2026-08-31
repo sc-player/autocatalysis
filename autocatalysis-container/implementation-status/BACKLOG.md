@@ -328,6 +328,49 @@ may turn out not worth doing on review.
     real home. If this comes back, the sharper question may be "does
     test-data cleanup specifically need a gate" rather than a
     general-purpose consultation mechanism.
+- **A recurring-bug feedback mechanism — surface a pattern once it's shown
+  up more than once, instead of relying on someone happening to notice.**
+  Distinct from the "best practices reference" item above: that one is
+  about *where durable knowledge lives* once something's known; this one is
+  about *how anyone finds out something's recurring* in the first place.
+  Motivated directly by the 2026-08-31 commit-bundling investigation: the
+  bug (backend-developer/frontend-developer collapsing an entire step into
+  one commit) had been present, live, in every single T3/T4/T5 run going
+  back to `aldercrest` (2026-08-23) — six runs, one instruction, silently
+  recurring the whole time — and it was found by a human manually pulling
+  `git log` out of 6 archived run directories and eyeballing the pattern by
+  hand, only because a live run that same day happened to make it visible
+  enough to ask about. Nothing would have surfaced it otherwise. Same shape
+  as the stale-closure double-submit race that recurred on grainline
+  (2026-08-28) after an earlier fix — see the "best practices" item's own
+  history — both cases were only caught because someone happened to be
+  looking, not because anything was watching.
+  Genuinely open, not to be resolved without more thought:
+  - **Where does the comparison happen?** Something would need to look
+    across multiple archived runs' `.session-log.jsonl` `fix` events,
+    `git log` messages, or `REPORT.md` findings and match "this is the same
+    underlying issue" across runs with differently-worded descriptions —
+    that matching problem is the hard part, not the diffing itself.
+    Candidates: extend `Reporting` (it already has per-run access to this
+    data, but runs once per run, not across runs); a separate periodic
+    cross-run audit step (run manually, or after every N runs, rather than
+    live); or something even simpler — a checklist `Reporting` appends to
+    per pattern-class, that a human skims periodically rather than a fully
+    automated matcher.
+  - **What counts as "recurring" enough to surface?** Twice is what it took
+    to notice both real cases so far, but a threshold picked from n=2 isn't
+    really tuned to anything.
+  - **Where does a surfaced pattern go once found?** Straight into
+    `BACKLOG.md`, a new `CHANGELOG.md` entry proposing a fix, or a direct
+    edit to the relevant agent/`BASE-*.md` file for a human to review —
+    each implies a different amount of autonomy for whatever's doing the
+    surfacing.
+  - Relates to the "best practices" item's own Bucket 1/2/3 audit
+    (2026-08-31) — that was this exact exercise, done once, by hand, across
+    the whole `container/agents/` tree rather than across run history. The
+    two might end up being the same mechanism looking at two different
+    inputs (static rule text vs. live run outcomes), worth deciding
+    together rather than separately if this comes back.
 - **`--model` tiering per workflow step**, instead of the current
   single-model monolithic session. Evidence so far (cache-read ratios of
   ~137:1 to ~171:1 across several separate runs) argues against
