@@ -1,6 +1,6 @@
 # Implementation Status — Autocatalysis
 
-**Last updated:** 2026-08-25
+**Last updated:** 2026-08-28
 
 This tracks what's actually been built in `autocatalysis-container/`, so it's
 obvious what's real vs. still to do.
@@ -9,10 +9,12 @@ obvious what's real vs. still to do.
 
 ## Agent Build Progress
 
-**41 of 41 planned agents built** (41, not the original 40 —
-`Deployment Validator` is a new addition beyond `AGENT-LIST.md`'s original
-roster, same precedent as `Image Curator`: built against a real,
-encountered need — see "Resolved this session (2026-08-23)" below — not
+**42 of 42 planned agents built** (42, not the original 40 —
+`Deployment Validator` and `Workflow Planner` (2026-08-28) are new
+additions beyond `AGENT-LIST.md`'s original roster, same precedent as
+`Image Curator`: built against a real, encountered need — see "Resolved
+this session (2026-08-23)" below and "Workflow Planner added
+(2026-08-28)" further down — not
 speculatively). ✅ = built (`container/agents/{path}.md`
 exists). ❌ = not yet. Source of the 39-agent list:
 `plans/step-1/AGENT-LIST.md`. Update this table whenever an agent is added.
@@ -197,8 +199,91 @@ completed successfully.
 | **Dev Advisors (9)**   | Performance Expert T5 ✅    | Responsive Design Expert T5 ✅ | Accessibility Expert T5 ✅   | Node.js Expert T5 ✅        | Security Expert T5 ✅     | SQL Expert T5 ✅        | API Design Expert T5 ✅   | React Expert T5 ✅ | TypeScript Expert T5 ✅ |
 | **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ✅ | Logic Debugger T3 ✅        |                          |                        |                          |                   |                        |
 | **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ✅            | UX Designer T2 ✅              | Data Model Designer T3 ✅    | Architecture Designer T3 ✅ |                        |                          |                   |                        |
-| **Management (5)**     | Project Manager T1 ✅       | Session Logger T4 ✅           | Workflow Coordinator T4 ✅   | Stuck Detector T4 ✅        | Reporting T5 ✅           |                        |                          |                   |                        |
+| **Management (6)**     | Project Manager T1 ✅       | Workflow Planner — ✅ (not yet run) | Session Logger T4 ✅      | Workflow Coordinator T4 ✅   | Stuck Detector T4 ✅        | Reporting T5 ✅         |                          |                   |                        |
 | **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ✅      | Accessibility Testing T2 ✅ | Functional Testing T3 ✅  | Security Audit T3 ✅    | Requirements Tracer T5 ✅ |                   |                        |
+
+**Workflow Planner added (2026-08-28), built but not yet live-run.** New
+`management` base agent (`container/agents/management/workflow-planner.md`),
+declared in `BASE-WORKFLOW.md`'s Base Agents section alongside Project
+Manager. Formalizes a mechanism that already existed informally — Project
+Manager judging each of `website-workflow.md`'s 7 candidate steps against
+the spec, one at a time, as it reached each one (visible live on the T5
+grainline run this same session: `"Skipping Integration Developer: no
+acceptance criterion names a specific third-party service"`, logged
+mid-sequence rather than up front) — into a single explicit pass: invoked
+once by Project Manager right after it reads the workflow file and before
+step 1 begins, it judges every candidate at once and records the full
+include/exclude plan (with reasons) via `agentCompleted`, which Project
+Manager then executes against instead of deciding piecemeal. `project-manager.md`
+(Responsibilities, Process Step 2, Success Criteria) and `website-workflow.md`
+(intro, Overview) updated to point at it instead of describing the
+judgment as Project Manager's own inline work.
+
+Motivated by a broader discussion (not yet acted on) about generalizing
+past one hand-authored workflow file per project type toward composing a
+sequence from the full agent roster — needed for genuinely different
+project types (mobile/desktop apps) and cross-cutting traits like a
+brownfield (existing-codebase) project, neither of which the current
+one-file-per-type model represents well. This is deliberately scoped
+narrower than that: it still only selects among `website-workflow.md`'s
+fixed 21 steps, not the full roster — see that file's Overview for the
+explicit boundary. Chose to keep this in-session (no separate planner
+container/process) rather than a standalone orchestrator, since
+`BASE-WORKFLOW.md` already states the design principle this would
+otherwise violate ("there is no separate orchestrator process, you *are*
+the coordinator") and a process split would cold-start context that the
+current single-session design gets reused for free (~99.5% cache-read
+ratio, measured across 4+ runs). Recording the plan via `agentCompleted`
+rather than a workspace file was likewise deliberate: it's the same
+mechanism `deployment-planner` already uses for its own decisions, and
+`mcp-server-spec.md`'s already-designed `MCP_MODE=local`/`external` "Dual
+Mode Support" is meant to carry exactly this kind of MCP-recorded state
+into Phase 2's database with no container-side change — see `BACKLOG.md`'s
+Phase 2 section, "where the future DB-generated workflow markdown actually
+lives," which this answers (dynamically, via the normal MCP call) rather
+than the other two options listed there (S3 / baked into image).
+
+Not yet exercised live — the in-flight T5 grainline run (this same
+session) started before this agent existed, so it's still using the old
+inline per-step judgment end to end. First real exercise will be
+whichever T5 spec runs next.
+
+**`BASE-AGENT.md`'s Error Handling Framework tightened (2026-08-28), real
+incident behind it.** On the T5 grainline run (this same session), Frontend
+Developer spent over 2 hours and 6 rounds solo-debugging
+`nested-comments.spec.ts` before finally calling `test-failure-debugger` —
+found and fixed 2 real bugs along the way (a React crash from an API
+returning `comment.author` as an object instead of a string; an
+onReply/onCreateTopLevel anti-pattern refetching via GET instead of using
+its own POST's response), plus a genuine empirical finding (this Neon
+branch has a measured several-second cross-connection write-visibility
+window) — but never escalated, because the old rule ("no fixed attempt
+count, run out of distinct ideas") never actually ran out: each round was
+a genuinely different hypothesis, so by the letter of the rule it was
+allowed to keep going indefinitely. Confirmed live that the rule doesn't
+self-terminate in practice, not just in theory.
+
+Manually killed and resumed with a prompt asking Frontend Developer to
+explain, before continuing, why it hadn't escalated yet. It gave an honest,
+specific accounting (logged via `eventLogged`, `event_type: self_critique`
+in `.session-log.jsonl`) of exactly which rounds were distinct vs. which
+had stopped being — including catching its own wrong hypothesis mid-stream
+(a proposed `depth * 24` indentation fix would have made spacing compound
+quadratically instead of linearly, risking the 375px-overflow criterion) —
+then correctly called `agentFailed` and handed off to
+`test-failure-debugger` on its own, unprompted beyond the one question.
+
+Rule changed as a direct result: Step 2 of the Error Handling Framework is
+now a hard cap of one fix-and-retest attempt per observed failure (not
+counting the initial build itself), plus an independent 30-minute
+backstop read from `getProjectState()`'s `agentStarted` timestamp — either
+trigger escalates to the debugger. The debugger gets the same budget one
+level up before `requestEscalation`. The 30-minute figure is an explicit
+guess, flagged the same way `execute_command`'s own untuned timeout
+already is in this file and `BACKLOG.md` — not derived from real data, just
+a starting point pending some. Applies to the *next* run, not retroactively
+to grainline's already-resumed session (already past this point, mid
+`test-failure-debugger` as of this writing).
 
 **T5 agents:** `Dependency Resolver`, `OS Troubleshooter`, `Process
 Manager`, `Reporting`, `Requirements Tracer` — none of these have been

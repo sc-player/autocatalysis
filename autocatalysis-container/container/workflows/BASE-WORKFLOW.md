@@ -41,6 +41,16 @@ built.
   workflow's own Agent Sequence — it's not optional supplementary reading,
   it's how you know which of that sequence's steps to actually run.
 
+- **Workflow Planner** (`/agents/management/workflow-planner.md`) —
+  invoked once by Project Manager, immediately after it reads the workflow
+  file and before that file's own step 1 begins. Judges every candidate
+  step's stated trigger condition against the spec in a single upfront
+  pass and records the resulting plan (which candidates run, which don't,
+  and why) via `agentCompleted`, rather than Project Manager judging each
+  candidate individually as it's reached over the course of the run. Not
+  discretionary — always invoked, exactly once, at this fixed point,
+  unlike the three agents below.
+
 A base agent belongs here specifically because its job is generic across
 project types; an agent whose relevance depends on what's being built —
 even one that turns out to be needed almost every time, like Frontend

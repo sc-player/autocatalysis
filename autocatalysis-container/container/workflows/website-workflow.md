@@ -1,11 +1,11 @@
 # Website Workflow
 
 See BASE-WORKFLOW.md for common instructions (your role in the system, the
-base agents every workflow includes — Project Manager decides which of
-this file's own candidate steps below actually run, see its file for that
-logic — baseline prerequisites, error handling, and completion-checklist
-shape) — this file only covers what's specific to building a site or app
-that shows in a browser.
+base agents every workflow includes — Workflow Planner decides, once and
+up front, which of this file's own candidate steps below actually run, see
+its file for that logic — baseline prerequisites, error handling, and
+completion-checklist shape) — this file only covers what's specific to
+building a site or app that shows in a browser.
 
 ## Project Type
 website
@@ -19,21 +19,29 @@ dashboard/content — a SaaS app's user dashboard and a forum's member
 accounts are the same structural shape as T3's admin section from this
 workflow's perspective: login-gated CRUD resources), using the same
 21-step sequence below on top of `BASE-WORKFLOW.md`'s base agents (Project
-Manager, plus Session Logger/Workflow Coordinator/Stuck Detector at its
-discretion), plus the debugging agents on the error path. One workflow
-handles all of it: pages, sections, images, flows, integrations, and
-data models/backend/auth are all spec-driven throughout, so a spec with a
-handful of static pages and a spec with a login-gated CRUD admin (or
-multi-user) section run the same sequence — the difference is which
-candidate steps Project Manager judges relevant, not a different workflow
-file. This is the full roster for the most complex browser-facing project
-this project type currently covers, not a script every project runs
-identically — 14 steps are **core** (Project Manager always invokes them),
-7 are **candidate** (judged against a stated trigger condition first — see
-`BASE-WORKFLOW.md`'s Base Agents section for that selection logic). A
-per-project-generated workflow (rather than one hand-authored file covering
-the full range) is a real future direction but explicitly out of scope for
-now — see `../IMPLEMENTATION-STATUS.md`.
+Manager and Workflow Planner, plus Session Logger/Workflow
+Coordinator/Stuck Detector at Project Manager's discretion), plus the
+debugging agents on the error path. One workflow handles all of it: pages,
+sections, images, flows, integrations, and data models/backend/auth are
+all spec-driven throughout, so a spec with a handful of static pages and a
+spec with a login-gated CRUD admin (or multi-user) section run the same
+sequence — the difference is which candidate steps Workflow Planner judges
+relevant, not a different workflow file. This is the full roster for the
+most complex browser-facing project this project type currently covers,
+not a script every project runs identically — 14 steps are **core**
+(Project Manager always invokes them), 7 are **candidate** (judged by
+Workflow Planner against a stated trigger condition first — see
+`BASE-WORKFLOW.md`'s Base Agents section for that selection logic).
+
+A per-project-generated workflow (composing a sequence from the full agent
+roster across project types, rather than one hand-authored file per type)
+is a real future direction, still explicitly out of scope for now — see
+`../IMPLEMENTATION-STATUS.md`. Workflow Planner is a first, smaller step
+toward it: it formalizes candidate-step judgment into a single explicit
+upfront plan instead of a per-step call scattered through the run, but it
+still only selects among this one file's fixed 21 steps — it doesn't yet
+compose a sequence from the roster directly, and this file remains
+website-specific.
 
 ## Prerequisites
 See BASE-WORKFLOW.md's baseline Prerequisites — nothing website-specific to

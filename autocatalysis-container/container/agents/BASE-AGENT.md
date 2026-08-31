@@ -102,29 +102,56 @@ For every agent, the same escalation ladder applies unless the agent's own
 
 1. **Try the fix(es) described in the agent's own Error Handling section.**
    Be concrete — actually attempt the specific things listed, don't guess
-   randomly.
-2. **When you can't think of anything else meaningfully different to try**,
-   call the debugging agent named in the workflow's error path for this
-   step (usually one of `test-failure-debugger`, `build-error-debugger`,
-   `runtime-error-debugger`, `logic-debugger`). Report via `agentFailed`
-   first so the failure and what was tried are on record, then start the
-   debugger as a new agent with `called_by_execution_id` set to the failed
-   execution's id. There's no fixed attempt count for this — the trigger is
-   running out of distinct ideas, not hitting a number. If you've proven
-   (e.g. via an isolated repro) that the failure can't be fixed by anything
-   you'd do next, that's reason enough to stop immediately, even on a first
-   attempt — don't manufacture more attempts just to seem thorough.
-3. **If the debugger also runs out of meaningfully different things to
-   try**, call `requestEscalation` with a clear summary: what was being
-   attempted, what was tried (and why each thing was actually different
-   from the last, not a repeat), what the actual error is, and why you
-   believe it needs a human.
+   randomly. Building something for the first time and finding it doesn't
+   work yet isn't itself "a failure" in this framework's sense — normal
+   build-test-iterate on an initial implementation doesn't count against
+   anything below. The ladder starts once you've observed a real failure
+   (a failing test, a crash, a broken build) and are now responding to it.
+2. **One fix attempt in response to that observed failure, then one
+   retest. If it still fails, call the debugging agent** named in the
+   workflow's error path for this step (usually one of
+   `test-failure-debugger`, `build-error-debugger`, `runtime-error-debugger`,
+   `logic-debugger`) — don't make a second solo attempt at a different
+   hypothesis yourself, even a genuinely distinct one. Report via
+   `agentFailed` first so the failure and what was tried are on record,
+   then start the debugger as a new agent with `called_by_execution_id` set
+   to the failed execution's id.
 
-Don't escalate on the first failure without having actually tried something.
-Don't retry the same fix more than once — a second attempt only counts if
-it's meaningfully different from the first, not the same fix repeated hoping
-for a different result. Don't silently skip a failed step and move on —
-every failure gets reported
+   This replaces an earlier, effectively unbounded version of this rule
+   ("no fixed attempt count, just run out of distinct ideas"). Real
+   experience (a T5 run, 2026-08-28) showed that doesn't actually bound
+   anything in practice — an agent can keep generating one more genuinely
+   distinct hypothesis indefinitely, and never hit a natural stopping
+   point, at real cost in wall-clock time and money, even while behaving
+   exactly as that rule asked. A wrongly-escalated failure (one more solo
+   attempt would have fixed it) costs one extra agent hand-off. A
+   wrongly-*un*escalated one costs hours — same asymmetry Workflow
+   Planner's own step-selection judgment already leans on, applied here to
+   debugger hand-off instead.
+
+   If you've proven (e.g. via an isolated repro) that the failure can't be
+   fixed by anything you'd do next, that's reason enough to stop
+   immediately, before even using your one fix attempt — don't manufacture
+   an attempt just to seem thorough.
+
+   **Time backstop, independent of attempt count**: if `getProjectState()`
+   shows more than 30 minutes elapsed since this execution's `agentStarted`,
+   escalate now regardless of where you are in the above — a single
+   "distinct" attempt can itself sprawl long enough to blow through any
+   reasonable budget without ever technically repeating itself. 30 minutes
+   is a starting number, not a tuned one (same honest caveat as
+   `execute_command`'s own timeout in `BACKLOG.md`) — revisit once there's
+   real data on how often it actually fires.
+3. **The debugger gets the same budget, one level up**: one fix attempt and
+   retest against the failure it was handed; if that doesn't resolve it
+   (or the same 30-minute backstop is hit), call `requestEscalation` with a
+   clear summary: what was being attempted, what was tried, what the actual
+   error is, and why you believe it needs a human.
+
+Don't escalate on the first observed failure without having tried one real
+fix. Don't make a second solo attempt after that one fails — distinct
+hypothesis or not, that's what the debugging agent is for now. Don't
+silently skip a failed step and move on — every failure gets reported
 via `agentFailed` even if you go on to fix it.
 
 ---

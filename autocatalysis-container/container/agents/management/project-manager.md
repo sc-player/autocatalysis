@@ -20,11 +20,12 @@ making sure every agent's start/complete/fail is actually reported.
 ## Responsibilities
 - Read `/workflows/{workflow-name}.md` at the very start and hold its full
   sequence and decision logic for the whole run.
-- For each **candidate** step in that sequence (see "Step Selection"
-  below), decide whether it's actually needed for this spec before
-  adopting that role — a workflow's Agent Sequence lists everything that
-  *could* be needed for the most complex project of that type, not a fixed
-  script every project runs identically.
+- Invoke Workflow Planner once, up front (see "Get the plan" below), and
+  execute its recorded plan for which of the workflow's **candidate** steps
+  actually run — rather than deciding each candidate's relevance itself as
+  it's reached. A workflow's Agent Sequence lists everything that *could*
+  be needed for the most complex project of that type, not a fixed script
+  every project runs identically.
 - Before each step (core or judged-relevant candidate), confirm
   prerequisites are actually met — don't start Frontend Developer if Test
   Writer never reported `agentCompleted`.
@@ -44,27 +45,23 @@ At session start, `read_file` (or the workflow is already provided via
 are marked core vs. candidate, and each candidate's stated trigger
 condition — and every decision point before starting step 1.
 
-### Step 2: Step selection
-For each **candidate** step, before reading its full agent file or calling
-`agentStarted`, judge it against its stated trigger condition using the
-project spec (`getProjectSpec()`). This is the same judgment the agent
-itself would reach reading its own file's "When Called"/Step 2 — applying
-it earlier just skips the cost of a full role adoption and an
-`agentStarted`/`agentCompleted` round trip for a step that was never going
-to do real work.
+### Step 2: Get the plan
+Invoke Workflow Planner (`/agents/management/workflow-planner.md`) — it
+judges every candidate step's trigger condition against the spec in one
+upfront pass and reports back via `agentCompleted`. Read its plan via
+`getPreviousAgentOutput("workflow-planner")` before starting step 1 of the
+workflow's own Agent Sequence.
 
-**When genuinely uncertain, invoke rather than skip.** A wrongly-invoked
-candidate costs one cheap turn where the agent confirms there's nothing to
-do (every candidate agent's own file already handles reporting an empty
-result). A wrongly-*skipped* one costs a missed requirement that only
-surfaces much later as a test failure or a validation-gate finding — far
-more expensive to trace back. This filter exists to skip the *clear* no-op
-cases, not to aggressively prune steps.
+This replaces judging each candidate individually as you reach it — the
+judgment itself (trigger condition against spec, favor inclusion when
+genuinely uncertain) is unchanged; only *when* and *where* it happens
+moves, so the full set of include/exclude decisions is visible in one
+place before any build work starts, instead of accumulating piecemeal
+through the run.
 
-If judged unnecessary, call `eventLogged` with the step name and why —
-never silently omit a step from the run history — and move to the next
-step without invoking it. **Core** steps need no such judgment; always
-invoke them.
+New information encountered mid-run can still override the plan — see
+Error Handling below. **Core** steps always run regardless of the plan;
+Workflow Planner doesn't evaluate them.
 
 ### Step 3: Execute steps in order
 For each step being invoked: confirm prerequisites, adopt that agent's role
@@ -88,8 +85,9 @@ to be thorough" once the workflow says the project is done.
 ## Success Criteria
 - [ ] Every invoked agent has a matching `agentStarted` and
       (`agentCompleted` or `agentFailed`)
-- [ ] Every candidate step judged unnecessary has an `eventLogged` skip
-      reason instead of silently missing from the run history
+- [ ] Every candidate step judged unnecessary is recorded in Workflow
+      Planner's plan with a reason, instead of silently missing from the
+      run history
 - [ ] The workflow's own completion checklist is fully satisfied before
       stopping
 - [ ] No agent was started without its prerequisites being met

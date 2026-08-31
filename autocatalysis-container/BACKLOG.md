@@ -211,9 +211,18 @@ may turn out not worth doing on review.
     both together rather than in isolation, since they're both really
     "how does shared knowledge get structured across agents" questions.
 - **Per-project-generated workflows**, rather than one hand-authored
-  workflow file covering every complexity level. Real idea, explicitly
-  deferred (2026-08-23 conversation) — possibly Phase 2 material, possibly
-  later; genuinely undecided which.
+  workflow file covering every complexity level — composing a sequence
+  from the full agent roster directly, needed for genuinely different
+  project types (mobile/desktop) and cross-cutting traits like a
+  brownfield project that a one-file-per-type model can't represent
+  cleanly. Still genuinely open at that scope. **A first, smaller step
+  shipped 2026-08-28**: `Workflow Planner` (`container/agents/management/`)
+  formalizes candidate-step judgment into a single explicit upfront plan
+  instead of Project Manager deciding piecemeal through the run — but it
+  still only selects among `website-workflow.md`'s fixed 21 steps, not the
+  full roster. See `IMPLEMENTATION-STATUS.md`'s "Workflow Planner added
+  (2026-08-28)" for the full reasoning, including why it stayed in-session
+  rather than a separate planner process/container.
 - **`--model` tiering per workflow step**, instead of the current
   single-model monolithic session. Evidence so far (cache-read ratios of
   ~137:1 to ~171:1 across 4 separate runs) argues against restructuring
