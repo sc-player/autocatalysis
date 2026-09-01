@@ -60,6 +60,16 @@ purge_dir() {
   echo "    plain rm -rf failed on $target (Windows reparse point?), falling back to robocopy purge"
   local winpath
   winpath=$(cd "$(dirname "$target")" && pwd -W 2>/dev/null || pwd)/$(basename "$target")
+  # robocopy's own exit codes 0-7 all mean success (some combination of
+  # "files copied" / "no change needed") -- only 8+ is a real failure. Without
+  # explicitly normalizing this, powershell.exe surfaces robocopy's raw exit
+  # code as its own process exit code, and under this script's `set -e`, a
+  # perfectly successful robocopy run (which almost always returns 1, not 0)
+  # kills the whole script right here -- confirmed for real 2026-09-01: the
+  # purge itself fully succeeded (node_modules/.next/.vercel/.git were all
+  # correctly gone) but the script still died before reaching the final
+  # `mkdir -p workspace && touch .gitkeep` step, leaving workspace/ purged
+  # but not re-initialized.
   powershell.exe -NoProfile -Command "
     \$empty = New-Item -ItemType Directory -Force -Path (Join-Path \$env:TEMP 'reset_ws_empty')
     \$t = '$winpath'
@@ -67,6 +77,7 @@ purge_dir() {
       robocopy \$empty.FullName \$t /MIR /NFL /NDL /NJH /NJS | Out-Null
       Remove-Item -Recurse -Force \$t -ErrorAction SilentlyContinue
     }
+    if (\$LASTEXITCODE -ge 8) { exit 1 } else { exit 0 }
   "
 }
 

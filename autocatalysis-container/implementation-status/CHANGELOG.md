@@ -856,6 +856,58 @@ trailing-commit-step shape. Not yet re-verified live — the next T5 run
 structural fix actually produces incremental commits, not just a better
 worded instruction that fails the same way.
 
+## Commit-on-development, not commit-on-verification — root cause found by directly interrogating the agent (2026-09-01)
+
+Third iteration. The "Universal Work Cycle" fix below (2026-08-31) was
+tested live on `switchback` and still failed identically — one giant
+`backend-developer` commit for migration+auth+all 5 CRUD routes. Rather
+than guess a fourth wording, restored `workspace/` to the exact commit
+right before `backend-developer` ran in the archived `switchback` run,
+reconnected to the same Neon branch via the API (never printing the
+connection string), and re-ran `backend-developer` in isolation via
+`run-single-agent.sh`'s harness (manually invoked, `DATABASE_URL` injected
+through a docker-compose `-e` passthrough so the secret never appeared in
+any tool output). Let it do its real work undisturbed, then resumed the
+same CLI session (`claude --resume <session_id>`) afterward and asked it
+directly why it hadn't committed incrementally.
+
+Its answer, in full, is worth preserving: the migration got its own commit
+because it happened to have a natural checkpoint (a direct DB query
+confirming the seed landed) and the commit followed right after that
+verification. Auth and the five CRUD routes never got an equivalent
+moment — it wrote files back to back without stopping to verify any one in
+isolation, then wrote *one* shared/batched test file covering all five
+resources together instead of one per resource, so "this one route is done
+and checked" never existed as a fact it could act on until the whole batch
+passed at once. Critically: it confirmed it had read "The Universal Work
+Cycle" — including the sentence naming `backend-developer.md` by name as a
+repeat offender — immediately before doing the work the section warns
+against, and still did it. Not an awareness gap. The section as written
+tied the commit to "built *and verified*," and verification itself wasn't
+happening per-unit, so the commit trigger never fired.
+
+Fix: decoupled commit from verification everywhere. `BASE-AGENT.md`'s cycle
+is now build → commit → verify (was build → verify → commit), with
+verification failures producing their own separate fix-commit rather than
+gating the original one. `backend-developer.md` Steps 2-4 and
+`frontend-developer.md` Steps 2-3 each now say explicitly: commit
+immediately after building one unit, *before* testing it — and
+`backend-developer.md` Step 4 specifically calls out the mechanism found
+live, requiring one test file per resource rather than one shared file
+spanning several (a shared file is what erased the per-resource boundary
+last time). This reintroduces inline commit language into the per-agent
+files, reversing the "zero mentions anywhere" version from the entry
+below — justified because the zero-mentions version is what was live-tested
+and failed, and the interrogation showed *why*: the abstract rule needed a
+concrete, correctly-ordered anchor at the point of use, same lesson as the
+original trailing-step finding, just one layer deeper.
+
+Not yet re-verified live — the next T5 run (`terracotta-circle`, the last
+untested spec) is the real test of whether decoupling commit from
+verification actually produces incremental commits where three prior
+attempts (original wording, `BASE-DEVELOP.md` wording, fully-implicit
+Universal Work Cycle) did not.
+
 ## Commit discipline rebuilt as a universal work-cycle, not a rule stated anywhere per-agent (2026-08-31)
 
 Second iteration on the same day, superseding the entry directly below.

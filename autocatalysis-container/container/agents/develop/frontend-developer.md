@@ -42,18 +42,26 @@ If not already present, scaffold the framework Deployment Planner chose —
 don't re-decide this yourself; if for some reason that output is missing,
 fall back to Next.js + React + Tailwind and log why via `eventLogged`. Wire
 the design tokens into the styling config (e.g. Tailwind theme extension
-from `design-system/tokens.json`).
+from `design-system/tokens.json`). Commit once it builds, before running
+anything against it.
 
 ### Step 3: Build components
-Implement each component from `design-system/components.json`. For any
-image-bearing component, use the actual paths/alt text from
+For each component in `design-system/components.json`: implement it (for
+an image-bearing component, use the actual paths/alt text from
 `design-system/images.json` — never a placeholder graphic when a real
-manifest entry exists for that section. After each one, run the relevant
-subset of tests (`npx playwright test tests/e2e/<name>`) rather than
-waiting until everything is built to find out something's wrong.
+manifest entry exists for that section), then commit it immediately —
+before running any test against it. Only after committing, run the
+relevant subset of tests for it (`npx playwright test tests/e2e/<name>`).
+If that surfaces a problem, fix it and commit the fix separately, still
+scoped to that one component. Don't build several components back to back
+before checking or committing any of them — each one gets its own build,
+commit, verify cycle.
 
 ### Step 4: Full test pass + build
-Run `npm run build` and the full `npx playwright test` suite.
+Run `npm run build` and the full `npx playwright test` suite, as a final
+sanity check on top of the per-component passes already done in Step 3. If
+this surfaces something Step 3's own checks missed, fix it and commit the
+fix on its own.
 
 ### Step 5: Report
 Call `agentCompleted` with

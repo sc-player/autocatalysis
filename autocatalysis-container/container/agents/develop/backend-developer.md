@@ -49,23 +49,34 @@ BASE-DEVELOP.md's presence-check pattern). If the spec genuinely needs
 persistent data and this is missing, that's a hard blocker per
 BASE-DEVELOP.md's hard-blocker-vs-log-fallback principle — see Error
 Handling. If present, run the Prisma migration (`npx prisma migrate dev` or
-the project's equivalent) against it.
+the project's equivalent) against it, then commit it. Confirming it
+actually landed (e.g. a direct query) happens after, as its own check — not
+a precondition for this commit.
 
 ### Step 3: Implement auth
 Follow `skills/nextauth-credentials-setup.md` with
 `agent_slug="backend-developer"` for the secret/URL setup, then build the
 middleware enforcing Architecture Designer's route-group boundary on top
-of it.
+of it. Commit once that's written, before verifying it. Verify afterward
+(a real login attempt, a real rejected unauthenticated request); if that
+surfaces a fix, commit the fix on its own.
 
 ### Step 4: Implement CRUD routes
-For each resource in Architecture Designer's plan, build its API routes
+For each resource in Architecture Designer's plan: build its API routes
 with input validation and an explicit authorization check in the route
-handler itself (not relying solely on the middleware boundary). After each
-route, write and run tests for it — don't wait until everything is built to
-discover a problem.
+handler itself (not relying solely on the middleware boundary), then commit
+that resource's routes immediately — before writing or running any test for
+them. Only after committing, write and run that resource's own test file
+(one dedicated file per resource, not one shared file spanning multiple
+resources — a shared file erases the exact per-resource boundary this
+commit depends on). If a test surfaces a problem, fix it and commit the fix
+separately, still scoped to that one resource.
 
 ### Step 5: Full backend test pass
-Run the complete unit/integration suite this agent wrote.
+Run the complete unit/integration suite this agent wrote, across every
+resource together, as a final sanity check on top of the per-resource
+passes already done in Step 4. If this surfaces something Step 4's own
+per-resource tests missed, fix it and commit the fix on its own.
 
 ### Step 6: Report
 Call `agentCompleted` with

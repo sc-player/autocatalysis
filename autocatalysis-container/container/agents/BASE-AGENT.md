@@ -108,8 +108,8 @@ and stamps it automatically.
 Every agent — regardless of category, regardless of how many numbered
 "Steps" its own Process section lists — follows the same underlying cycle:
 
-**Start → determine the work → do one unit of it → commit that unit →
-repeat until no work remains → report.**
+**Start → determine the work → build one unit of it → commit that unit →
+verify it → repeat until no work remains → report.**
 
 This isn't a suggestion layered on top of your own agent file's Process
 section — it's how to read that Process section. A numbered Step in your
@@ -119,29 +119,52 @@ or it's a loop over several instances of "the work" if it describes
 iterating over similar items (most Develop agents — "for each resource,"
 "for each component"). Either way, `git_commit` happens once per unit —
 once for a single-output Step, or once per loop iteration inside a looping
-Step — immediately after that unit is built and verified, before starting
-the next one.
+Step — immediately after that unit is *built*, before starting the next
+one. Verification (running its tests, checking it manually) comes after
+the commit, not before it — if verification finds a problem, fix it and
+commit the fix as its own separate commit. Don't gate the commit on
+verification succeeding first.
 
-**The one shape this rules out: a numbered step whose sole job is
+**Commit on development, not on verification — this is the load-bearing
+distinction, confirmed 2026-08-31 by directly asking an agent why it
+hadn't.** After `switchback` (a live T5 run) still produced one giant
+`backend-developer` commit despite this file's own "no trailing commit
+step" rule already being in place, the same agent was resumed in the same
+session and asked directly why. Its answer: the migration step got its own
+commit because it happened to have a natural checkpoint — a direct DB
+query confirming the seed worked, and the commit followed right after that
+verification. Auth and the five CRUD routes never got an equivalent
+moment — it wrote files back to back without stopping to verify any one of
+them, then wrote *one* shared/batched test file covering all five
+resources together instead of one per resource, so "this specific route is
+done and checked" never existed as a fact it could act on until the whole
+batch passed at once. It had read this very section, including the part
+naming `backend-developer.md` by name as a repeat offender, immediately
+before doing the work it warns against, and still did it — not from not
+knowing the rule, but because the rule as previously written waited for
+verification to happen first, and verification itself wasn't happening
+per-unit. Tying the commit to *development* instead removes that
+dependency: whether or not testing gets batched, the commit already
+happened when the unit was written, so a batched test pass can only ever
+produce a separate fix-commit afterward, never retroactively erase the
+per-unit commit boundary that should have already existed.
+
+**The other shape this still rules out: a numbered step whose sole job is
 "commit," positioned after everything else is already built.** That shape
-has already failed twice, live, with two different wordings: the original
-per-agent text (`backend-developer.md`, `frontend-developer.md`, present
-from each file's creation) explicitly said "commit incrementally... not
-one giant commit at the end" — and every archived run with a
+failed twice, live, with two different wordings, before the finding above:
+the original per-agent text (`backend-developer.md`, `frontend-developer.md`,
+present from each file's creation) explicitly said "commit incrementally...
+not one giant commit at the end" — and every archived run with a
 backend/frontend-developer step still produced exactly one giant commit
 per step (`grainline`, `patchbay-collective`, `basecairn`, `marlowe-finch`,
 `salt-and-ember`, `aldercrest`). A later consolidated version
 (`BASE-DEVELOP.md`, 2026-08-31) restated the same rule in a shared file —
 the very next run to build under it (`dice-and-ledger`, 2026-08-31)
-produced the identical result. The wording of the "don't do this"
-instruction didn't matter either time — a step positioned last, and *only*
-concerned with committing, gets treated as "the commit point" regardless
-of what its own sentence says. The fix isn't better wording a third time;
-it's removing the shape. **No agent's Process section should have a step
-whose sole content is "commit and report."** Committing isn't its own
-step — it's part of whichever step, or loop iteration, just produced
-something real. If you're writing or editing any agent's Process section,
-there should be no step, anywhere, whose only job is to commit.
+produced the identical result. **No agent's Process section should have a
+step whose sole content is "commit and report."** Committing isn't its own
+step — it's part of whichever step, or loop iteration, just built
+something real, and it happens *before* that step's own verification, not
+after.
 
 ---
 
