@@ -1,0 +1,192 @@
+{
+  "project_id": "test-backend-microservice-parcelline",
+  "project_type": "backend-microservice",
+  "requirements": {
+    "description": "Parcelline: a backend-only order-and-tracking microservice for an e-commerce platform. No user-facing pages or UI of any kind — this is a pure JSON API, consumed by other services this project does not control the code of (a storefront, an ops tool, a notification system — none of which exist in this codebase). Because Parcelline can't see or trust its callers' code, every endpoint's request/response shape is specified explicitly and exactly in `data_contracts` below, and that contract is itself part of what gets tested, not just whether a 200 came back. The service owns three things: a product catalog (Products with Variants), orders (linking to an external customerId this database has no table for), and full supply-chain tracking for each order (current stage + location + ETA, and a durable per-stage history once delivered). It also exposes read-only aggregate report endpoints for an admin dashboard that isn't part of this build. Every primary key, and every reference to something outside this service's own tables (customerId), is a GUID — this database is one of several independent per-service databases in a larger (mocked, not actually built) system, so GUIDs are what keep IDs globally unique without any cross-database coordination. Two smaller real-world API concerns round it out: an order can be cancelled while it's still early in its stage sequence (with stock restored), and order creation honors an idempotency key so a caller's network retry can never create a duplicate order.",
+    "data_contracts": {
+      "auth": {
+        "type": "static_api_key",
+        "header": "X-Api-Key",
+        "notes": "Every endpoint except GET /api/spec requires this header to match a configured key (env var, not user-specific — this is service-to-service trust, not end-user login: no session, no user table, no NextAuth). Missing or wrong key -> 401 { \"error\": \"unauthorized\" }, with no resource data in the body."
+      },
+      "conventions": {
+        "id_format": "Every id field (primary key or cross-domain reference like customerId) is a GUID v4 string. customerId is never validated against a local table — none exists in this database, it's an opaque external reference by design.",
+        "timestamps": "ISO 8601 UTC, e.g. \"2026-09-02T14:30:00Z\".",
+        "money": "JSON number, 2 decimal places, e.g. 19.99. Currency is a separate ISO 4217 string field, default \"USD\".",
+        "list_envelope": "Every list endpoint returns { \"data\": [...], \"page\": integer, \"pageSize\": integer, \"total\": integer } — never a bare array. `page` (default 1) and `pageSize` (default 20, max 100) are optional query params.",
+        "errors": "Every non-2xx response body is { \"error\": string, \"details\"?: object }. 400 = invalid input, 401 = missing/bad API key, 404 = resource doesn't exist, 409 = valid request that conflicts with current state (e.g. insufficient stock, out-of-order stage advance)."
+      },
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/products",
+          "query_params": { "category": "string, optional", "active": "boolean, optional, default true", "page": "integer, optional", "pageSize": "integer, optional" },
+          "response_200": { "data": [ { "id": "guid", "name": "string", "description": "string", "category": "string", "active": "boolean", "createdAt": "datetime", "variants": [ { "id": "guid", "sku": "string", "attributes": [ { "name": "string", "value": "string" } ], "price": "number", "stockQuantity": "integer", "active": "boolean" } ] } ], "page": "integer", "pageSize": "integer", "total": "integer" }
+        },
+        {
+          "method": "GET",
+          "path": "/api/products/{id}",
+          "response_200": "same product shape as the list endpoint's data[] entries, single object, not wrapped",
+          "response_404": "{ error } when id doesn't exist"
+        },
+        {
+          "method": "POST",
+          "path": "/api/products",
+          "request_body": { "name": "string, required", "description": "string, required", "category": "string, required" },
+          "response_201": "the created product, with an empty variants: [] array (variants are added separately)",
+          "response_400": "on missing/empty required field"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/products/{id}",
+          "request_body": { "name": "string, optional", "description": "string, optional", "category": "string, optional", "active": "boolean, optional" },
+          "response_200": "the updated product",
+          "response_404": "when id doesn't exist"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/products/{id}",
+          "response_200": "{ \"id\": guid, \"softDeleted\": boolean } — softDeleted true means active was set to false rather than the row being removed, because at least one OrderLineItem (via one of its variants) references it; softDeleted false means the row (and its variants) were actually removed",
+          "response_404": "when id doesn't exist"
+        },
+        {
+          "method": "POST",
+          "path": "/api/products/{id}/variants",
+          "request_body": { "sku": "string, required, unique across all variants", "attributes": "array of { name: string, value: string }, required, may be empty", "price": "number >= 0, required", "stockQuantity": "integer >= 0, required" },
+          "response_201": "the created variant",
+          "response_400": "on invalid input or a sku that already exists",
+          "response_404": "when the parent product id doesn't exist"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/product-variants/{variantId}",
+          "request_body": { "price": "number >= 0, optional", "stockQuantity": "integer >= 0, optional", "active": "boolean, optional" },
+          "response_200": "the updated variant",
+          "response_404": "when variantId doesn't exist"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/product-variants/{variantId}",
+          "response_200": "{ \"id\": guid, \"softDeleted\": boolean } — same soft-delete-if-referenced rule as DELETE /api/products/{id}",
+          "response_404": "when variantId doesn't exist"
+        },
+        {
+          "method": "GET",
+          "path": "/api/shipping-methods",
+          "response_200": { "data": [ { "method": "\"standard\" | \"express\" | \"freight\"", "stages": [ { "stageOrder": "integer, 1-based", "stageName": "string", "estimatedDurationHours": "number" } ] } ] },
+          "notes": "Lets a caller look up an order's full expected stage sequence and per-stage ETA budget without hardcoding it client-side."
+        },
+        {
+          "method": "POST",
+          "path": "/api/orders",
+          "headers": { "Idempotency-Key": "string, optional. A first request with a given key creates the order normally. A later request reusing the same key returns the original order instead of creating another one — no re-validation, no second stock decrement. A request with no key, or a new key, always creates an independent new order." },
+          "request_body": { "customerId": "guid, required, opaque external reference, not validated against any local table", "shippingMethod": "\"standard\" | \"express\" | \"freight\", required", "shippingAddress": { "line1": "string, required", "line2": "string, optional", "city": "string, required", "state": "string, required", "postalCode": "string, required", "country": "string, required" }, "lineItems": "array of { productVariantId: guid, quantity: integer >= 1 }, required, at least 1 entry" },
+          "response_201": { "id": "guid", "customerId": "guid", "shippingMethod": "string", "shippingAddress": "object as above", "status": "string, the first stage name for this shippingMethod", "lineItems": [ { "id": "guid", "productVariantId": "guid", "quantity": "integer", "unitPriceAtOrder": "number" } ], "totalAmount": "number", "currency": "string", "createdAt": "datetime" },
+          "response_200": "returned instead of 201 when the Idempotency-Key header matches a key from a prior successful request on this endpoint — body is that original order, unchanged, not a new one",
+          "response_400": "invalid input (empty lineItems, quantity < 1, malformed address)",
+          "response_404": "a lineItems entry references a productVariantId that doesn't exist",
+          "response_409": "insufficient stockQuantity on one or more line items — no partial order is created, and no stock is decremented for any line item in the request",
+          "notes": "Atomically validates and decrements stock across every line item, computes totalAmount from unitPriceAtOrder * quantity, and creates the order's first OrderTrackingEvent (stage 1 of the chosen shippingMethod) in the same operation. Two genuinely concurrent requests racing for the same last unit of stock must result in exactly one 201 and one 409 — never two 201s. This race applies to two DIFFERENT idempotency keys (or no key) — a replayed SAME key is never a race, it always resolves to the one original order."
+        },
+        {
+          "method": "GET",
+          "path": "/api/orders/{id}",
+          "response_200": "same order shape as POST's response_201, reflecting current status (including \"cancelled\" and cancelledAt when applicable)",
+          "response_404": "when id doesn't exist"
+        },
+        {
+          "method": "POST",
+          "path": "/api/orders/{id}/cancel",
+          "request_body": { "reason": "string, optional" },
+          "response_200": "the updated order, with status: \"cancelled\" and cancelledAt set",
+          "response_404": "when id doesn't exist",
+          "response_409": "the order's current stage is past the cancellable window (anything after \"processing\"), or it's already \"cancelled\" or \"delivered\"",
+          "notes": "Cancellable only while the order's current stage is \"order_placed\" or \"processing\" — the first two stages shared by every shippingMethod's sequence. Restores each line item's reserved stockQuantity back to its variant. Existing tracking events and line items are kept, not deleted, for audit. Does not create a tracking event of its own — \"cancelled\" is a terminal status alongside the stage sequence, not a stage within it."
+        },
+        {
+          "method": "GET",
+          "path": "/api/orders",
+          "query_params": { "customerId": "guid, optional", "status": "string, optional", "shippingMethod": "string, optional", "from": "date, optional, filters by createdAt", "to": "date, optional, filters by createdAt", "page": "integer, optional", "pageSize": "integer, optional" },
+          "response_200": "list envelope of order objects (see conventions.list_envelope)"
+        },
+        {
+          "method": "GET",
+          "path": "/api/orders/{id}/tracking",
+          "response_200": { "orderId": "guid", "currentStage": "string", "events": [ { "id": "guid", "stageName": "string", "stageOrder": "integer", "location": "string", "enteredAt": "datetime", "stageEtaAt": "datetime" } ] },
+          "response_404": "when id doesn't exist",
+          "notes": "events is the real, stored tracking history so far, in stage order — never synthesized from the current stage alone."
+        },
+        {
+          "method": "POST",
+          "path": "/api/orders/{id}/tracking-events",
+          "request_body": { "location": "string, required, free-text description e.g. \"Denver, CO Distribution Center\"" },
+          "response_201": { "id": "guid", "orderId": "guid", "stageName": "string", "stageOrder": "integer", "location": "string", "enteredAt": "datetime", "stageEtaAt": "datetime" },
+          "response_404": "when id doesn't exist",
+          "response_409": "the order has already reached its final \"delivered\" stage; there is no next stage to advance to",
+          "notes": "Always advances exactly one stage forward in that order's shippingMethod sequence — there is no way to specify or skip to an arbitrary stage. stageEtaAt = enteredAt + that stage's estimatedDurationHours (from GET /api/shipping-methods). Reaching the final stage (\"delivered\") also materializes this order's OrderStageHistory (see GET .../history) as part of the same operation, not a separate step."
+        },
+        {
+          "method": "GET",
+          "path": "/api/orders/{id}/history",
+          "response_200": { "orderId": "guid", "deliveredAt": "datetime", "stages": [ { "stageName": "string", "stageOrder": "integer", "enteredAt": "datetime", "completedAt": "datetime", "estimatedDurationHours": "number", "actualDurationHours": "number", "metEta": "boolean" } ] },
+          "response_404": "either the order id doesn't exist, or the order exists but hasn't reached \"delivered\" yet — the error message distinguishes the two cases; history is never returned partial or in-progress"
+        },
+        {
+          "method": "GET",
+          "path": "/api/reports/on-time-delivery",
+          "response_200": { "overallOnTimePct": "number, 0-100, across every stage of every delivered order", "byStage": [ { "stageName": "string", "onTimePct": "number" } ], "byShippingMethod": [ { "shippingMethod": "string", "onTimePct": "number" } ] }
+        },
+        {
+          "method": "GET",
+          "path": "/api/reports/stage-durations",
+          "response_200": { "data": [ { "stageName": "string", "estimatedDurationHours": "number", "averageActualDurationHours": "number", "sampleSize": "integer, number of delivered orders' history rows this average is over" } ] }
+        },
+        {
+          "method": "GET",
+          "path": "/api/reports/order-volume",
+          "query_params": { "from": "date, required", "to": "date, required" },
+          "response_200": { "from": "date", "to": "date", "totalOrders": "integer, excludes cancelled orders", "cancelledOrders": "integer, counted separately, not folded into totalOrders", "totalRevenue": "number, excludes cancelled orders", "byDay": [ { "date": "date", "orders": "integer", "revenue": "number" } ] },
+          "response_400": "missing/invalid from or to"
+        },
+        {
+          "method": "GET",
+          "path": "/api/reports/low-stock",
+          "query_params": { "threshold": "integer, optional, default 5" },
+          "response_200": { "threshold": "integer", "data": [ { "variantId": "guid", "sku": "string", "productId": "guid", "productName": "string", "stockQuantity": "integer" } ] }
+        },
+        {
+          "method": "GET",
+          "path": "/api/spec",
+          "response_200": "the complete project spec JSON exactly as provided (mirrors the /spec-input page convention used on every prior UI-based spec)",
+          "notes": "The one endpoint that does NOT require X-Api-Key — needs to be checkable without a key."
+        }
+      ]
+    }
+  },
+  "acceptance_criteria": [
+    "Every primary key across every table (Product, ProductVariant, Order, OrderLineItem, OrderTrackingEvent, OrderStageHistory) is a real GUID/UUID, not an auto-increment integer — verified in the actual database schema, not just in application-layer response bodies",
+    "Product (id, name, description, category, active, createdAt) and ProductVariant (id, productId FK, sku unique, attributes JSON array of {name, value} pairs, price, stockQuantity, active, createdAt) exist as real related tables; a Product needs at least one Variant to be orderable",
+    "Order (id, customerId, shippingMethod, shippingAddress, status, totalAmount, currency, createdAt, cancelledAt nullable, idempotencyKey nullable/unique-when-present) and OrderLineItem (id, orderId FK, productVariantId FK, quantity, unitPriceAtOrder) exist as real related tables. customerId is a GUID with no local table or foreign-key constraint backing it — it's an opaque reference to a customer service this database doesn't own or contain, exactly as `data_contracts.conventions.id_format` specifies",
+    "POST /api/orders exactly matches its documented request/response contract: validates every line item's productVariantId and stock, decrements stockQuantity atomically across all line items in one operation, computes totalAmount from unitPriceAtOrder × quantity (captured at order time, never recomputed later from the variant's current price), and creates the order's first OrderTrackingEvent for stage 1 of the chosen shippingMethod — all as part of the same request, not a separate follow-up call",
+    "Two genuinely concurrent POST /api/orders requests racing for the same last unit of a variant's stock must not both succeed — exactly one returns 201 and the other 409, verified by firing real concurrent requests (not sequential ones), the same double-submit-protection discipline E2E Testing applies to every mutating endpoint",
+    "POST /api/orders honors an optional Idempotency-Key header: a first request with a given key creates the order and returns 201; a second (or Nth) request reusing that exact key returns 200 with the original order — no duplicate order created and no additional stock decremented — verified by sending the same key twice and confirming exactly one order and one stock decrement resulted. A request with no key, or a different key each time, is unaffected and always creates an independent order",
+    "POST /api/orders/{id}/cancel succeeds (200, status becomes \"cancelled\", cancelledAt set, each line item's reserved stockQuantity restored to its variant) only while the order's current stage is \"order_placed\" or \"processing\" — the two stages shared by every shippingMethod's sequence; attempting it on an order already past that window, or already \"cancelled\"/\"delivered\", returns 409 and changes nothing. Existing tracking events and line items are preserved, not deleted, after cancellation",
+    "A cancelled order never produces an OrderStageHistory (only reaching \"delivered\" materializes one), so it's naturally excluded from GET /api/reports/on-time-delivery and /stage-durations, and is counted separately (not folded into totalOrders/totalRevenue) by GET /api/reports/order-volume's own cancelledOrders field",
+    "At least 3 shipping methods (standard, express, freight) each have their own distinct, configured stage sequence with per-stage estimated durations, retrievable via GET /api/shipping-methods without any client needing to hardcode the sequence",
+    "POST /orders/{id}/tracking-events always advances exactly one stage forward in that order's own shippingMethod sequence (never lets a caller skip to an arbitrary stage), rejects with 409 an attempt to advance an order already at its final \"delivered\" stage, records a real location string and enteredAt timestamp, computes and stores that stage's stageEtaAt (enteredAt + the stage's configured estimatedDurationHours), and updates the parent Order's status to match",
+    "GET /api/orders/{id}/tracking returns the order's real, stored stage timeline in stage order (not synthesized from the current stage alone) — every prior stage's location, enteredAt, and stageEtaAt is present, not just the current one",
+    "Reaching the \"delivered\" stage on an order automatically materializes its complete OrderStageHistory — one row per completed stage transition, each with enteredAt, completedAt, estimatedDurationHours, actualDurationHours (the real elapsed time between enteredAt and completedAt), and metEta (actualDurationHours <= estimatedDurationHours) — as part of that same tracking-event request, not a separate manual step",
+    "GET /api/orders/{id}/history returns 404 with a distinguishing message for both a nonexistent order and an order that exists but hasn't reached \"delivered\" yet — it never returns a partial or fabricated history for an order still in transit — and returns the complete, accurate per-stage breakdown once the order has actually been delivered",
+    "All 4 report endpoints (GET /api/reports/on-time-delivery, /stage-durations, /order-volume, /low-stock) return real aggregates computed from actual Order/OrderStageHistory/ProductVariant data, matching each field documented in `data_contracts`, not hardcoded or partially-stubbed values",
+    "Every endpoint except GET /api/spec independently rejects a request with a missing or invalid X-Api-Key header with a 401 and no resource data in the body — verified by an actual unauthenticated/wrong-key request against at least one endpoint from each resource group (Products, Orders, Tracking, Reports), not inferred from one endpoint's check alone",
+    "GET /api/spec is reachable and returns the complete spec JSON with no API key required, while every other endpoint still requires one",
+    "Every write endpoint (POST/PATCH/DELETE) validates its input per `data_contracts` and returns 400 with a clear error message on invalid input (e.g. negative price/quantity, empty required string, malformed address, unknown enum value) — never a 500 or a silent partial write",
+    "A GET request for a nonexistent id on any resource (Product, ProductVariant, Order) returns a proper 404 with the documented error shape, never a 200 with null/empty data or a 500",
+    "DELETE /api/products/{id} and DELETE /api/product-variants/{variantId} soft-delete (set active: false, row preserved) instead of hard-deleting whenever any existing OrderLineItem references that product's variant(s) — protecting the referential integrity of already-placed orders' history — and hard-delete only when nothing references it; the response's softDeleted field reflects which happened",
+    "GET /api/products and GET /api/orders both support the documented query-param filters and return the documented list envelope shape ({ data, page, pageSize, total }), never a bare array",
+    "The database is seeded on startup/migration with at least 20 Products across at least 3 categories (at least 40 ProductVariants total) and at least 15 Orders spanning a realistic mix of all 3 shipping methods and stages — including at least 5 fully \"delivered\" orders with complete, materialized OrderStageHistory and at least 2 \"cancelled\" orders — so every report and history endpoint (including order-volume's cancelledOrders field) returns real, non-trivial data immediately without requiring a test to create it first",
+    "Every endpoint's actual request/response shape, for both success and error cases, matches exactly what `data_contracts.endpoints` documents in this spec — Requirements Tracer and E2E Testing verify the real shape of what comes back, not just that a 2xx/4xx status code was correct",
+    "The full test suite runs against real HTTP requests hitting the running built app (no mocked handlers), and `npm run build` succeeds with zero pages/routes beyond the documented API routes"
+  ],
+  "customer_info": null
+}
