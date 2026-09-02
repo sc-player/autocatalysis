@@ -25,191 +25,293 @@ Run itself succeeded (see `CHANGELOG.md`/the archived `REPORT.md` at
 everything below is process/tooling follow-up, not a build defect. Next
 step: work through these as a batch.
 
-- **`architecture-designer.md`'s trigger condition is too narrow — conflates
-  "has a login boundary" with "has structural complexity."** Current
-  wording: "the spec's acceptance criteria describe a login-gated admin
-  section *and* at least one CRUD resource." Parcelline has 6 real,
-  related tables and 21 endpoints with genuine structural decisions (route
-  grouping, how Product/Variant/Order/Tracking/History/Reports relate to
-  each other) but no login of any kind (static API-key auth, not a session
-  boundary) — so this trigger structurally can't fire for it even though
-  there's real architecture to plan, and Workflow Planner's own reasoning
-  for excluding it this run leaned on exactly that gap ("the route surface
-  is already fully and exactly specified by data_contracts.endpoints, so
-  there's no ambiguous public/admin boundary decision left for it to
-  make" — true for this particular spec, but that's a fact about
-  Parcelline's data_contracts doing the job unusually well, not a general
-  reason the trigger's *shape* is right). Needs a trigger that asks about
-  structural complexity directly (resource count, relationship depth,
-  route surface) instead of using "login-gated admin section" as a proxy
-  for it. Not designed yet — what the actual replacement condition should
-  be is open.
-- **`integration-developer.md`'s trigger is too narrow in the same
-  direction — only recognizes outbound integration, not inbound.** Current
-  scope: this app calling OUT to a named third-party service (Mailchimp,
-  an analytics embed). Parcelline's own `data_contracts` block is a
-  precise, explicit contract for INBOUND consumption by systems this
-  project doesn't control — squarely integration-shaped work, just the
-  opposite direction, and it's exactly the kind of thing this agent's
-  framing should have something to say about. Right now nothing owns
-  "does the built API actually match the documented contract" as its own
-  dedicated job — Backend Developer builds it, Requirements Tracer checks
-  it after the fact as one part of a broader trace, but no agent's actual
-  purpose is contract fidelity. Not designed yet — whether this means
-  widening Integration Developer's Role to cover both directions, or
-  something else entirely, is open.
-- **Project Manager's own inter-step coordination work is silent until it's
-  already done, which reads as a stall to a live-watcher.** Observed
-  directly: after data-model-designer's `agent_complete`, nothing appeared
-  in `.session-log.jsonl` for ~2 minutes while Project Manager noticed and
-  fixed a real problem (data-model-designer's commit had accidentally swept
-  in `node_modules`, no `.gitignore` existed yet) — the fix *did* get
-  logged (`agent_slug: project-manager, event_type: correction`), but only
-  once it was already finished, not when PM started investigating. The
-  mechanism (an ad-hoc `eventLogged` call under a custom `event_type`) works
-  fine; the gap is *timing*, not capability. User's own framing: full
-  `agentStarted`/`agentCompleted` brackets around Project Manager's own work
-  would likely pollute the timeline, since `project-manager.md`'s own Role
-  section already states it's "not a discrete step... active for the entire
-  session," not something with a clean start/end the way a real agent step
-  has. Leaning toward "log more/earlier" rather than new start/finish
-  semantics — e.g. an `eventLogged` the moment PM notices something worth
-  fixing, not just once the fix is done — but not designed yet.
-- **The one-giant-commit pattern (already found and fixed in
-  backend-developer.md/frontend-developer.md, see CHANGELOG's "commit-on-
-  development not commit-on-verification" entry) is still present in other
-  agents that loop-write multiple files.** Observed live: test-writer wrote
-  its whole batch of API test files for Parcelline's 21 endpoints, then
-  made exactly one trailing commit — the same shape the backend/frontend-
-  developer fix specifically targeted, just never applied here. **Confirmed
-  by inspection** (2026-09-02, mid-run): `test-writer.md` (Step 3 loops "one
-  spec file per page/flow or endpoint/resource," Step 4 is a single
-  `git_commit("test-writer", ...)` for everything) and `image-curator.md`
-  (Step 4/5-ish loops "for each image need," Step 6 is a single trailing
-  `git_commit("image-curator", ...)`) both still show the literal
-  batch-then-commit shape backend/frontend-developer.md were rewritten away
-  from — those two now describe committing per-item in prose ("commit it,"
-  interleaved with each resource's own build/verify) instead of a single
-  `git_commit(...)` call sitting alone in a trailing "Commit and report"
-  step. **Full audit needed, not just these two** — every agent whose
-  Process loops over multiple items and writes a file per item is a
-  candidate: `visual-designer.md` (2 fixed files, lower risk but same
-  shape), `ux-designer.md`, `architecture-designer.md`,
-  `data-model-designer.md`, `integration-developer.md` (all currently
-  produce few/single files per real run so far, hence lower observed risk,
-  but not yet actually checked against this standard). Fix pattern is
-  already known — match test-writer.md/image-curator.md to
-  backend-developer.md/frontend-developer.md's current shape (commit each
-  item immediately after it's written, described in prose per BASE-AGENT.md's
-  Universal Work Cycle, not batched into one trailing commit step).
-- **`progressUpdated` is effectively unused by build/validation agents —
-  confirmed against this project's ENTIRE history, not just this one run.**
-  Audited all 30 archived runs with a session log (`../autocatalysis-runs/`,
-  2026-09-02): 109 `progressUpdated` calls total across all of history, but
-  79 of those pre-date the 2026-08-24 fix that made `agent_slug` a required
-  param (unattributable by agent — can't tell who called them). Since that
-  fix, across **9 full runs before today** (marlowe-finch, salt-and-ember,
-  basecairn, grainline, patchbay-collective, dice-and-ledger, switchback,
-  terracotta-circle, plus one human-driven diagnostic session), every
-  single call is from `project-manager` (1-5 per run) **except exactly 2**
-  — both from `backend-developer`, one of which was in that diagnostic
-  session (a human directly interrogating a resumed session, not a normal
-  autonomous run). That leaves parcelline's 1 call (this session,
-  "Scaffolding Next.js API-only app...") as **the only organic
-  non-project-manager `progressUpdated` call in this project's entire
-  history.** Zero, ever, from test-writer, visual-designer, frontend-
-  developer, e2e-testing, functional-testing, performance-testing,
-  security-audit, requirements-tracer, deployment-executor, or
-  deployment-validator, across every T1-T6 tier — despite `BASE-AGENT.md`
-  (line ~51) explicitly saying to call it "frequently." This isn't
-  "agents sometimes forget" — the instruction has had essentially zero
-  traction across the entire agent population, every run, for weeks. That
-  points toward the instruction itself being wrong/unrealistic (it lives
-  only in `BASE-AGENT.md`'s shared tool-reference bullet, never tied to any
-  individual agent's own concrete Process steps) rather than a simple
-  compliance gap fixable by nagging agents harder. Practical cost of the
-  gap: a live-watcher genuinely cannot tell what's happening inside any
-  multi-minute step (e.g. backend-developer's 66-minute execution on this
-  run) beyond "still running" until the next `git_commit`/`agent_complete`
-  lands. Separately, the same `event_type: progress` still covers two
-  different meanings with nothing distinguishing them in the log (Project
-  Manager's phase-transition progress vs. an individual agent's own
-  narration) — `watch-run.sh`'s formatter shows both identically. Leaning
-  toward: don't just re-word "call frequently" again — either wire a
-  concrete `progressUpdated` call into specific Process steps of the
-  agents most likely to run long (backend-developer, data-model-designer),
-  or accept that build agents communicate progress via `git_commit`
-  cadence instead and stop asking for something nothing ever does.
-- **`pid-file-backgrounding` skill exists but isn't wired to
-  `backend-developer.md` — real gap, not just a repeated fluke.** Two
-  "gotcha" events fired 10 minutes apart (08:11 and 08:21 UTC): (1)
-  `pkill -f "next start"` doesn't kill a running Next.js server (renames to
-  `next-server` once actually running) — a stale server on port 3100 kept
-  serving an old build, masking a newly-added route as 404 even after a
-  fresh build; (2) `pkill -f "next-server"` matches its OWN invoking
-  shell's command line (which contains the literal string as its
-  argument), killing the shell before it can print anything — a classic
-  self-referential `pkill -f` trap, worked around live with
-  `pkill -f "[n]ext-server"`. Checked: gotcha #1 is **already fully
-  documented** in `container/skills/pid-file-backgrounding.md` (its
-  `orphan_process_name` parameter literally names the next-start-to-
-  next-server rename) — but `backend-developer.md`'s "Skills Used" section
-  only lists `nextauth-credentials-setup`, never `pid-file-backgrounding`.
-  The one agent most likely to need this (starting/restarting a Next.js
-  server, especially on a backend-only spec with no frontend-developer
-  around) has no reason to ever read it, and re-derived the same
-  already-known gotcha from scratch, live. Gotcha #2 isn't documented
-  anywhere yet, including inside the skill itself — its own "Cleaning up
-  an unknown orphan" procedure's `pkill -f "<orphan_process_name>"`
-  example would hit the exact same self-referential trap if followed
-  literally. Two-part fix, not yet applied: (a) add
-  `pid-file-backgrounding` to `backend-developer.md`'s Skills Used, (b) add
-  the bracket-escape trick to the skill's own orphan-cleanup procedure.
-- **Commit attribution: a fix landed under the wrong agent's slug — worth a
-  policy decision, not just a one-off note.** Commit `f40b831`'s message
-  reads `"test-writer: fix noAuthHeaders() helper silently inheriting the
-  config's default X-Api-Key via Playwright's header merge"` but is logged
-  with `agent_slug: backend-developer` (~08:48 UTC) — Backend Developer
-  found and fixed a bug in a test *fixture* test-writer had written, while
-  verifying its own auth work. The underlying bug is real and worth caring
-  about regardless of attribution: a shared Playwright request-context
-  config's default `X-Api-Key` header was apparently being inherited even
-  by a `noAuthHeaders()` helper meant to send NO auth header — which would
-  have made the 401-rejection tests for missing/invalid API key silently
-  pass without actually testing anything, until Backend Developer caught
-  it. Open question: is "whoever notices during verification fixes it and
-  logs under their own slug" the intended, correct behavior (matches
-  BASE-AGENT.md's general error-handling framework — fix what you find),
-  or should this have routed back to test-writer instead so the fix is
-  attributed to whoever owns that file? No verdict formed yet.
+- **Pure-discretion mechanisms don't work in this system — confirmed as a
+  project-wide pattern, not a one-off gap, via a full audit of every such
+  mechanism against this project's entire run history (2026-09-02).**
+  Started from `progressUpdated` looking unused on the parcelline run;
+  widened into auditing every mechanism in `container/agents/` whose only
+  trigger is another agent's own in-the-moment judgment call (no upfront
+  Workflow Planner judgment, no concrete failure forcing the question).
+  **19 such mechanisms found. 18 have never fired once, ever, across all
+  30+ archived runs (`../autocatalysis-runs/`):**
+  - All 9 Dev Advisors (`accessibility-expert`, `api-design-expert`,
+    `nodejs-expert`, `performance-expert`, `react-expert`,
+    `responsive-design-expert`, `security-expert`, `sql-expert`,
+    `typescript-expert`) — `BASE-AGENT.md`'s Decision-Making Framework:
+    "consult... when you judge it would genuinely help... no fixed
+    trigger." **0 calls, all 9, ever.** **Real fix applied (2026-09-02)**:
+    user's own framing — "a step where we determine if/which advisor could
+    help with this unit of work... basically part of 'determine the
+    work.'" Added to `BASE-AGENT.md`'s Universal Work Cycle itself: for
+    each meaningfully distinct unit built (not every trivial loop
+    iteration), explicitly checking the new Advisor catalog (also added,
+    one line per advisor) against what the unit actually is is now a
+    **required** part of "determine the work," with the determination
+    logged via `eventLogged` either way. The *decision* stays genuine
+    judgment (whether a given unit's domain actually matches an advisor,
+    same as ever) — what changed is that making the judgment is no longer
+    optional, closing the actual gap the audit found: not that judgment
+    fails, but that nothing ever forced it to be exercised in the first
+    place. Deliberately universal (every agent's Universal Work Cycle, not
+    9 separate per-advisor-per-agent wirings) rather than the narrower
+    per-pairing approach considered first (`api-design-expert`/Backend
+    Developer, etc.) — same "keep it in the base, don't scatter it"
+    conclusion as the dependency-resolution catalog fix just above. **Not
+    yet exercised live.**
+  - 3 of the 4 debuggers (`build-error-debugger`, `logic-debugger`,
+    `runtime-error-debugger`) — reactive, invoked on a concrete
+    test/build/runtime/logic failure another agent can't resolve itself.
+    **0 calls, all 3, ever.** (The 4th, `test-failure-debugger`, is the
+    **one exception in the entire audit** — fired exactly once, on
+    `grainline`, T5 — see below for why this one's different.)
+  - All 3 infrastructure helpers (`dependency-resolver`,
+    `os-troubleshooter`, `process-manager`) — reactive, invoked before a
+    new package install / when a debugger's classification lands on
+    "environment-level" / whenever a long-running process needs managing.
+    **0 calls, all 3, ever.** `os-troubleshooter`/`process-manager` are
+    plausibly genuine "hasn't come up yet" cases (no run has hit a real
+    environment failure or needed manual server lifecycle management
+    beyond what the calling agent handled inline). **`dependency-resolver`
+    is NOT excused the same way — checked directly against every archived
+    run's actual `package.json`** (2026-09-02): `bcryptjs`/`zod` get added
+    the moment auth/validation is needed, every T3+ run, with zero
+    resolution; `sharp`, `sanitize-html`/`isomorphic-dompurify`,
+    `embedded-postgres` each appear in exactly one run for a genuine
+    spec-specific need; `vitest`/`@axe-core/playwright`/`lighthouse` are
+    present in *some* runs with an obvious matching need (a T3+ auth
+    surface, an accessibility-testing pass, a performance-testing pass)
+    and absent in *other* runs with the same need — inconsistent, not
+    policy-driven, exactly the drift a real resolution step should
+    prevent. The trigger condition ("a new third-party package not
+    already in `package.json`") has fired dozens of times across this
+    project's history, every time with zero consultation — this belongs
+    in the same demonstrated-need bucket as the advisors, not the
+    genuinely-dormant bucket. **Real root cause found and fixed
+    (2026-09-02)**: `dependency-resolver.md` itself hardcoded "Next.js/
+    React/TypeScript versions already in place" as the assumed baseline
+    to resolve against, instead of reading Deployment Planner's actual
+    recorded framework choice the way every other agent that needs it
+    does (`getPreviousAgentOutput("deployment-planner")`) — fixed to read
+    the real decision. This doesn't by itself explain the *zero
+    consultations* (that's the broader discretion-mechanism question
+    above), but it was a real, independent bug on top of it: even if
+    something had consulted it, it would've been resolving against an
+    assumed stack, not the actual one, for any project that ever deviated
+    from the Next.js default. Broader sweep of the whole `container/agents`
+    tree for the same class of hardcoded-default-stack assumption (2026-
+    09-02): every other Next.js/Prisma/React mention checked out as a
+    legitimate current-default framing (advisors like `react-expert`/
+    `nodejs-expert` are deliberately scoped to the current stack by name,
+    same pattern as the platform-named skills; `sql-expert.md` already
+    hedges with "Prisma schema or equivalent"; `security-audit.md`'s
+    Prisma-specific injection check and `performance-testing.md`'s
+    Next.js-specific build-output parsing are consistent with the rest of
+    the system's "this is the current default, revisit when a second real
+    stack appears" discipline) — `dependency-resolver.md` was the one
+    genuine contradiction, since its whole job is resolving against the
+    *actual* stack, not an assumed one. **Real fix applied (2026-09-02),
+    not just documented**: the common case doesn't need this to be an
+    agent at all — it's a bounded procedure (confirm the package, resolve
+    the version, install into the right manifest section, verify the
+    build, commit), the same shape `pid-file-backgrounding` already is.
+    Extracted `container/skills/dependency-resolution.md` (generalized
+    per user request beyond just `package.json`/npm — distinguishes
+    `runtime`/`test`/`build` dependency placement, and explicitly flags
+    that a non-Node stack needs its own manifest/package-manager mapping
+    in Step 1, not designed speculatively now) and made it a **required**
+    step — not a discretionary consult. **Went one step further than a
+    single-category fix, then simplified once more** (user's own framing,
+    2026-09-02: "any agent may need to install dependencies... we can't
+    fully anticipate when skills are needed," then "keep all skills in the
+    base-agent, I think the develop agents can figure out which skills
+    they need"): added a full skills catalog to `BASE-AGENT.md` itself
+    (every skill that exists today, one line each, read by all 42 agents)
+    with `dependency-resolution` stated there as required project-wide.
+    Deliberately did **not** also duplicate the reference in each Develop
+    agent's own "## Skills Used" — `BASE-DEVELOP.md`'s pointer and the
+    4 individual agent-file mentions were all removed again, since the
+    catalog entry already says "required" and a scattered copy adds
+    bookkeeping, not additional signal (each agent still keeps its own
+    Skills Used entries for the genuinely step-specific skills, e.g.
+    `nextauth-credentials-setup` at `backend-developer.md`'s Step 3 —
+    just not this one, which applies universally rather than at one known
+    point). `dependency-resolver.md` (the agent) stays, rewritten to be
+    the escalation path for the genuinely hard case (a non-trivial
+    conflict, real ambiguity between two options) — exactly the
+    `pid-file-backgrounding`/`process-manager.md` relationship, applied
+    here. **Not yet exercised live** — the next run that adds any
+    dependency (which
+    based on the audit above will be nearly every T3+ run) is the real
+    test that a required Skills Used reference actually gets followed
+    where 19 purely-discretionary agent calls didn't.
+  - All 3 discretionary Base/Management Agents (`session-logger`,
+    `workflow-coordinator`, `stuck-detector`) — `WORKFLOW.md`: "invoked at
+    Project Manager's own judgment... not something Workflow Planner
+    judges against the spec up front." **0 calls, all 3, ever.**
+  - `progressUpdated` (the original finding, folded in here): 3 total
+    calls across 9 full runs since `agent_slug` became attributable
+    (2026-08-24), 2 of them `project-manager`'s own — effectively the same
+    pattern as the 18 agents above, just a tool call within an agent
+    rather than a whole separate agent. Full detail preserved: since
+    2026-08-24, every `progressUpdated` call across 9 full runs (marlowe-
+    finch, salt-and-ember, basecairn, grainline, patchbay-collective,
+    dice-and-ledger, switchback, terracotta-circle, plus one human-driven
+    diagnostic session) is from `project-manager` except exactly 2 (both
+    `backend-developer`, one in that diagnostic session) — parcelline's 1
+    call is the only organic non-PM call ever, despite `BASE-AGENT.md`
+    saying to call it "frequently." **Removed entirely (2026-09-02),
+    not fixed the same way as the advisors.** First tried the same
+    required-per-unit mechanism that fixed the advisors, then checked what
+    `progressUpdated` actually *did* before shipping that — it turned out
+    to write to a `state.progress` snapshot field (`.project-state.json`)
+    with **zero consumers anywhere in Phase 1**: no report, no dashboard,
+    nothing reads it. Its own tool description said so plainly:
+    "Update customer-visible progress" — this is Phase 3 (Customer
+    Experience) infrastructure, not a live-monitoring tool, despite
+    looking like one. The actual live-visibility need (can a human
+    watching a run tell "still working" from "stalled") is already served
+    by `eventLogged`/`git_commit`'s own auto-logging, which agents already
+    use constantly and naturally. Requiring more calls to populate an
+    unread field would have been solving a Phase 3 problem with Phase 1
+    effort. Removed the tool and handler from
+    `container/mcp/project-state-server.js` (14 tools → 13, re-verified
+    live via `container-tests/mcp/smoke-test.mjs` — all pass), the
+    `state.progress`/`currentPhase` fields from the state shape, and every
+    reference across `BASE-AGENT.md`, the 5 agent files that mentioned it,
+    `WORKFLOW.md`, `common.sh`'s tool allowlist, `README.md`'s tool count,
+    and the smoke test itself. Revisit if Phase 3 actually builds a
+    customer-facing progress display — the tool's shape (an
+    activity_description + milestone snapshot) is a reasonable starting
+    point if that day comes, just not needed now.
+  **The one real exception, and why it's different**: `test-failure-
+  debugger` fired because a concrete, un-ignorable failure existed (a
+  test actually failed) — not because an agent proactively judged "this
+  would help." **Cross-check that confirms this is the right dividing
+  line, not just "agents skip optional stuff":** `architecture-designer`
+  — a *Workflow-Planner-judged conditional* agent, not purely
+  discretionary — was actually included in **8 real runs**. So the
+  failure mode isn't "agents never do anything beyond the bare minimum";
+  upfront judgment (even conditional) works fine. It's specifically *pure
+  in-the-moment discretion, with no upfront judgment and no concrete
+  failure forcing the question*, that has ~0% traction as a mechanism —
+  for 18 different mechanisms, across every tier, for weeks.
+
+  **Status (2026-09-02): 10 of the 19 agent-shaped mechanisms fixed, plus
+  `progressUpdated` (a related but separate, 20th finding) resolved a
+  different way.** 10 fixed with the same underlying pattern — make the
+  moment of judgment required, even though the judgment itself stays
+  real: the 9 advisors (→ a required "does a domain apply" consideration
+  in `BASE-AGENT.md`'s Universal Work Cycle, logged either way) and
+  `dependency-resolver` (→ a required skill consultation, see below — the
+  1 of the 3 infrastructure helpers actually confirmed to have a
+  demonstrated, recurring need). `progressUpdated` looked like the same
+  problem at first but turned out to be different on inspection — not
+  unused because discretion failed, but because it wrote to Phase-3-only
+  state nothing in Phase 1 reads. **Removed entirely rather than fixed**
+  (see its own entry above) — applying the "make it required" fix would
+  have just produced more calls populating a field nobody reads. That
+  distinction — check what a mechanism actually does before assuming it
+  needs the same fix as everything else in this list — matters more than
+  the count.
+
+  **Remaining 8 of the 19, not fixed, and not necessarily the same
+  problem**: `session-logger`, `workflow-coordinator`, `stuck-detector`,
+  `os-troubleshooter`, `process-manager`, and 3 of the 4 debuggers
+  (`build-error-debugger`, `logic-debugger`, `runtime-error-debugger`)
+  each have a genuinely narrow, situational trigger (a run long enough to
+  need summarizing, a genuinely non-linear dependency graph, an actual
+  environment failure, a build/runtime/logic failure that needs
+  escalation beyond what the building agent resolves inline) that
+  plausibly just hasn't occurred yet in 30+ runs of a similar shape —
+  unlike the advisors (constantly-true trigger condition, e.g. "this run
+  has React code," yet still 0 usage) or Dependency Resolver (confirmed
+  the trigger condition *has* fired repeatedly). The 19th, `test-failure-
+  debugger`, is neither "fixed" nor "remaining" — it already fired once
+  organically (a concrete failure existed to trigger it), the one
+  mechanism in the whole audit that worked as originally designed. Don't
+  apply the same fix to the remaining 8 without first confirming they're
+  actually being missed, not just rare — same discipline that corrected
+  the initial mistaken assumption about Dependency Resolver.
+  **Folds in the `integration-developer.md` inbound-contract question**
+  (previously its own item): concluded `integration-developer.md` itself
+  stays outbound-only — `api-design-expert.md` already exists and is
+  already scoped almost exactly right for inbound contract-boundary work
+  (it already names Backend Developer/Integration Developer as typical
+  callers, already checks URL structure/status codes/error-shape
+  consistency). The only real gap was that it checks against "the
+  project's existing routes" (discovered incrementally) rather than an
+  explicit `data_contracts` block (authoritative from the first route) —
+  and that nothing points Backend Developer at it for that case. That's
+  now just one concrete test case for whatever general discretion fix
+  gets designed here, not a separate design question.
+- **UI-vs-backend-only is hardcoded as an inline `if/else` branch in
+  multiple agent files, not handled through a generic extension point —
+  won't scale as more project shapes get added.** User's own framing
+  (2026-09-02): flagged this directly as "a non-generic series of
+  instructions... something to look at when we get to more kinds of tech
+  stacks and projects." Concretely present in 3 files edited this same
+  session: `test-writer.md` (Step 2/3: "If the spec has pages: ... If the
+  spec is backend-only: ..."), `e2e-testing.md` (Step 4/5/6, same shape),
+  `performance-testing.md` (Step 2/3, same shape). Works fine for exactly
+  2 categories (website / backend-only), but the pattern doesn't extend
+  cleanly — a future mobile app, CLI tool, or desktop app spec would mean
+  either a 3rd/4th branch bolted onto each of these same files (growing
+  unboundedly) or, worse, silently falling through one of the two existing
+  branches incorrectly. **This is the same underlying question as two
+  existing Longer-term/strategic items below**, showing up in a third
+  place now: the "best practices reference" item (durable,
+  stack/project-type-specific knowledge currently gets encoded reactively
+  into individual agent files rather than through one consistent
+  mechanism) and the "Skills vs Agents" concept (skills already exist
+  specifically so an agent doesn't hardcode one stack-specific option
+  inline — `nextauth-credentials-setup`, `prisma-schema-setup`,
+  `pexels-image-sourcing` are exactly this pattern for a *single* varying
+  choice each, e.g. "which auth library"). What's different and harder
+  here: those existing skills each pick between options *within* one
+  fixed project shape (a website); this is project *shape* itself varying
+  (does the project have pages at all), which changes what an agent's
+  entire Process looks like, not just one parameter within an unchanged
+  Process. Genuinely open, not designed: does this become a "project-shape
+  skill" each affected agent consults early (`getPreviousAgentOutput` or a
+  new mechanism) to get its own shape-appropriate Process, or something
+  else? Don't design this in the abstract — wait for the actual next new
+  project shape (per the "Skills vs Agents" precedent: build for a real
+  second/third case, not speculatively) and use it to find the right
+  extension point.
+  **The same assumption goes one layer deeper than agent instructions —
+  it's baked into the container image itself (raised 2026-09-02, user's
+  own framing: "it's not just backend only specs, it could be desktop
+  apps or mobile apps as well").** Measured directly: `autocatalysis:local`
+  is 4.86GB, of which 656MB (~13.5%) is the Playwright-installed Chromium
+  browser + headless shell + ffmpeg — dead weight for parcelline's
+  backend-only run, which used Playwright's `request` fixture (pure HTTP)
+  and never launched a browser. At today's ratio (30 of 31 real runs have
+  needed a browser) baking it into the one shared image is still the right
+  call over re-downloading ~650MB on every UI run (the Dockerfile's own
+  comment already reasons through exactly this tradeoff) — Vercel CLI
+  (272MB) and the Playwright npm package itself (19MB) are NOT waste the
+  same way, since Vercel deployment and `@playwright/test`'s HTTP-only
+  mode both still apply to a backend-only spec. But a genuinely different
+  project *category* — a desktop app (native GUI, not a browser at all) or
+  a mobile app (needs Appium/an emulator/platform SDKs, not Chromium) —
+  doesn't just tip that ratio, it breaks the underlying assumption
+  entirely: the whole image (Ubuntu + Node/npm + Chromium + Vercel CLI) is
+  built around "the output is a browser-facing or HTTP-facing Node.js
+  service deployed to Vercel," which may not apply *at all* to a desktop
+  or mobile target, not just partially. Not a "shave off some MB" question
+  once framed this way — it's whether one shared image model survives
+  genuinely different project categories, or whether that needs its own
+  image variant per category the way `docker-spec.md`'s eventual cloud
+  design might already anticipate. **Don't design this now** — same
+  discipline as the item above: no real mobile/desktop spec exists yet,
+  and speculatively building multi-image infrastructure for project types
+  that don't exist would be exactly the premature generalization this
+  project has consistently avoided elsewhere. Revisit when either project
+  shape becomes a real, written spec — that's what will reveal what the
+  image actually needs to look like, not abstract design now.
 
 ## Near-term (surfaced by live T2/T3 testing)
 
-- **`run_full_workflow_resumable`'s auto-resume loop doesn't survive its own
-  wait, at least once (2026-08-24, salt-and-ember T3 run).** The mechanism
-  itself is sound and confirmed working — Claude Code CLI's session
-  transcript correctly persisted past the container's removal, `--resume`
-  picked the conversation back up with full context, and the continuation
-  prompt's env-var re-establishment instruction worked (`DATABASE_URL` was
-  correctly re-set via `set_env_var` before the resumed session did
-  anything else). What failed: the `nohup ... & disown`'d wrapping bash
-  process itself — which is supposed to sleep through the ~10-hour gap
-  until reset, then relaunch with `--resume` on its own — never got that
-  far. The container exited with the real 429, but no "Rate limit hit...
-  waiting" message and no final result ever printed; the process was just
-  gone. Root cause unconfirmed (Windows/git-bash background-process
-  survival across a very long sleep is the leading suspect, but not
-  verified against the actual mechanism — this is different from the
-  shorter waits already tested successfully in the synthetic mock tests).
-  Recovered manually this time (extracted `session_id` from
-  `.claude-usage.json`'s last line, hand-built the same `--resume` +
-  continuation-prompt invocation) — confirms the fallback path works, but
-  the automatic path needs to actually be reliable to deliver what it was
-  built for. Worth investigating if it recurs: does the sleep itself get
-  killed, or does the whole shell/process-group get torn down independent
-  of the sleep duration? (Recurred again on grainline's T5 run, 2026-08-28,
-  two separate times — manual `--resume` via a one-off script both times.
-  Still not root-caused.)
 - **Standardize and simplify the MCP server (`project-state-server.js`) —
   audit pass done 2026-08-31.** Findings and fixes, verified live against a
   real MCP client via `container-tests/mcp/smoke-test.mjs` (all 15 tools
@@ -660,6 +762,15 @@ step: work through these as a batch.
     fully closed.
   - Container→MCP authentication mechanism unspecified (project ID in
     headers? JWT?) — `container-spec.md`
+  - `container-spec.md`/`mcp-server-spec.md` both still describe
+    `progressUpdated` (→ "Update projects table") as part of the future
+    cloud tool surface — removed from the actual Phase 1 implementation
+    2026-09-02 since nothing read the state it wrote. Not a contradiction
+    to fix now (a `projects` table a real dashboard reads is exactly the
+    real consumer Phase 1 never had), just a reconciliation point to
+    revisit when Phase 2 actually starts: re-add it then if that table
+    still gets built, rather than assuming the Phase 1 removal carries
+    forward automatically.
   - A possible future migration to a graph database (Neo4j) if
     workflow-traversal queries get complex — explicitly speculative, no
     stated trigger condition, lowest-priority item in this list —

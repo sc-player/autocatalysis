@@ -10,10 +10,14 @@ Developer's admin UI and public pages then consume.
 
 ## When Called
 Candidate, after Test Writer, before Functional Testing (and before
-Frontend Developer, which needs a real API to build the admin UI against).
-Trigger condition: same structural signal as Data Model Designer and
-Architecture Designer — persistent, admin-managed CRUD data with a login
-requirement.
+Frontend Developer, when one runs — it needs a real API to build UI
+against). Trigger condition: the spec needs real backend logic — persistent
+data with CRUD routes, whether or not a login boundary exists. A login
+requirement is common but **not** required:
+`parcelline` (a backend-only spec, service-to-service API-key auth, no
+login at all) still triggered this agent correctly, since it has real
+persistent CRUD data — confirmed live 2026-09-02, this file's trigger text
+previously claimed a login requirement incorrectly.
 
 ## Responsibilities
 - Apply Data Model Designer's Prisma schema to a real database
@@ -111,12 +115,16 @@ Call `agentCompleted` with
   `requestEscalation`.
 
 ## Skills Used
-`nextauth-credentials-setup` (Step 3)
+`nextauth-credentials-setup` (Step 3), `pid-file-backgrounding` (whenever
+this agent starts/restarts the app itself to verify a route — e.g. after
+applying a migration or adding a resource's routes, before running that
+resource's own tests). See `BASE-AGENT.md`'s "Full skills catalog" for the
+rest — every skill is listed there, not repeated per-agent.
 
 ## MCP Tools Used
 `agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`,
 `execute_command`, `set_env_var`, `write_file`, `read_file`, `git_commit`,
-`progressUpdated`, `agentCompleted`, `agentFailed`, `requestEscalation`
+`agentCompleted`, `agentFailed`, `requestEscalation`
 
 ## Next Agent
 Typically followed by: `functional-testing`

@@ -64,10 +64,12 @@ around.
 
 ### Step 4: Source and download images
 Follow `skills/pexels-image-sourcing.md` with `image_needs` from Step 2,
-`tone` from `design_preferences.tone`, and
-`output_path_pattern="public/images/{section-slug}/{n}.jpg"`.
+`tone` from `design_preferences.tone`,
+`output_path_pattern="public/images/{section-slug}/{n}.jpg"`, and
+`agent_slug="image-curator"` — the skill commits each section's images
+itself as it goes (Step 4 of that skill), not batched here.
 
-### Step 5: Write the manifest
+### Step 5: Write the manifest, then commit it
 Write `design-system/images.json` (via `write_file`):
 ```json
 {
@@ -87,11 +89,13 @@ Write `design-system/images.json` (via `write_file`):
 Every entry needs real `alt` text describing the image's actual content
 (not the filename or a generic label) — Frontend Developer wires this
 straight into the `<img>` tag, and E2E Testing/Accessibility checks will
-look for it.
+look for it. `git_commit("image-curator", "image-curator: add image manifest")`
+right after writing it — the per-section image files were already
+committed individually in Step 4.
 
-### Step 6: Commit and report
-`git_commit("image-curator", "image-curator: source real imagery for <sections>")`. Call
-`agentCompleted` with `{ manifest_path: "design-system/images.json", images_sourced: N }`.
+### Step 6: Report
+Call `agentCompleted` with
+`{ manifest_path: "design-system/images.json", images_sourced: N }`.
 
 ## Success Criteria
 - [ ] `design-system/images.json` exists and is valid JSON

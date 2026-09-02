@@ -2,16 +2,23 @@
 /**
  * Autocatalysis — local MCP server (stdio transport, local-file state).
  *
- * Implements a 15-tool event-driven surface (5 event tools, 3 context tools,
+ * Implements a 14-tool event-driven surface (4 event tools, 3 context tools,
  * 6 file/process-op tools, plus `requestEscalation`) against local JSON
  * files. A
  * future cloud deployment can keep the same tool contract and swap only what
  * each event-tool handler does internally (e.g. also call a remote API),
  * without agents needing to change. See ../README.md ("Design notes").
  *
+ * `progressUpdated` (a "customer-visible progress" snapshot tool) was
+ * removed 2026-09-02 -- it wrote to a `state.progress` field nothing in
+ * Phase 1 ever read (no consumer exists until Phase 3's customer-facing
+ * UI), while agents were already using `eventLogged`/`git_commit` for the
+ * live-monitoring need it was mistaken for. See
+ * `implementation-status/BACKLOG.md` for the full reasoning.
+ *
  * State files (both under WORKSPACE_DIR, default /workspace):
  *   .spec.json            - project specification (written before container start)
- *   .project-state.json   - status, progress, and execution history
+ *   .project-state.json   - status and execution history
  *   .session-log.jsonl     - append-only event log, one JSON object per line
  *
  * Runtime-verified against @modelcontextprotocol/sdk 1.30.0 — see
@@ -60,13 +67,6 @@ function emptyState() {
     createdAt: now,
     startedAt: now,
     completedAt: null,
-    currentPhase: null,
-    progress: {
-      activity_description: null,
-      current_phase: null,
-      percent_complete: null,
-      updated_at: null,
-    },
     executions: [],
     nextExecutionId: 1,
   };
@@ -136,7 +136,7 @@ server.tool(
 
 server.tool(
   "getProjectState",
-  "Returns current workflow state: status, progress, and execution history.",
+  "Returns current workflow state: status and execution history.",
   {},
   async () => textResult(await loadState())
 );
@@ -244,42 +244,6 @@ server.tool(
       metadata,
     });
     return textResult({ ok: true, retry_count: execution.retry_count });
-  }
-);
-
-server.tool(
-  "progressUpdated",
-  "Update customer-visible progress. Call frequently with a short activity description; include milestone on major progress.",
-  {
-    agent_slug: z.string().describe(
-      "Which agent role is speaking -- always your own, even for a resumed or nested (debugger) call. There is no reliable way to infer this server-side: an execution_id-based 'current agent' would misattribute the moment a debugger is called mid-workflow (agentFailed already marks the caller's execution terminal before the debugger even starts) or a session is resumed after an interruption. You always know your own identity unambiguously; just say so."
-    ),
-    execution_id: z.number().int().optional(),
-    activity_description: z.string(),
-    milestone: z
-      .object({
-        current_phase: z.string().optional(),
-        percent_complete: z.number().min(0).max(100).optional(),
-      })
-      .optional(),
-  },
-  async ({ agent_slug, execution_id, activity_description, milestone }) => {
-    const state = await loadState();
-    state.progress = {
-      activity_description,
-      current_phase: milestone?.current_phase ?? state.progress.current_phase,
-      percent_complete: milestone?.percent_complete ?? state.progress.percent_complete,
-      updated_at: new Date().toISOString(),
-    };
-    if (milestone?.current_phase) state.currentPhase = milestone.current_phase;
-    await saveState(state);
-    await appendLog({
-      execution_id: execution_id ?? null,
-      agent_slug,
-      event_type: "progress",
-      message: activity_description,
-    });
-    return textResult({ ok: true });
   }
 );
 

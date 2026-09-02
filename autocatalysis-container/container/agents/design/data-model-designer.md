@@ -12,8 +12,11 @@ goes.
 Candidate, after Architecture Designer, before Visual Designer. Trigger
 condition: the spec's acceptance criteria describe persistent, admin-managed
 data (a CRUD interface, an admin section with data to create/edit/delete) —
-the same structural signal Architecture Designer is gated on. A spec with
-only static content (every T1/T2 spec so far) doesn't qualify.
+its own independent signal, not the same as Architecture Designer's
+(a persistent-data spec with no login boundary and no complex resource
+organization, like `parcelline`, needs this agent's schema work without
+needing Architecture Designer's route-organization work at all). A spec
+with only static content (every T1/T2 spec so far) doesn't qualify.
 
 ## Responsibilities
 - Read Architecture Designer's resource list (`design-system/architecture.json`,

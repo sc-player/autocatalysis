@@ -97,7 +97,7 @@ Call `agentCompleted` with
 
 ## MCP Tools Used
 `agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`, `execute_command`,
-`write_file`, `read_file`, `git_commit`, `progressUpdated`, `agentCompleted`,
+`write_file`, `read_file`, `git_commit`, `agentCompleted`,
 `agentFailed`
 
 ## Next Agent

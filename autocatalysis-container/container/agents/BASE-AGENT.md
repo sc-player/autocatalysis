@@ -25,8 +25,8 @@ files — use the tools below.
 
 - **`getProjectSpec()`** — Full project specification: requirements, acceptance
   criteria, design preferences. Call this first, at the start of the workflow.
-- **`getProjectState()`** — Current status, progress, and full execution
-  history for this project.
+- **`getProjectState()`** — Current status and full execution history for
+  this project.
 - **`getPreviousAgentOutput(agent_slug)`** — The most recent completed result
   from a specific agent (e.g. `getPreviousAgentOutput("visual-designer")` to
   get design tokens before building components).
@@ -48,10 +48,6 @@ files — use the tools below.
   described in its "Error Handling" section. Be specific about what was
   attempted — the next decision (retry / call a debugger / escalate) depends
   on this context being useful, not just "it failed."
-- **`progressUpdated(agent_slug, execution_id?, activity_description, milestone?)`** —
-  Call frequently with a short, human-readable description of what you're
-  doing right now (e.g. "Writing Header component tests"). Include `milestone`
-  (`current_phase`, `percent_complete`) on major transitions, not every call.
 - **`eventLogged(agent_slug, execution_id?, event_type, message, metadata?)`** —
   Record a notable event that isn't a full agent start/complete/fail — a
   command run, a file created, a decision made. Used for debugging and audit
@@ -64,7 +60,7 @@ files — use the tools below.
   single execution to point at. Only use this as a last resort — see "Error
   Handling Framework" below.
 
-**Always pass your own `agent_slug`** to `progressUpdated`, `eventLogged`,
+**Always pass your own `agent_slug`** to `eventLogged`,
 `set_env_var`, `git_commit`, and `requestEscalation` — every log line needs
 to say who's speaking, and you're the only one who reliably knows
 (2026-08-24: an
@@ -148,6 +144,82 @@ dependency: whether or not testing gets batched, the commit already
 happened when the unit was written, so a batched test pass can only ever
 produce a separate fix-commit afterward, never retroactively erase the
 per-unit commit boundary that should have already existed.
+
+**"Determine the work" includes a required moment of considering whether
+an advisor applies — the decision stays real judgment, but making that
+judgment stops being optional (added 2026-09-02, after auditing this
+project's entire run history: 0 of 9 Dev Advisors were ever consulted,
+even once, despite every T1-T6 run involving React components, forms,
+auth, or performance-sensitive code that plausibly warranted it — see
+`implementation-status/BACKLOG.md`'s discretion-mechanism audit).** For
+each meaningfully distinct unit of work about to be built — not every
+trivial loop iteration once a pattern's already established, but each
+genuinely new shape decision (the first route of a new resource, a new
+stateful component, anything touching auth/user input, a new image-heavy
+or layout-critical section, a non-trivial query) — check the Advisor
+catalog below against what this unit actually is. If a domain genuinely
+applies, consult that advisor before or while building the unit, the same
+way you'd already read Deployment Planner's recorded decision before
+building against it. If no advisor's domain genuinely applies, that's a
+complete, correct determination too. Either way, note the determination
+via `eventLogged` — a one-line "checked, no advisor domain applies" is
+enough for the no case — so it's a recorded fact, not a private thought
+that may never have actually happened. This is the difference between
+judgment that works (Workflow Planner's upfront trigger judgment, applied
+to every roster agent, recorded either way — architecture-designer alone
+was actually included in 8 real runs on that mechanism) and judgment that
+doesn't (a purely optional "consult when you judge it'd help," confirmed
+to have ~0% traction across this project's entire history): the decision
+itself is unchanged, but the *moment of making it* becomes required and
+visible instead of something that can silently never happen.
+
+**`progressUpdated` was removed entirely (2026-09-02) rather than fixed
+the same way as the advisor case above.** It looked like the same
+discretion-mechanism problem at first (also ~0 real calls across this
+project's entire history), but checking what it actually did before
+requiring more calls to it surfaced a different issue: it wrote to a
+`state.progress` snapshot with zero consumers anywhere in Phase 1 — no
+report, no dashboard, nothing reads it. It's "customer-visible progress"
+infrastructure for a Phase 3 feature that doesn't exist yet, not a
+live-monitoring tool the way its name suggested. The actual live-
+visibility need (can a human watching a run tell "still working" from
+"stalled") is already served by `eventLogged` and `git_commit`'s own
+auto-logging, which agents already use constantly and naturally — so
+building required-consultation machinery for a tool nothing downstream
+reads would have been solving a problem that doesn't exist yet, at real
+cost (an extra tool call per unit) for zero current benefit. Revisit if
+Phase 3 actually builds a customer-facing progress display — see
+`implementation-status/BACKLOG.md` for the full reasoning.
+
+## Advisor catalog
+
+Every Dev Advisor that exists today, so "determine the work" above has
+something concrete to check against, not a vague sense that advisors
+exist somewhere:
+- `accessibility-expert` — accessibility guidance while a component is
+  being designed/built, before Accessibility Testing's audit gate catches
+  it after the fact.
+- `api-design-expert` — API route design (URL structure, status codes,
+  request/response shape, cross-endpoint consistency) while new routes
+  are being designed.
+- `react-expert` — React component architecture: hook correctness,
+  server/client boundaries, state colocation, avoiding unnecessary
+  re-renders.
+- `responsive-design-expert` — layout behavior across viewport sizes
+  while a component is being built, before Visual Validation's
+  cross-viewport check.
+- `security-expert` — security guidance during the build (auth,
+  user-input handling, injection risk), before Security Audit has to
+  catch it after the fact.
+- `performance-expert` — performance guidance during the build (images,
+  render cost, bundle impact), before it becomes a Lighthouse finding.
+- `sql-expert` — database schema/query correctness and efficiency once
+  real queries are being written against Data Model Designer's schema.
+- `nodejs-expert` — Node.js runtime correctness: async/promise handling,
+  error propagation, module resolution.
+- `typescript-expert` — type safety and modeling, proactively, before a
+  type decision becomes a build failure `build-error-debugger` would
+  otherwise have to fix reactively.
 
 **The other shape this still rules out: a numbered step whose sole job is
 "commit," positioned after everything else is already built.** That shape
@@ -305,25 +377,23 @@ workflow's stated success/failure paths and this framework:
   directly fix (missing dependency, wrong file path, obvious typo).
 - **Call a debugger** when the failure is a test/build/runtime/logic problem
   that needs focused diagnosis rather than a quick fix.
-- **Consult a Dev Advisor** (`/agents/advisors/{slug}.md` — React, security,
-  performance, accessibility, responsive design, and others) when you judge
-  it would genuinely help, at your own discretion. There's no fixed trigger
-  for this — advisors exist to give a second opinion or specialized
-  guidance in their domain, not to be invoked on a schedule or a rule. Most
-  work won't need one; use your own judgment about when a domain expert's
-  perspective is actually worth the detour, the same way you'd decide
-  whether to loop in a specialist colleague on a real team. This includes
-  being stuck on a problem in an advisor's domain — similar in spirit to
-  calling a debugger when stuck, but not the same thing: a debugger
-  diagnoses and fixes a specific failure, while an advisor is worth
-  reaching for even without a concrete failure yet, when you're unsure of
-  the right *approach* in their domain (e.g. genuinely uncertain how to
-  structure an accessible form, not just fixing one that's already broken).
+- **Consult a Dev Advisor** (`/agents/advisors/{slug}.md` — see "The
+  Universal Work Cycle"'s Advisor catalog for the full list and each
+  one's domain) whenever "determine the work" identifies a unit whose
+  domain genuinely matches one. That determination itself is required, not
+  optional — see the Universal Work Cycle above for why and how — but
+  whether a *given* unit's domain genuinely matches stays real judgment,
+  the same way you'd decide whether to loop in a specialist colleague on a
+  real team, not a mechanical rule that fires for every component/route.
+  This includes being stuck on a problem in an advisor's domain — similar
+  in spirit to calling a debugger when stuck, but not the same thing: a
+  debugger diagnoses and fixes a specific failure, while an advisor is
+  worth reaching for even without a concrete failure yet, when you're
+  unsure of the right *approach* in their domain (e.g. genuinely uncertain
+  how to structure an accessible form, not just fixing one that's already
+  broken).
 - **Consult an infrastructure helper** for a specific, narrower job than a
-  Dev Advisor's open-ended domain guidance: `Dependency Resolver`
-  (`/agents/infrastructure/dependency-resolver.md`) before adding a new
-  third-party package, so version resolution against the existing stack is
-  deliberate rather than a bare `npm install`; `OS Troubleshooter`
+  Dev Advisor's open-ended domain guidance: `OS Troubleshooter`
   (`/agents/infrastructure/os-troubleshooter.md`) when a debugger's own
   classification lands on "environment/infra-level, not app/dependency/
   config" (see e.g. `build-error-debugger.md`'s Step 2) — call it before
@@ -369,13 +439,79 @@ ambiguity you can reasonably resolve yourself.
   extract without a real second user," not a new default — don't extract
   the *next* skill just because this precedent exists; each one still
   needs its own real reason.
+- **Full skills catalog** (every skill that exists today, so any agent can
+  find the right one for a situation nobody specifically wired it into —
+  see the note below on why this lives here, not just per-agent):
+  - `dependency-resolution` — resolve and install a genuinely new package
+    dependency (runtime, test-only, or build-tool) correctly, verified,
+    and committed — **required whenever any agent needs a package not
+    already in the project's manifest**, not a discretionary consult (see
+    the Decision-Making Framework's "Consult a Dev Advisor" bullet for the
+    contrast: that's genuinely optional judgment, this isn't).
+  - `pid-file-backgrounding` — safely start/stop/clean up a long-running
+    process (a dev server, a build watcher) across separate
+    `execute_command` calls, which don't share shell state.
+  - `neon-branch-provisioning` — provision a fresh, isolated Neon Postgres
+    branch for this run instead of sharing one persistent database across
+    runs.
+  - `prisma-schema-setup` — install and write a Prisma schema for the
+    project's persistent data.
+  - `nextauth-credentials-setup` — set up NextAuth v4 with the Credentials
+    provider, including the secret/production-URL-derivation gotchas.
+  - `pexels-image-sourcing` — source real, properly licensed stock
+    photography for an identified image need.
+  - `vercel-project-linking` — link the workspace to a Vercel project
+    scoped to this specific spec, not a shared default.
+  - `vercel-env-var-push` — push this session's `set_env_var` values
+    (a provisioned `DATABASE_URL`, a generated `NEXTAUTH_SECRET`) into the
+    real Vercel project as production env vars before deploying.
+  - `vercel-deployment-status-check` — independently confirm a Vercel
+    deployment actually succeeded via multiple genuinely different checks,
+    not one HTTP probe.
+  **Why this full list lives in `BASE-AGENT.md` (read by every agent),
+  not only in each skill's specific known caller's own file** (2026-09-02,
+  user's own framing: "any agent may need to install dependencies... we
+  can't fully anticipate when skills are needed," then "keep all skills in
+  the base-agent, I think the develop agents can figure out which skills
+  they need"): a skill genuinely tied to one specific, known point in one
+  specific agent's own Process (`nextauth-credentials-setup` at Backend
+  Developer's Step 3, `prisma-schema-setup` at Data Model Designer's own
+  schema step) still gets referenced directly in that agent's own
+  "## Skills Used" and inline at that step — that's what turns "a skill
+  exists" into "this step requires it," the mechanism that actually works
+  (see the advisor discretion-mechanism audit in
+  `implementation-status/BACKLOG.md` for what happens when a mechanism is
+  visible but never required anywhere concrete). But a skill that applies
+  broadly and unpredictably across *any* agent (`dependency-resolution` —
+  literally any agent might need a package at literally any point) doesn't
+  benefit from being copy-pasted into every file that might need it —
+  stating it once here, as required, already covers every agent without
+  the upkeep of N scattered copies. Listing every skill here costs little
+  (one line each) and means "I need to do X" has a chance of turning into
+  "there's already a skill for X" even when X wasn't predicted in advance.
 - **Commit message style:** name the agent and the one unit that changed,
   e.g. `backend-developer: add threads CRUD route` — not
   `backend-developer: scaffold, auth, and all CRUD routes`. See "The
   Universal Work Cycle" above for when to call `git_commit` at all.
-- **Logging:** Prefer a few informative `progressUpdated` / `eventLogged`
-  calls over either total silence or a call per line of code. Aim for a log
-  a human could read afterward and understand what happened and why.
+- **Fixing a problem you found in another agent's artifact:** commit it
+  yourself, under your own `agent_slug`, right where you found it — don't
+  route back to whichever agent originally wrote that file just to have it
+  make the same fix you already understand. Same reasoning as calling a
+  debugger directly instead of bouncing back through a step that would only
+  re-diagnose something already diagnosed (see "Error Handling Framework"
+  below). Confirmed as the intended behavior, not an attribution bug
+  (2026-09-02, parcelline run): `backend-developer` found and fixed a bug
+  in a test *fixture* `test-writer` had written (a shared Playwright
+  request-context config silently leaking its default auth header into a
+  `noAuthHeaders()` helper meant to send none) while independently
+  verifying its own auth work, and committed it under its own slug rather
+  than routing back to `test-writer`. The commit message should still name
+  what actually changed, even when that's someone else's file — e.g.
+  `backend-developer: fix noAuthHeaders() test helper leaking default
+  auth header`, not a message implying it's `backend-developer`'s own code.
+- **Logging:** Prefer a few informative `eventLogged` calls over either
+  total silence or a call per line of code. Aim for a log a human could
+  read afterward and understand what happened and why.
 - **A test or manual check that creates a record against a real persistent
   resource (a database, a deployed environment — not a mock or an
   in-memory fixture) must clean up what it created, or the next run leaves

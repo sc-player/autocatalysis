@@ -35,22 +35,36 @@ planned agents are built (see `AGENT-STATUS.md`).
 - T5 (Community/Forum): 5/5 specs passed live — fully validated
   (`grainline`, `patchbay-collective`, `dice-and-ledger`, `switchback`,
   `terracotta-circle`).
+- T6 (Backend-only microservice): 1/1 spec passed live (`parcelline`,
+  2026-09-02) — first non-website project type. 22/22 acceptance criteria
+  met, deployed, independently re-validated by the user afterward
+  (33/33 real HTTP requests against every documented endpoint).
 
-**Most recent architectural change**: Workflow Planner's full-roster
-composition (2026-08-30, replacing the old per-project-type
-`website-workflow.md` + candidate-filtering design) is now live-verified
-across all 3 remaining T5 runs, not just traced — see `CHANGELOG.md` for
-the full account.
+**Most recent architectural change**: the backend-only roster support
+built 2026-09-02 (trigger conditions for Visual Designer/Frontend
+Developer, non-Playwright test-writing, HTTP-native validation-agent
+equivalents, the Project Manager completion check, the reporting timeline
+table) is now live-verified by the parcelline run, not just traced — see
+`CHANGELOG.md` for the full account, including 3 real bugs the pipeline
+found and fixed in-run and a previously-undiagnosed `set -e` bug in the
+session-resume retry loop that got root-caused while recovering this run
+from a mid-run rate-limit kill.
 
-**What's next**: with tier validation closed out, the next spec to run is a
-backend-only ("no frontend") spec — genuinely new territory, every spec run
-so far (T1-T5) has been a browser-facing website. The roster changes this
-requires (trigger conditions for Visual Designer/Frontend Developer,
-non-Playwright test-writing, HTTP-native validation-agent equivalents, the
-Project Manager completion check, the reporting timeline table) were built
-2026-09-02 — see `CHANGELOG.md`. Writing and running the backend-only spec
-itself is the next actionable step. After that, remaining Phase 1 work is
-the smaller open items in `BACKLOG.md` (documentation-health items, the
-recurring-bug feedback mechanism, etc.). Phase 2 (Cloud Automation) and
-Phase 3 (Customer Experience) are the next major phases after that, per
+**What's next**: tier validation is closed out across all 6 tiers now, and
+the full punch list from the parcelline run is closed out too (see
+`CHANGELOG.md` for the two follow-up sessions' full detail):
+`architecture-designer.md` widened to a unified resource/route-organization
+Role; a full discretion-mechanism audit found 19 purely-optional
+consultation mechanisms with a combined ~0% real usage rate across this
+project's entire history, fixed 10 of them the same way (make the moment
+of judgment required — the 9 Dev Advisors via a new required step in
+`BASE-AGENT.md`'s Universal Work Cycle, `dependency-resolver` via an
+extracted, required skill), and removed `progressUpdated` entirely after
+finding it wrote to Phase-3-only state nothing in Phase 1 reads (not the
+live-monitoring tool it looked like). None of this session's fixes have
+been exercised live yet — the next real run is the actual test. After
+that: the smaller open items in `BACKLOG.md` (documentation-health items,
+the recurring-bug feedback mechanism, the remaining 8 unconfirmed
+discretionary mechanisms, etc.). Phase 2 (Cloud Automation) and Phase 3
+(Customer Experience) are the next major phases after that, per
 `plans/PROJECT-OVERVIEW.md`.

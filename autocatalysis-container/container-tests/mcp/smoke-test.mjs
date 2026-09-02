@@ -57,17 +57,6 @@ const started = await step("agentStarted", () =>
 const executionId = started ? JSON.parse(started.content[0].text).execution_id : null;
 console.log(`  -> execution_id = ${executionId}\n`);
 
-await step("progressUpdated", () =>
-  client.callTool({
-    name: "progressUpdated",
-    arguments: {
-      agent_slug: "environment-validator",
-      execution_id: executionId,
-      activity_description: "Checking node/npm versions",
-    },
-  })
-);
-
 await step("eventLogged", () =>
   client.callTool({
     name: "eventLogged",

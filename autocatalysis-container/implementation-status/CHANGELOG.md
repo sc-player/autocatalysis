@@ -1092,6 +1092,200 @@ executed yet. Neon branch quota was at 9/10 as of the last check before this
 session's edits; check current usage before provisioning another branch
 (manual cleanup only, see `BACKLOG.md`).
 
+## First backend-only spec run live (Parcelline, T6, 2026-09-02): 22/22 acceptance criteria met, 3 real bugs found and fixed in-run
+
+Spec: `specs/tier-6-backend-microservice/parcelline.json`, an e-commerce
+order/tracking microservice built with the backend-only architecture from
+the entry above. Genuinely new project shape, first non-website tier —
+Workflow Planner correctly excluded every UI-only agent (visual-designer,
+frontend-developer, architecture-designer — the last one because the
+route surface was already fully specified by the spec's own
+`data_contracts` block, leaving nothing structurally ambiguous for it to
+decide) and ran the backend-only validation path built for it.
+
+Hit the 5-hour session limit mid-run (`backend-developer`'s 66-minute
+build step) — `run_full_workflow_resumable`'s own auto-resume never fired,
+which led to actually root-causing that mystery for the first time (see
+below). Manually resumed via a fix to the same mechanism, continued to
+completion.
+
+**3 real bugs found and fixed live, none reaching the user:**
+1. Concurrency race on `POST /api/orders/{id}/cancel` and
+   `POST /api/orders/{id}/tracking-events` — both read current status via
+   a plain `findUnique` before a transaction instead of an atomic
+   conditional update, so two genuinely concurrent requests could both
+   pass the same stale check. Caught by `e2e-testing.md`'s new HTTP-native
+   double-submit check (real concurrent raw requests, no browser) —
+   direct validation that the backend-only e2e-testing design from the
+   entry above actually catches what it was built to catch. Fixed with the
+   same atomic-conditional-update pattern order creation already used
+   correctly.
+2. A data-integrity bug in `prisma/seed.js`: its variant-picker didn't
+   track cumulative reservations across seed orders, so a low-stock
+   variant could be driven negative by the seed script itself (not the
+   production API, which was independently confirmed correct). Caught by
+   `deployment-validator.md`'s content-level production check (a real GET
+   against the deployed low-stock report), not a code review — direct
+   validation that content-level deployment checks catch what pure status
+   checks (`readyState: READY`) can't.
+3. A Playwright test-fixture bug: a shared request-context config's
+   default `X-Api-Key` header was silently inherited by a
+   `noAuthHeaders()` helper meant to send none, which would have made the
+   401-rejection tests for missing/invalid API key pass without actually
+   testing anything. Found and fixed by `backend-developer` while
+   independently verifying its own auth work (not by `test-writer`, whose
+   file it was) — see BASE-AGENT.md's new Conventions bullet on commit
+   attribution below.
+
+**Real root cause found for a previously-undiagnosed mystery**
+(`run_full_workflow_resumable`'s auto-resume "doesn't survive its own
+wait" — open in `BACKLOG.md` since 2026-08-24/28): `run-full-workflow.sh`
+has `set -euo pipefail`, and the retry loop's `docker compose run` call
+had no error guard — a 429 exit tripped `set -e` and killed the entire
+wrapper script immediately, before its own rate-limit-detection/wait/
+resume logic ever ran. Not a Windows background-process survival issue as
+originally suspected — a straightforward unguarded-exit-code bug. Fixed
+in `container-tests/lib/common.sh` with `|| true` on the `docker compose
+run` line. Also added `RESUME_SESSION_ID` env var support so a session
+killed outside the loop (exactly what happened here) can be resumed
+through the same protected retry path instead of a hand-rolled `docker
+compose run --resume` command — used live to bring this run back.
+
+**Also fixed this session:**
+- `docker-compose.yml`: `~/.claude.json` (a file, not inside the
+  already-mounted `~/.claude/` directory) is now mounted on its own —
+  was regenerating and printing a "configuration file not found" warning
+  on every single container start otherwise.
+- The one-giant-commit pattern (previously fixed in
+  `backend-developer.md`/`frontend-developer.md`) was found still present
+  in `test-writer.md` and `image-curator.md`/`pexels-image-sourcing.md`
+  (confirmed live: test-writer batched all of Parcelline's API test files
+  into one trailing commit) and, on audit, `visual-designer.md` and
+  `integration-developer.md` too. All four fixed to commit each unit
+  immediately as it's written, matching backend/frontend-developer's
+  existing shape. `ux-designer.md`, `architecture-designer.md`, and
+  `data-model-designer.md` were audited and found NOT to have this bug —
+  each writes exactly one atomic artifact, so a single commit there is
+  actually correct.
+- `project-manager.md`: added guidance to `eventLogged` the moment it
+  starts investigating/fixing something noticed mid-run (e.g. a stray
+  `node_modules` commit needing a `.gitignore`), not only once already
+  fixed — a live-watcher was seeing multi-minute silent gaps that read as
+  a stall but were actually Project Manager doing real, already-correctly-
+  logged work, just logged too late to be visible as "in progress."
+- `pid-file-backgrounding.md` skill: added to `backend-developer.md`'s
+  Skills Used (it wasn't wired in at all, despite backend-developer being
+  the agent most likely to start/restart a server) and added the
+  bracket-escape trick (`pkill -f "[n]ext-server"`, not
+  `pkill -f "next-server"`) to the skill's own orphan-cleanup procedure —
+  `pkill -f` matches its own invoking command line, a self-referential
+  trap confirmed live on this run.
+- `BASE-AGENT.md`: new Conventions bullet confirming that fixing a
+  problem found in another agent's artifact, under your own `agent_slug`,
+  is the intended behavior (matches the existing "call a debugger
+  directly, don't bounce back through a re-diagnosis" principle) — not an
+  attribution bug, prompted by bug #3 above.
+
+**Historical `progressUpdated` audit** (separate from the fixes above,
+still open): counted every `progressUpdated` call across all 30 archived
+runs with a session log. Since `agent_slug` became a required param
+(2026-08-24), every single call across 9 full runs before today was from
+`project-manager` except exactly 2 (`backend-developer`, one of which was
+a human-driven diagnostic session) — parcelline's 1 call is the only
+organic non-project-manager call in this project's entire history,
+despite `BASE-AGENT.md` saying to call it "frequently." Left open in
+`BACKLOG.md` as a real design question (wire it into specific agents'
+Process steps vs. drop the requirement) rather than fixed reactively.
+
+User independently validated the deployed API afterward (33 real HTTP
+requests against every documented endpoint, run against the archived
+build in the container with a self-issued test key since the production
+key wasn't retrievable via the available Vercel token) — 33/33 passed, no
+drift between `data_contracts` and what's actually deployed.
+
+## Discretion-mechanism audit fixed: advisors, Dependency Resolver, `progressUpdated` removed (2026-09-02)
+
+Follow-up session to the parcelline run above, working through its own
+punch list plus what the discretion-mechanism audit surfaced along the
+way. Full detail in `BACKLOG.md`'s "Surfaced live by the T6/parcelline
+run" section — summary here:
+
+**`architecture-designer.md` widened** to one unified resource/route
+organization Role (was split into "auth boundary" and "resource
+organization" as two tracks in an intermediate draft, then deliberately
+collapsed to one, per user direction — an auth boundary is one shape that
+structural planning takes, not a separate concern from it). Trigger is now
+an OR of two independent signals (a login boundary, or 3+ related
+resources needing route/module organization) instead of a single AND that
+excluded any spec without a login.
+
+**Dev Advisors (9) — confirmed via a full run-history audit to have never
+fired, even once, across 30+ archived runs**, despite constantly-true
+trigger conditions (every T1-T6 run had React code, forms, or
+performance-sensitive pages). Fixed by adding a required "does an advisor
+domain apply" consideration to `BASE-AGENT.md`'s Universal Work Cycle
+itself (part of "determine the work," for each meaningfully distinct unit,
+logged via `eventLogged` either way) plus a new Advisor catalog listing
+all 9 with their domains — the decision stays genuine judgment, but making
+it is no longer optional. User's own framing: "a step where we determine
+if/which advisor could help with this unit of work... basically part of
+'determine the work.'"
+
+**`dependency-resolver` — also confirmed to have never fired, but unlike
+most of the audit, its trigger condition demonstrably *has* fired
+repeatedly**: checked every archived run's actual `package.json` and
+found `bcryptjs`/`zod` added with zero resolution every T3+ run, plus
+real drift (`vitest`/`@axe-core/playwright`/`lighthouse` present in some
+runs and absent in others with the identical need). Fixed by extracting
+`container/skills/dependency-resolution.md` (generalized beyond
+`package.json`/npm — runtime/test/build placement, explicit non-Node-stack
+extension point) and stating it as required in `BASE-AGENT.md`'s new full
+skills catalog — deliberately kept in one place rather than copied into
+every agent that might need it, since "any agent may need to install
+dependencies... we can't fully anticipate when skills are needed" (user's
+framing). `dependency-resolver.md` (the agent) stays as the escalation
+path for genuinely hard conflicts, mirroring the existing
+`pid-file-backgrounding`/`process-manager.md` relationship. Also fixed a
+real, separate bug found along the way: `dependency-resolver.md` itself
+hardcoded "Next.js/React" as the assumed stack instead of reading
+Deployment Planner's actual recorded decision.
+
+**Container image audited for the same class of hardcoded-default-stack
+assumption** (prompted by: "it's not just backend only specs, it could be
+desktop apps or mobile apps as well"). Measured directly: `autocatalysis:
+local` is 4.86GB, of which 656MB (~13.5%) is Playwright's Chromium
+browser — dead weight for a backend-only run, which never launches one.
+Vercel CLI (272MB) and the Playwright package itself are NOT the same kind
+of waste (both still apply to a backend-only spec). Logged as an extension
+of the existing UI-vs-backend-hardcoding item rather than fixed now — no
+real desktop/mobile spec exists yet to reveal what a different image
+would actually need, and building multi-image infrastructure speculatively
+would be exactly the premature generalization this project has avoided
+elsewhere.
+
+**`progressUpdated` — removed entirely, not fixed.** Initially looked like
+the same discretion problem as the advisors (also ~0 real calls across
+history) and got the same "required per unit" fix applied — but checking
+what it actually *did* first (before shipping that fix further) surfaced
+a different root cause: it wrote to a `state.progress` snapshot field
+with zero consumers anywhere in Phase 1. Its own tool description said
+so: "Update customer-visible progress" — Phase 3 (Customer Experience)
+infrastructure, not a live-monitoring tool. The real live-visibility need
+is already served by `eventLogged`/`git_commit`, which agents already use
+constantly. Removed the tool/handler from `project-state-server.js` (14
+tools → 13, re-verified via `smoke-test.mjs` — all pass), the
+`state.progress`/`currentPhase` fields, and every reference across
+`BASE-AGENT.md`, 5 agent files, `WORKFLOW.md`, `common.sh`'s allowlist,
+`README.md`'s tool count, and the smoke test itself.
+
+**Net result of the discretion audit**: 10 of the original 19 purely-
+discretionary mechanisms fixed (9 advisors + Dependency Resolver), 1
+separate related finding (`progressUpdated`) resolved by removal instead
+of the same fix, 8 left deliberately unfixed pending actual evidence they
+need it (not assumed broken just because they're rare), and 1
+(`test-failure-debugger`) confirmed to already work as designed. None of
+this exercised live yet — the next real run is the actual test.
+
 ## Superseded historical snapshots
 
 Two sections from the old `IMPLEMENTATION-STATUS.md` were pure point-in-time

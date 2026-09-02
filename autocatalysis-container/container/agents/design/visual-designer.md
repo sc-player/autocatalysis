@@ -40,15 +40,21 @@ Write `design-system/tokens.json` (via `write_file`) with at minimum:
   "breakpoints": { "sm": "375px", "md": "768px", "lg": "1920px" }
 }
 ```
+`git_commit("visual-designer", "visual-designer: add design tokens")` right
+after writing it — don't wait for Step 3's file to bundle them into one
+commit.
 
 ### Step 3: Enumerate components
 From the spec's pages/features, list the components needed (e.g. `Hero`,
 `Features`, `CTA`, `ContactForm`, `Nav`, `Footer`). Write this list into
 `design-system/components.json` as `[{ "name": "...", "purpose": "..." }]`.
+`git_commit("visual-designer", "visual-designer: add component inventory")`
+right after writing it, as its own commit.
 
-### Step 4: Commit and report
-`git_commit("visual-designer", "visual-designer: add design tokens and component inventory")`.
-Call `agentCompleted` with `{ tokens_path: "design-system/tokens.json", components_defined: [...] }`.
+### Step 4: Report
+Both files were already committed individually as they were written
+(Steps 2-3). Call `agentCompleted` with
+`{ tokens_path: "design-system/tokens.json", components_defined: [...] }`.
 
 ## Success Criteria
 - [ ] `design-system/tokens.json` exists and is valid JSON with all required keys

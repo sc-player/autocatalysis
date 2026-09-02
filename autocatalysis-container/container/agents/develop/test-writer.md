@@ -59,6 +59,9 @@ test('homepage renders hero, features, and CTA', async ({ page }) => {
   // ...
 });
 ```
+Commit each spec file immediately after writing it, before starting the
+next one — don't batch the whole set into one commit at the end (see
+BASE-AGENT.md's Universal Work Cycle).
 
 For a backend-only spec: for each resource/endpoint, write a
 `tests/api/{name}.spec.ts` file making real HTTP requests against the
@@ -73,6 +76,8 @@ test('POST /api/projects creates a project', async ({ request }) => {
   // ...
 });
 ```
+Same rule as the UI case: commit each spec file immediately after writing
+it, not one trailing commit for the whole batch.
 
 **A CREATE-flow test (spec T3+, against a real database) must delete what
 it creates.** Fixed, deterministic names ("Jordan Blake", not a random
@@ -93,8 +98,9 @@ by-id if the create response returns one, by-name otherwise.) An
 edit-only test against an already-seeded record doesn't need this — only
 tests that create.
 
-### Step 4: Commit and report
-`git_commit("test-writer", "test-writer: add e2e tests for <criteria>")`. Call
+### Step 4: Report
+Every spec file was already committed individually as it was written
+(Step 3) — this step is just the report, not another commit. Call
 `agentCompleted` with `{ test_files: [...], test_count: N }`.
 
 ## Success Criteria

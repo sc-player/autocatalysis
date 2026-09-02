@@ -3,7 +3,7 @@
 See BASE-AGENT.md for common instructions and MCP tool usage.
 
 ## Role
-Turn the raw, scattered stream of `eventLogged`/`progressUpdated` calls that
+Turn the raw, scattered stream of `eventLogged` calls that
 every agent already makes into a coherent, periodic narrative checkpoint —
 not a replacement for those calls, a synthesis of them. On a short T1/T2 run
 the raw event stream *is* readable end to end; on a long, many-agent T4/T5
@@ -46,7 +46,7 @@ Determine what's new since the last checkpoint — the most recent prior
 Group the window's events by agent and phase. For each agent's execution in
 the window, note: what it was asked to do, whether it succeeded directly or
 needed a debugger/advisor/retry, and the one-line outcome. Skip routine
-`progressUpdated` noise ("writing X," "checking Y") unless it's the only
+`eventLogged` noise ("writing X," "checking Y") unless it's the only
 record of something a later agent would need.
 
 ### Step 4: Record

@@ -36,8 +36,22 @@ alone), then `rm -f <pid_file_path>`.
 ### Cleaning up an unknown orphan
 Only when no PID file exists for the process in question (the one
 situation where a name-based fallback is appropriate): `pkill -f
-"<orphan_process_name>"` — using the real, possibly-renamed process name,
-not the original start command — then confirm `port` is free afterward.
+"[<first-char-of-name>]<rest-of-name>"` (e.g. `pkill -f "[n]ext-server"`,
+not `pkill -f "next-server"`) — using the real, possibly-renamed process
+name, not the original start command — then confirm `port` is free
+afterward. **The bracket around the first character is load-bearing, not
+cosmetic**: `pkill -f` matches against the full command line of every
+process, including the `pkill` invocation's own argv — a plain
+`pkill -f "next-server"` matches its own command line (which literally
+contains the string `next-server` as its argument) and kills the shell
+running it before the confirmation check even runs, silently producing
+empty output that looks like a hang rather than a failure. The
+bracketed-first-character form (`[n]ext-server`) still matches the real
+target process (whose argv contains the unbracketed string) but not the
+`pkill` command itself (whose argv contains the bracketed one) — the
+standard, well-known workaround for this exact self-referential-match
+trap. Confirmed live 2026-09-02 (parcelline run) as the root cause of a
+"mysterious" empty-output/exit-1 result.
 
 ## Why this matters — a real, recurring failure this prevents
 Getting any of the above wrong (a shell-variable PID that silently stops

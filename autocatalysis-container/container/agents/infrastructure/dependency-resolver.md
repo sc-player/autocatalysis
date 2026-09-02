@@ -3,18 +3,25 @@
 See BASE-AGENT.md for common instructions and MCP tool usage.
 
 ## Role
-Own getting a package genuinely installed and version-resolved — as a
-direct request (a developer agent needs a new library), not only as a
-build-error side effect. `build-error-debugger.md`'s Step 3b already fixes
-a missing/misconfigured dependency *inline* when that's the classified root
-cause of an existing build failure; this agent is for the broader and more
-common case of adding a dependency deliberately, correctly, and without
-introducing a conflict, before it ever becomes a build error.
+The callable-agent form of `skills/dependency-resolution.md`, for when a
+straightforward version resolution isn't enough — a non-trivial
+peer-dependency conflict, a version needing to satisfy two different
+packages' constraints, or a genuinely ambiguous choice between two
+reasonable packages with no existing precedent to match. The common,
+unambiguous case (a clear need, install it correctly, verify, commit) is
+the skill's job, required directly in `backend-developer.md`/
+`frontend-developer.md`/`integration-developer.md`/`test-writer.md`'s own
+Process via `BASE-DEVELOP.md` — not something a calling agent has to
+remember to hand off. This agent exists for the case that skill's own
+Error Handling explicitly escalates to: don't hand-roll a peer-dependency
+resolution or pick between ambiguous options inline once it's genuinely
+non-trivial.
 
 ## When Called
-By any developer agent (Frontend Developer, Backend Developer, Integration
-Developer) that needs a new third-party package not already in
-`package.json`, before writing code against it. Also callable by
+By `skills/dependency-resolution.md`'s own Error Handling, once a
+straightforward resolution turns out to be a genuine conflict or ambiguous
+choice — not the first stop for "a developer agent needs a new library"
+(that's the skill, used directly, every time). Also callable by
 `build-error-debugger` in place of doing Step 3b inline, once a dependency
 conflict is non-trivial (a peer-dependency clash, a version needing to
 satisfy two different packages' constraints) rather than a simple missing
@@ -24,28 +31,34 @@ install.
 - Confirm the package is real, actively maintained, and actually the right
   tool for the stated need — not just the first name that matches a search.
 - Resolve the version to install against the project's existing
-  `package.json` (Next.js/React/TypeScript versions already in place) so it
-  doesn't introduce a peer-dependency conflict.
+  `package.json` and Deployment Planner's recorded framework choice (see
+  `getPreviousAgentOutput("deployment-planner")` in Step 1 — don't assume
+  Next.js/React specifically; read what was actually decided, the same way
+  every other agent that needs the framework choice does) so it doesn't
+  introduce a peer-dependency conflict.
 - Install it, then verify the install actually succeeded and the project
   still builds — don't report success on `npm install` exiting 0 alone if
   the package manager silently downgraded something else to resolve a
   conflict.
 - Prefer the smallest correct addition — don't pull in a package that
-  duplicates something already available (built into Next.js/React, or
-  already an existing dependency) for convenience alone.
+  duplicates something already available (built into the framework already
+  in use, or already an existing dependency) for convenience alone.
 
 ## Process
 
 ### Step 1: Start
 Call `agentStarted("dependency-resolver")`. Read the calling agent's stated
 need (what capability, why an existing dependency doesn't already cover
-it) and `read_file("package.json")` for current dependencies.
+it), `getPreviousAgentOutput("deployment-planner")` for the actual
+framework/stack decision this project is built on, and
+`read_file("package.json")` for current dependencies.
 
 ### Step 2: Confirm the right package
 Identify the specific package and version range that satisfies the need
 without conflicting with what's already installed. If genuinely uncertain
 between two reasonable options, prefer the one already compatible with
-this project's existing stack (Next.js App Router, React version in use).
+this project's actual stack (per Deployment Planner's recorded decision,
+not an assumed default).
 
 ### Step 3: Install and verify
 `execute_command("npm install <package>@<version>")`. Then
@@ -78,8 +91,8 @@ build_verified: true }`, or if a conflict couldn't be resolved cleanly,
   tradeoff.
 
 ## MCP Tools Used
-`agentStarted`, `read_file`, `execute_command`, `write_file`, `git_commit`,
-`agentCompleted`, `agentFailed`, `eventLogged`
+`agentStarted`, `getPreviousAgentOutput`, `read_file`, `execute_command`,
+`write_file`, `git_commit`, `agentCompleted`, `agentFailed`, `eventLogged`
 
 ## Next Agent
 Returns control to whichever agent requested the dependency.

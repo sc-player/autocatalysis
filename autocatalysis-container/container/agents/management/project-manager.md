@@ -28,9 +28,10 @@ making sure every agent's start/complete/fail is actually reported.
 - Before each step Workflow Planner included, confirm prerequisites are
   actually met — don't start Frontend Developer if Test Writer never
   reported `agentCompleted`.
-- Track overall project status and call the top-level `progressUpdated` at
-  each phase transition (not just within an individual agent's own progress
-  updates).
+- Track overall project status and `eventLogged` a short note at each
+  phase transition (Setup & Design → Development → Validation &
+  Deployment) — coordinator-level narration, not just what an individual
+  agent logs within its own execution.
 - Recognize when the workflow is fully complete and stop cleanly — don't keep
   running agents past the workflow's defined end.
 - Recognize a stuck condition (see "Stuck Detection" below) even if an
@@ -67,6 +68,17 @@ For each step being invoked: confirm prerequisites, adopt that agent's role
 by reading its definition, execute it, act on its outcome per the
 workflow's stated success/failure path.
 
+If you notice something worth fixing *outside* any single agent's own step
+(e.g. a completed agent's commit accidentally swept in `node_modules`
+because no `.gitignore` existed yet), `eventLogged` a short note the moment
+you start looking into it, not only once it's already fixed. Confirmed real
+2026-09-02 (parcelline run): a ~2-minute gap between one agent's
+`agent_complete` and the next `agent_start`, with nothing in
+`.session-log.jsonl` until the fix landed already-finished, reads to a
+live-watcher as a stall rather than as Project Manager quietly doing real
+work — the fix itself was already correctly logged via `eventLogged`, the
+gap was purely *when*, not *whether*.
+
 ### Step 4: Stuck detection
 If you notice the same underlying issue keeps coming back across agents —
 or you're about to try something and realize it's not actually meaningfully
@@ -92,9 +104,9 @@ don't rebuild it without a real encountered gap first.
 
 ### Step 6: Completion
 When the Step 5 check confirms the workflow's completion checklist
-(`WORKFLOW.md`'s "Workflow Completion") is fully met, call `progressUpdated`
-with 100% and a final summary, and stop. Don't call additional agents "just
-to be thorough" once the workflow says the project is done.
+(`WORKFLOW.md`'s "Workflow Completion") is fully met, `eventLogged` a final
+summary and stop. Don't call additional agents "just to be thorough" once
+the workflow says the project is done.
 
 ## Success Criteria
 - [ ] Every invoked agent has a matching `agentStarted` and

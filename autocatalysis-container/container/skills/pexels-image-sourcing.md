@@ -15,6 +15,7 @@ parallel skill rather than this one growing branches internally.
 - `image_needs` — `[{ section, page, count, purpose, orientation_hint }]`, already identified by the caller before invoking this skill (this skill only sources what's already been identified, it doesn't decide what needs an image).
 - `tone` — the spec's `design_preferences.tone` (e.g. "elegant, minimal"), used to bias search term choice away from busy/cluttered stock photos that don't match.
 - `output_path_pattern` — where to save downloaded files. `"public/images/{section-slug}/{n}.jpg"` for the only caller so far.
+- `agent_slug` — the calling agent's own slug, for the per-section `git_commit` in Step 4 below.
 
 ## Preconditions
 `PEXELS_TOKEN` set in the environment.
@@ -31,6 +32,11 @@ For each entry in `image_needs`:
 4. Record licensing/attribution per image (photographer name,
    attribution URL) — required for correctness even when Pexels' license
    doesn't legally require displayed attribution.
+5. `git_commit(agent_slug, "image-curator: source imagery for <section>")`
+   for *this* image need's downloaded files, before moving to the next
+   entry in `image_needs` — don't wait until every section is sourced to
+   commit the whole batch at once (see BASE-AGENT.md's Universal Work
+   Cycle).
 
 If a query returns too few usable results, broaden the search terms
 before concluding the need can't be filled — only treat it as stuck after

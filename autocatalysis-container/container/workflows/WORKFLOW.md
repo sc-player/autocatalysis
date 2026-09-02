@@ -20,7 +20,7 @@ the outcome.
 
 An "agent" is not a subprocess or a separate AI call — it's a role you adopt
 by reading that file's instructions before doing the work it describes.
-Announce which agent role you're acting as (e.g. via `progressUpdated`)
+Announce which agent role you're acting as (e.g. via `eventLogged`)
 before starting its steps, so the log reads as a clear sequence of
 specialist hand-offs even though it's one continuous session.
 
@@ -54,8 +54,8 @@ Project Manager judgment rather than at a fixed point in the composed plan
 — that's exactly why they live here instead of in the Agent Roster.
 
 - **Session Logger** (`/agents/management/session-logger.md`) — invoked at
-  a natural phase checkpoint once a run's raw `eventLogged`/`progressUpdated`
-  stream has grown too long for a human (or a later agent) to reconstruct
+  a natural phase checkpoint once a run's raw `eventLogged` stream has
+  grown too long for a human (or a later agent) to reconstruct
   "what's happened so far" from directly. Most shorter runs never need
   this — the raw stream stays readable end to end; it earns its place on a
   longer run.
@@ -101,12 +101,15 @@ those get invoked.
 - **deployment-planner** — decide platform, framework, and (when the spec
   needs persistent/admin-managed data or a login) database and auth
   strategy, before design work starts. After Environment Validator.
-- **architecture-designer** — plan route groups, the public/authenticated
-  split, and how each CRUD resource maps to routes. See its own file for
-  trigger condition. After Deployment Planner, before Data Model Designer.
+- **architecture-designer** — plan resource/route organization (which
+  resources nest under a related one's routes vs. get their own top-level
+  prefix) and, when the spec has one, the login boundary within that same
+  organization. See its own file for trigger condition. After Deployment
+  Planner, before Data Model Designer.
 - **data-model-designer** — design the database schema and relationships
   for every persistent resource. See its own file for trigger condition
-  (same shape as Architecture Designer's). After Architecture Designer (if
+  (its own independent signal, not the same as Architecture Designer's).
+  After Architecture Designer (if
   it ran), before Visual Designer.
 - **visual-designer** — create the design system (colors, typography,
   components). See its own file for trigger condition. After Data Model
@@ -121,9 +124,11 @@ those get invoked.
 ### Development
 - **test-writer** — write tests for every acceptance criterion. Almost
   always relevant. After the last Setup & Design step that ran.
-- **backend-developer** — apply the database migration, implement
-  login/auth, and build CRUD API routes. See its own file for trigger
-  condition (same shape as Architecture/Data Model Designer's). After Test
+- **backend-developer** — apply the database migration, implement auth
+  (a login boundary when one exists, service-to-service auth like an API
+  key when that's what the spec calls for instead), and build CRUD API
+  routes. See its own file for trigger condition (its own independent
+  signal — persistent CRUD data, not a login requirement). After Test
   Writer, before Functional Testing.
 - **functional-testing** — independently verify the backend/API layer
   before Frontend Developer builds UI on top of it. Only meaningful when

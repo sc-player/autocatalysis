@@ -61,14 +61,19 @@ proceed to Step 4 either way and let the wrapper's own log-fallback path
 handle it at runtime.
 
 ### Step 4: Write the client wrapper
-Write `lib/integrations/{service}.ts` (or the framework's equivalent) via
-`write_file`: one function per needed operation, each calling the real
-API when credentials are present, and falling back to a server-side log +
-honest "not configured" return when they aren't. Keep it minimal — this is
-a thin client, not a general-purpose SDK.
+For each identified integration: write `lib/integrations/{service}.ts` (or
+the framework's equivalent) via `write_file` — one function per needed
+operation, each calling the real API when credentials are present, and
+falling back to a server-side log + honest "not configured" return when
+they aren't. Keep it minimal — this is a thin client, not a general-purpose
+SDK. `git_commit("integration-developer", "integration-developer: connect
+<service>")` for *this* integration immediately after writing its wrapper,
+before starting the next one — don't batch multiple integrations' wrappers
+into one trailing commit (see BASE-AGENT.md's Universal Work Cycle).
 
-### Step 5: Commit and report
-`git_commit("integration-developer", "integration-developer: connect <service>")`. Call
+### Step 5: Report
+Every wrapper was already committed individually as it was written
+(Step 4) — this step is just the report, not another commit. Call
 `agentCompleted` with
 `{ integrations: [{ service, client_path, operations: [...], credentials_present: true|false }] }`
 (empty array is a valid, successful result).

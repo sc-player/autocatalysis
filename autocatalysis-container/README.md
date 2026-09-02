@@ -66,8 +66,8 @@ and the volume mounts in `docker-compose.yml` only ever need to reach into
    arrive as a volume mount (local) or get baked into the image (cloud) later.
 
 2. **The local MCP server implements a 13-tool event-driven surface**
-   (`agentStarted` / `agentCompleted` / `agentFailed` / `progressUpdated` /
-   `eventLogged` + 3 context tools + 5 file-op tools), plus a 14th
+   (`agentStarted` / `agentCompleted` / `agentFailed` /
+   `eventLogged` + 3 context tools + 6 file-op tools), plus a 14th
    `requestEscalation` tool that Step 1's decision framework (try → debug →
    escalate) leans on heavily. Building to the richer surface now, rather
    than a minimal one, means agents don't need rewriting if the backing store
