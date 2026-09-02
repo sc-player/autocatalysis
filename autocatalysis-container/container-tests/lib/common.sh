@@ -169,7 +169,14 @@ run_claude() {
 run_full_workflow_resumable() {
   local attempt=0
   local max_attempts="${MAX_RESUME_ATTEMPTS:-3}"
-  local session_id=""
+  # Normally empty (fresh workflow start). Set RESUME_SESSION_ID to resume a
+  # specific session that died *outside* this function's own retry loop --
+  # e.g. the wrapping nohup'd process itself got killed (see the `set -e`
+  # note on the docker compose run line below) rather than the loop's own
+  # sleep-then-resume ever running. Confirmed real 2026-09-02 (parcelline
+  # run): this function's rate-limit wait/resume logic never even executed,
+  # because it never got the chance to.
+  local session_id="${RESUME_SESSION_ID:-}"
   local original_prompt="$AGENT_PROMPT"
 
   while true; do
@@ -184,9 +191,22 @@ run_full_workflow_resumable() {
 
     echo "==> run-full-workflow attempt $attempt${session_id:+ (resuming session $session_id)}"
 
+    # >> (append) whenever this is a resume -- either a retry within this
+    # function's own loop (attempt > 1) or a resume seeded from outside via
+    # RESUME_SESSION_ID (session_id already set before attempt 1) -- so a
+    # manually-resumed session's usage history lands in the same file as
+    # what came before it, not a truncated fresh one.
     local redirect_op=">"
-    [ "$attempt" -gt 1 ] && redirect_op=">>"
+    { [ "$attempt" -gt 1 ] || [ -n "$session_id" ]; } && redirect_op=">>"
 
+    # `|| true`: without this, a non-zero exit here (exactly what a 429
+    # produces) triggers this script's own `set -e` (see run-full-workflow.sh)
+    # and kills the ENTIRE wrapper immediately -- before the rate-limit
+    # detection/wait/resume logic below ever runs. Confirmed real
+    # 2026-09-02 (parcelline run): the wrapper just vanished with no "Rate
+    # limit hit... waiting" message and no retry, because it never reached
+    # that code. The real signal (`last_line`, read from the file just
+    # below) doesn't depend on this command's own exit code anyway.
     AGENT_PROMPT="$prompt" docker compose run --rm -e AGENT_PROMPT -e ALLOWED_TOOLS dev bash -lc '
       touch /workspace/.session-log.jsonl
       tail -F /workspace/.session-log.jsonl 2>/dev/null | jq -r --unbuffered "(.timestamp) + \" [\" + (.agent_slug // \"?\") + \"] [\" + .event_type + \"] \" + (.message // \"\")" &
@@ -197,7 +217,7 @@ run_full_workflow_resumable() {
       cp /workspace/.claude-usage.json "/workspace/.claude-usage.$(date +%Y%m%d-%H%M%S).json" 2>/dev/null || true
       kill $TAIL_PID 2>/dev/null
       exit $EXIT
-    '
+    ' || true
 
     local last_line
     last_line="$(tail -1 workspace/.claude-usage.json)"

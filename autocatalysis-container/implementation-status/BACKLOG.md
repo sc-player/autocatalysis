@@ -17,6 +17,172 @@ may turn out not worth doing on review.
 
 ---
 
+## Surfaced live by the T6/parcelline run (2026-09-02, run complete — 22/22 acceptance criteria met, deployed, independently validated)
+
+Full list from watching the run live plus a scratch-file pass afterward.
+Run itself succeeded (see `CHANGELOG.md`/the archived `REPORT.md` at
+`../autocatalysis-runs/run-2026-09-02_094632-tier6-parcelline-SUCCESS/`) —
+everything below is process/tooling follow-up, not a build defect. Next
+step: work through these as a batch.
+
+- **`architecture-designer.md`'s trigger condition is too narrow — conflates
+  "has a login boundary" with "has structural complexity."** Current
+  wording: "the spec's acceptance criteria describe a login-gated admin
+  section *and* at least one CRUD resource." Parcelline has 6 real,
+  related tables and 21 endpoints with genuine structural decisions (route
+  grouping, how Product/Variant/Order/Tracking/History/Reports relate to
+  each other) but no login of any kind (static API-key auth, not a session
+  boundary) — so this trigger structurally can't fire for it even though
+  there's real architecture to plan, and Workflow Planner's own reasoning
+  for excluding it this run leaned on exactly that gap ("the route surface
+  is already fully and exactly specified by data_contracts.endpoints, so
+  there's no ambiguous public/admin boundary decision left for it to
+  make" — true for this particular spec, but that's a fact about
+  Parcelline's data_contracts doing the job unusually well, not a general
+  reason the trigger's *shape* is right). Needs a trigger that asks about
+  structural complexity directly (resource count, relationship depth,
+  route surface) instead of using "login-gated admin section" as a proxy
+  for it. Not designed yet — what the actual replacement condition should
+  be is open.
+- **`integration-developer.md`'s trigger is too narrow in the same
+  direction — only recognizes outbound integration, not inbound.** Current
+  scope: this app calling OUT to a named third-party service (Mailchimp,
+  an analytics embed). Parcelline's own `data_contracts` block is a
+  precise, explicit contract for INBOUND consumption by systems this
+  project doesn't control — squarely integration-shaped work, just the
+  opposite direction, and it's exactly the kind of thing this agent's
+  framing should have something to say about. Right now nothing owns
+  "does the built API actually match the documented contract" as its own
+  dedicated job — Backend Developer builds it, Requirements Tracer checks
+  it after the fact as one part of a broader trace, but no agent's actual
+  purpose is contract fidelity. Not designed yet — whether this means
+  widening Integration Developer's Role to cover both directions, or
+  something else entirely, is open.
+- **Project Manager's own inter-step coordination work is silent until it's
+  already done, which reads as a stall to a live-watcher.** Observed
+  directly: after data-model-designer's `agent_complete`, nothing appeared
+  in `.session-log.jsonl` for ~2 minutes while Project Manager noticed and
+  fixed a real problem (data-model-designer's commit had accidentally swept
+  in `node_modules`, no `.gitignore` existed yet) — the fix *did* get
+  logged (`agent_slug: project-manager, event_type: correction`), but only
+  once it was already finished, not when PM started investigating. The
+  mechanism (an ad-hoc `eventLogged` call under a custom `event_type`) works
+  fine; the gap is *timing*, not capability. User's own framing: full
+  `agentStarted`/`agentCompleted` brackets around Project Manager's own work
+  would likely pollute the timeline, since `project-manager.md`'s own Role
+  section already states it's "not a discrete step... active for the entire
+  session," not something with a clean start/end the way a real agent step
+  has. Leaning toward "log more/earlier" rather than new start/finish
+  semantics — e.g. an `eventLogged` the moment PM notices something worth
+  fixing, not just once the fix is done — but not designed yet.
+- **The one-giant-commit pattern (already found and fixed in
+  backend-developer.md/frontend-developer.md, see CHANGELOG's "commit-on-
+  development not commit-on-verification" entry) is still present in other
+  agents that loop-write multiple files.** Observed live: test-writer wrote
+  its whole batch of API test files for Parcelline's 21 endpoints, then
+  made exactly one trailing commit — the same shape the backend/frontend-
+  developer fix specifically targeted, just never applied here. **Confirmed
+  by inspection** (2026-09-02, mid-run): `test-writer.md` (Step 3 loops "one
+  spec file per page/flow or endpoint/resource," Step 4 is a single
+  `git_commit("test-writer", ...)` for everything) and `image-curator.md`
+  (Step 4/5-ish loops "for each image need," Step 6 is a single trailing
+  `git_commit("image-curator", ...)`) both still show the literal
+  batch-then-commit shape backend/frontend-developer.md were rewritten away
+  from — those two now describe committing per-item in prose ("commit it,"
+  interleaved with each resource's own build/verify) instead of a single
+  `git_commit(...)` call sitting alone in a trailing "Commit and report"
+  step. **Full audit needed, not just these two** — every agent whose
+  Process loops over multiple items and writes a file per item is a
+  candidate: `visual-designer.md` (2 fixed files, lower risk but same
+  shape), `ux-designer.md`, `architecture-designer.md`,
+  `data-model-designer.md`, `integration-developer.md` (all currently
+  produce few/single files per real run so far, hence lower observed risk,
+  but not yet actually checked against this standard). Fix pattern is
+  already known — match test-writer.md/image-curator.md to
+  backend-developer.md/frontend-developer.md's current shape (commit each
+  item immediately after it's written, described in prose per BASE-AGENT.md's
+  Universal Work Cycle, not batched into one trailing commit step).
+- **`progressUpdated` is effectively unused by build/validation agents —
+  confirmed against this project's ENTIRE history, not just this one run.**
+  Audited all 30 archived runs with a session log (`../autocatalysis-runs/`,
+  2026-09-02): 109 `progressUpdated` calls total across all of history, but
+  79 of those pre-date the 2026-08-24 fix that made `agent_slug` a required
+  param (unattributable by agent — can't tell who called them). Since that
+  fix, across **9 full runs before today** (marlowe-finch, salt-and-ember,
+  basecairn, grainline, patchbay-collective, dice-and-ledger, switchback,
+  terracotta-circle, plus one human-driven diagnostic session), every
+  single call is from `project-manager` (1-5 per run) **except exactly 2**
+  — both from `backend-developer`, one of which was in that diagnostic
+  session (a human directly interrogating a resumed session, not a normal
+  autonomous run). That leaves parcelline's 1 call (this session,
+  "Scaffolding Next.js API-only app...") as **the only organic
+  non-project-manager `progressUpdated` call in this project's entire
+  history.** Zero, ever, from test-writer, visual-designer, frontend-
+  developer, e2e-testing, functional-testing, performance-testing,
+  security-audit, requirements-tracer, deployment-executor, or
+  deployment-validator, across every T1-T6 tier — despite `BASE-AGENT.md`
+  (line ~51) explicitly saying to call it "frequently." This isn't
+  "agents sometimes forget" — the instruction has had essentially zero
+  traction across the entire agent population, every run, for weeks. That
+  points toward the instruction itself being wrong/unrealistic (it lives
+  only in `BASE-AGENT.md`'s shared tool-reference bullet, never tied to any
+  individual agent's own concrete Process steps) rather than a simple
+  compliance gap fixable by nagging agents harder. Practical cost of the
+  gap: a live-watcher genuinely cannot tell what's happening inside any
+  multi-minute step (e.g. backend-developer's 66-minute execution on this
+  run) beyond "still running" until the next `git_commit`/`agent_complete`
+  lands. Separately, the same `event_type: progress` still covers two
+  different meanings with nothing distinguishing them in the log (Project
+  Manager's phase-transition progress vs. an individual agent's own
+  narration) — `watch-run.sh`'s formatter shows both identically. Leaning
+  toward: don't just re-word "call frequently" again — either wire a
+  concrete `progressUpdated` call into specific Process steps of the
+  agents most likely to run long (backend-developer, data-model-designer),
+  or accept that build agents communicate progress via `git_commit`
+  cadence instead and stop asking for something nothing ever does.
+- **`pid-file-backgrounding` skill exists but isn't wired to
+  `backend-developer.md` — real gap, not just a repeated fluke.** Two
+  "gotcha" events fired 10 minutes apart (08:11 and 08:21 UTC): (1)
+  `pkill -f "next start"` doesn't kill a running Next.js server (renames to
+  `next-server` once actually running) — a stale server on port 3100 kept
+  serving an old build, masking a newly-added route as 404 even after a
+  fresh build; (2) `pkill -f "next-server"` matches its OWN invoking
+  shell's command line (which contains the literal string as its
+  argument), killing the shell before it can print anything — a classic
+  self-referential `pkill -f` trap, worked around live with
+  `pkill -f "[n]ext-server"`. Checked: gotcha #1 is **already fully
+  documented** in `container/skills/pid-file-backgrounding.md` (its
+  `orphan_process_name` parameter literally names the next-start-to-
+  next-server rename) — but `backend-developer.md`'s "Skills Used" section
+  only lists `nextauth-credentials-setup`, never `pid-file-backgrounding`.
+  The one agent most likely to need this (starting/restarting a Next.js
+  server, especially on a backend-only spec with no frontend-developer
+  around) has no reason to ever read it, and re-derived the same
+  already-known gotcha from scratch, live. Gotcha #2 isn't documented
+  anywhere yet, including inside the skill itself — its own "Cleaning up
+  an unknown orphan" procedure's `pkill -f "<orphan_process_name>"`
+  example would hit the exact same self-referential trap if followed
+  literally. Two-part fix, not yet applied: (a) add
+  `pid-file-backgrounding` to `backend-developer.md`'s Skills Used, (b) add
+  the bracket-escape trick to the skill's own orphan-cleanup procedure.
+- **Commit attribution: a fix landed under the wrong agent's slug — worth a
+  policy decision, not just a one-off note.** Commit `f40b831`'s message
+  reads `"test-writer: fix noAuthHeaders() helper silently inheriting the
+  config's default X-Api-Key via Playwright's header merge"` but is logged
+  with `agent_slug: backend-developer` (~08:48 UTC) — Backend Developer
+  found and fixed a bug in a test *fixture* test-writer had written, while
+  verifying its own auth work. The underlying bug is real and worth caring
+  about regardless of attribution: a shared Playwright request-context
+  config's default `X-Api-Key` header was apparently being inherited even
+  by a `noAuthHeaders()` helper meant to send NO auth header — which would
+  have made the 401-rejection tests for missing/invalid API key silently
+  pass without actually testing anything, until Backend Developer caught
+  it. Open question: is "whoever notices during verification fixes it and
+  logs under their own slug" the intended, correct behavior (matches
+  BASE-AGENT.md's general error-handling framework — fix what you find),
+  or should this have routed back to test-writer instead so the fix is
+  attributed to whoever owns that file? No verdict formed yet.
+
 ## Near-term (surfaced by live T2/T3 testing)
 
 - **`run_full_workflow_resumable`'s auto-resume loop doesn't survive its own

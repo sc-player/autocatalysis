@@ -25,6 +25,17 @@ services:
       # started. Host-local, gitignored -- not shared state, not meant to be
       # committed.
       - ./.claude-session-state:/home/dev/.claude
+      # ~/.claude.json is a separate top-level file, a sibling of ~/.claude/
+      # above, not inside it -- the mount above doesn't cover it. Without
+      # this, every fresh --rm container starts with no ~/.claude.json, the
+      # CLI regenerates a fresh one and backs the old one up into
+      # ~/.claude/backups/ (which the mount above DOES persist), and prints
+      # a "configuration file not found... backup exists" notice on every
+      # single run -- harmless (content is just firstStartTime/Version, no
+      # auth -- that comes from CLAUDE_AUTH_TOKEN) but noisy, and it grows
+      # an ever-longer backups/ list for no benefit. Seeded once from an
+      # actual backup; host-local like the directory above, gitignored.
+      - ./.claude-session-state/.claude.json:/home/dev/.claude.json
     # Docker's default /dev/shm is 64MB — too small for headless Chrome's
     # tracing (Lighthouse via performance-testing/e2e-testing), causing
     # NO_TRACING_STARTED failures. Every T1 run needed the
