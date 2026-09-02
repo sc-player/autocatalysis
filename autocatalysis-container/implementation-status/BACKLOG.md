@@ -85,20 +85,6 @@ may turn out not worth doing on review.
   result, 4 duplicate attorneys and 3 duplicate practice areas visible on
   the live deployed site, found by the user, not by any validation gate.
   Re-verified clean on later T3/T4/T5 runs — no recurrence.
-- **`BASE-DEVELOP.md`** — built 2026-08-31, same discipline
-  `BASE-VALIDATION.md` used: swept first, found 3 genuinely duplicated
-  patterns (incremental build/test/commit discipline, confirmed
-  near-verbatim between `frontend-developer.md` and `backend-developer.md`;
-  hard-blocker-vs-log-fallback for a missing dependency/credential,
-  scattered as pairwise cross-references across Image Curator/Backend
-  Developer/Integration Developer/Frontend Developer's ContactForm;
-  the secret-safe env-var presence-check command, reused verbatim in 3
-  places), then wrote the file and trimmed the 4 develop/ agent files to
-  cross-reference it. `test-writer.md` shares markedly less with the other
-  three (it doesn't build the application itself) — still points at the
-  file since it's a Develop-category agent, but keeps most of its own
-  logic inline. **Not yet exercised live** — the next T3/T4/T5 run that
-  invokes Frontend/Backend/Integration Developer is its first real test.
 - **Remaining category sweeps (advisors/debug/design/infrastructure/
   management), same BASE-VALIDATION/BASE-DEVELOP discipline — done
   2026-08-31.** Swept all 5 remaining categories in parallel via 3 research
@@ -168,38 +154,6 @@ may turn out not worth doing on review.
   (`br-winter-recipe-ayehnwta`) is the parent every isolated branch copies
   from — keep it genuinely empty, nothing should ever migrate schema onto
   it directly.
-- **Run the remaining 3 T5 spec variants** — `switchback.json` (Board→
-  Thread→Comment containment layer), `dice-and-ledger.json` (many-to-many
-  save/bookmark join table), `terracotta-circle.json` (ownership-gated
-  state mutation) are written but have never been run. The next one is
-  Workflow Planner's second live test, exercising the 2026-08-30 full-roster
-  generalization (see `CHANGELOG.md`) for the first time — Neon branch
-  quota re-checked 2026-08-31, still 7/10 used (`production`, `template`,
-  `basecairn`, `grainline`, `marlowe-finch`, `salt-and-ember`,
-  `patchbay-collective`), 3 free, unchanged since last check.
-  **Pre-run checks done 2026-08-31, no container needed:**
-  - Manually traced the new full-roster judgment against
-    `patchbay-collective.json`'s actual spec (the only spec with known-good
-    live results) — reproduces the exact same 19-included/2-excluded
-    outcome (`image-curator` and `integration-developer` excluded) the real
-    run produced. First confirmation this design doesn't silently change
-    the answer for a spec already proven correct.
-  - That trace caught a real gap: `image-curator.md`'s own "When Called"
-    stated no trigger condition at all (the exclusion logic only lived
-    internally in its Step 2) — traced the cause to `website-workflow.md`
-    (deleted 2026-08-30) having carried this exact trigger text at the
-    workflow-file level, never migrated into `image-curator.md` itself
-    during the roster generalization. Fixed — without it, Workflow Planner
-    had no documented reason to exclude Image Curator for a future
-    image-light spec (harmless in practice, since Step 2 already
-    self-no-ops, but the reasoning was undocumented).
-  - `.env` in the checkout that will run this has all 6 needed keys
-    (`CLAUDE_AUTH_TOKEN`, `GITHUB_TOKEN`, `NEON_API_KEY`, `NEON_PROJECT_ID`,
-    `PEXELS_TOKEN`, `VERCEL_TOKEN`) — no `UNSPLASH_TOKEN` needed anymore.
-  - No image rebuild needed — nothing under `container/bin/` changed
-    functionally today; `docker-compose.yml`'s new `/skills` mount takes
-    effect on the next `docker compose run`, no rebuild required for a
-    volume mount.
 - **Project Manager correctly *skipping* Image Curator is still
   unexercised.** Every real spec run so far has had real image needs. A
   text-only spec would be the next test of that specific skip path.

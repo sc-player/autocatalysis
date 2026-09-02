@@ -856,6 +856,30 @@ trailing-commit-step shape. Not yet re-verified live — the next T5 run
 structural fix actually produces incremental commits, not just a better
 worded instruction that fails the same way.
 
+## Commit-on-development fix verified live on `terracotta-circle` (2026-09-01)
+
+The commit-on-development fix below held on its first real test — the
+fourth attempt is the one that worked. `backend-developer` produced **8**
+commits (migration, auth, a schema fix, Thread CRUD, Thread tests+fix,
+Comment CRUD, Comment tests, final suite pass) and `frontend-developer`
+produced **8** (7 in the initial build — layout scaffold, auth pages,
+Questions list, Question Detail, Search, Profile, Spec Verification — plus
+1 accessibility fix), versus exactly 1 each in every prior run including
+`switchback`. Every real bug the run hit along the way (a username-charset
+issue, a test-harness cookie-extraction bug, two e2e race conditions, an
+accessibility contrast failure) landed in its own scoped commit rather than
+being silently absorbed into a batch. Not perfectly one-commit-per-atomic-
+unit — some frontend commits still group a few closely related components
+under one feature area — but categorically different from the single
+giant commit every previous attempt (three different wordings) produced.
+
+Run itself also passed clean: 18/18 planned agents, 34/34 e2e tests, 23/23
+backend tests, all 12 acceptance criteria traced, deployed and validated.
+This closes out T5 tier validation — all 5 written specs (`grainline`,
+`patchbay-collective`, `dice-and-ledger`, `switchback`, `terracotta-circle`)
+have now passed live, and with T1-T4 already fully validated, Phase 1 tier
+validation is complete.
+
 ## Commit-on-development, not commit-on-verification — root cause found by directly interrogating the agent (2026-09-01)
 
 Third iteration. The "Universal Work Cycle" fix below (2026-08-31) was
