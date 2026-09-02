@@ -153,7 +153,41 @@ may turn out not worth doing on review.
   to add tooling. A dedicated, permanently-empty `template` branch
   (`br-winter-recipe-ayehnwta`) is the parent every isolated branch copies
   from — keep it genuinely empty, nothing should ever migrate schema onto
-  it directly.
+  it directly. **Hit the cap for real 2026-09-02** (10/10, blocking the
+  first T6/`parcelline` run) — manually deleted the oldest fully-archived
+  branch (`marlowe-finch-law-partners`, T3, `REPORT.md` already saved),
+  back to 9/10. Also confirmed the same day: Neon's Free plan is actually
+  100 *projects* × 10 branches *each* (raised from 10 projects total,
+  2026-01-15) — this project has been putting every run's branch into one
+  shared project, so the 10-branch cap has been an artificial, self-imposed
+  ceiling the whole time, not a real account-wide limit. See the new item
+  just below.
+- **GitOps-native deployment pipeline — could replace the manual curl-based
+  Neon branch provisioning and Vercel CLI linking entirely.** Raised
+  2026-09-02, prompted by hitting the Neon 10-branch cap above and
+  realizing it was self-imposed. Three off-the-shelf pieces, not something
+  to build from scratch:
+  1. **The container pushes to a real GitHub repo** for each run (new or
+     reused repo/branch per `project_id`) — nothing in `container/` does
+     git push/PR/repo management today (confirmed empty during the
+     `neon-branch-provisioning` skill extraction, 2026-08-31's "Explicitly
+     considered and dropped" note in the item below).
+  2. **Neon's own GitHub integration** — auto-creates a branch per PR/push
+     and deletes it when the PR closes. This is exactly the
+     create-on-run/delete-on-done lifecycle `neon-branch-provisioning.md`
+     currently hand-rolls via direct API calls, and would also sidestep the
+     "one project, 10 branches" self-imposed ceiling above by fitting
+     Neon's own intended usage pattern instead of working around it.
+  3. **Vercel's own Neon integration** (official marketplace integration) —
+     auto-provisions/links a database per deployment and injects
+     `DATABASE_URL`, potentially replacing `deployment-planner.md` Step 4a
+     and part of `deployment-executor.md`'s manual env-var push.
+  Not evaluated in depth yet — whether these three actually compose the way
+  described (does Vercel's Neon integration handle preview/branch
+  deployments the way this project's per-run isolation needs; does Neon's
+  GitHub integration require a PR-based workflow this container doesn't
+  currently use) is unconfirmed. A direction to investigate, not a design
+  already worked out.
 - **Project Manager correctly *skipping* Image Curator is still
   unexercised.** Every real spec run so far has had real image needs. A
   text-only spec would be the next test of that specific skip path.
