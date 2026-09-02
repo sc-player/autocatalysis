@@ -109,7 +109,8 @@ those get invoked.
   (same shape as Architecture Designer's). After Architecture Designer (if
   it ran), before Visual Designer.
 - **visual-designer** — create the design system (colors, typography,
-  components). Almost always relevant. After Data Model Designer.
+  components). See its own file for trigger condition. After Data Model
+  Designer.
 - **ux-designer** — design the concrete interaction pattern for any
   genuinely multi-step/stateful flow. See its own file for trigger
   condition. After Visual Designer, before Image Curator.
@@ -133,7 +134,8 @@ those get invoked.
   for trigger condition. After Functional Testing, before Frontend
   Developer.
 - **frontend-developer** — build UI components and pages to make the tests
-  pass. Almost always relevant; last step of this phase.
+  pass. See its own file for trigger condition. Last step of this phase
+  when it runs.
 
 ### Validation & Deployment
 - **e2e-testing** — run the complete test suite and quality checks as the
@@ -198,10 +200,10 @@ Every run should meet at least:
       any agent judged unnecessary
 - [ ] All tests passing (both Frontend Developer's own suite and Backend
       Developer's, when it ran)
-- [ ] Visual Validation, Performance Testing, Accessibility Testing, and
-      Security Audit all passed with no unresolved findings
-- [ ] Requirements Tracer confirmed every acceptance criterion in the spec
-      is both built and tested — no unresolved gaps
+- [ ] Project Manager's completion check (`project-manager.md`'s Step 5)
+      confirms every included agent's own Success Criteria resolved — not a
+      hardcoded list of specific agents here, since which validation agents
+      ran is itself something Workflow Planner decided per spec
 - [ ] Deployment Validator confirmed the deployment via the platform's own
       status API and a content-level check of the production alias — not
       just a deploy command that exited 0

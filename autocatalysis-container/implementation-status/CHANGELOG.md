@@ -997,6 +997,101 @@ remembered to `eventLogged` it, which nothing required. Now takes
 `agent_slug` (matching `set_env_var`'s existing pattern) and logs a
 `git_commit` event with the message and short hash automatically.
 
+## Backend-only ("no frontend") architecture support built (2026-09-02)
+
+Follow-up to T5 tier validation closing out (all 3 remaining T5 specs
+passed live, see the entries above/`AGENT-STATUS.md`). Before running the
+first backend-only spec — a genuinely new project shape, every spec run so
+far (T1-T5) has been a browser-facing website — 13 files were updated so
+the roster can correctly build/validate/report on a spec with no
+user-facing pages:
+
+- `visual-designer.md`/`frontend-developer.md` gained a real trigger
+  condition (previously unconditional "Almost always relevant"): skip when
+  the spec describes no user-facing pages. `WORKFLOW.md`'s roster entries
+  for both now point to "See its own file for trigger condition" instead of
+  asserting relevance inline.
+- `test-writer.md` no longer hardcodes Playwright — writes HTTP/API-level
+  tests (`tests/api/`) for a backend-only spec instead of browser tests
+  (`tests/e2e/`), and degrades gracefully when `visual-designer` didn't run
+  (same pattern `frontend-developer` already used for `image-curator`).
+- `e2e-testing.md`: Step 4 (console/runtime check) and Step 6 (double-submit
+  protection) now have HTTP-native equivalents for backend-only (real
+  requests watching for 5xx/uncaught exceptions; two concurrent raw HTTP
+  requests at a mutating endpoint). Step 5 (responsive check) drops entirely
+  for backend-only — no rendered layout exists to adapt the check to.
+- `performance-testing.md`: Step 2 (Lighthouse Core Web Vitals) replaced
+  with real endpoint p50/p95 latency measurement for backend-only, same
+  spirit as the LCP < 2.5s bar. Step 3 (bundle size) drops entirely — no
+  client bundle. Step 4 (image optimization) already self-skipped correctly
+  with no images, unchanged.
+- `visual-validation.md` and `accessibility-testing.md` now skip entirely
+  for backend-only — pure visual/layout and Lighthouse-a11y audits with
+  nothing backend-relevant to adapt.
+- `security-audit.md` — confirmed to need **no change**: its real depth
+  (Prisma injection checks, session cookie security, independently probing
+  the auth boundary) is exactly backend-relevant already, and it already
+  follows the established skip-don't-fail pattern for what doesn't apply.
+- `BASE-VALIDATION.md`'s "You are a standard gate, not an organic consult"
+  section rewritten — it previously said validation agents *"run every
+  time... a mandatory step, not a discretionary one,"* which directly
+  contradicted `workflow-planner.md`'s actual design (every roster agent,
+  validation agents included, is judged the same way by Workflow Planner,
+  with zero structural exemption). The real distinction preserved isn't
+  "always runs regardless," it's *who decides*: Workflow Planner's upfront,
+  auditable, one-time judgment (same as every other agent) versus an
+  individual agent's in-the-moment discretionary call (how a Dev Advisor
+  consult works).
+- `WORKFLOW.md`'s "Workflow Completion" checklist no longer hardcodes a
+  bullet naming 4 specific validation agents (Visual Validation, Performance
+  Testing, Accessibility Testing, Security Audit) — replaced with a pointer
+  to `project-manager.md`'s new Step 5 (below), since which validation
+  agents actually ran is itself a per-spec Workflow Planner decision now.
+- `project-manager.md` gained a new Step 5 ("Completion check"): before
+  declaring the run done, read Workflow Planner's recorded plan plus each
+  included agent's own Success Criteria, and confirm via
+  `getProjectState()`'s `executions[]` that everything resolved. Deliberately
+  a lightweight read-and-confirm over data that already exists, **not** a
+  new `.project-state.json`-level `completion_check` tracking structure —
+  that was designed in real detail across several iterations and
+  deliberately shelved as solving an already-solved problem speculatively.
+- `compute-agent-report.js` gained a `timeline` array: one row per
+  *execution* (not collapsed by `agent_slug` the way `rows` is — an
+  agent retried/consulted more than once now shows once per invocation),
+  sorted chronologically. Reuses the per-execution cost/duration computation
+  already done before folding into `rows`, adds no new attribution logic.
+  `rows` is unchanged, it still answers a different question ("which agent
+  cost the most overall").
+- `reporting.md` now pulls `timeline` for a new per-invocation table (agent,
+  duration, cost, what happened — the "what happened" pulled from matching
+  `.session-log.jsonl` events: `git_commit` messages, `fix` entries,
+  `agentFailed` reasons — replacing free-form narrative prose from memory).
+- `reporting.md` Step 2 — **fixed a real, not hypothetical, bug**: it
+  previously tried to `read_file` `.claude-usage.json` for "the last
+  `result` line" to get turn count/cost/cache-read ratio, but that file has
+  exactly one `result`-type line, written only when the whole `claude -p`
+  process exits — and Reporting runs *inside* that same still-active
+  process, so the line structurally cannot exist yet when Step 2 looked for
+  it. Broken every time, not intermittently. Fixed by deleting the
+  independent lookup and using `compute-agent-report.js`'s own `totals`
+  object instead (it already falls back correctly:
+  `authoritativeCost ?? computedTotalCost`), with the report noting the
+  figure is "as of report generation."
+
+Explicitly decided against (context if it resurfaces): a
+`.project-state.json`-level `completion_check` structure (superseded by the
+timeline-table approach above); `project_type` as a real dispatch mechanism
+(confirmed via grep that nothing in `container/` reads it today — Workflow
+Planner already judges everything from `requirements`/`acceptance_criteria`
+text directly); a different framework/stack default for backend-only (stays
+Next.js, API-routes-only, no pages — keeps Prisma/NextAuth skills working
+unmodified).
+
+Not yet run live — the backend-only spec itself hasn't been written or
+executed yet. Neon branch quota was at 9/10 as of the last check before this
+session's edits; check current usage before provisioning another branch
+(manual cleanup only, see `BACKLOG.md`).
+
 ## Superseded historical snapshots
 
 Two sections from the old `IMPLEMENTATION-STATUS.md` were pure point-in-time

@@ -22,12 +22,20 @@ that fix rather than becoming part of what you're supposed to be verifying.
 
 ## You are a standard gate, not an organic consult
 
-Once built, a validation agent runs every time its place in the workflow
-sequence is reached — it is a mandatory step, not a discretionary one.
-Contrast this with Dev Advisors (`BASE-AGENT.md`'s Decision-Making
-Framework): an advisor is consulted at another agent's own judgment, with
-no fixed trigger; a validation agent has no such discretion involved in
-whether it runs, only in how much work it does once it has.
+A validation agent's inclusion is judged the same way every other roster
+agent's is: once, upfront, by Workflow Planner, against the spec — not
+decided in the moment by whichever agent's turn it is next, and not left to
+each validation agent's own discretion about whether to run. Contrast this
+with Dev Advisors (`BASE-AGENT.md`'s Decision-Making Framework): an advisor
+is consulted at *another agent's own in-the-moment judgment*, with no fixed
+trigger and no upfront record of the decision. A validation agent has no
+such discretion — its trigger condition (stated in its own file) is
+evaluated once, by Workflow Planner, alongside every other agent's, and the
+result is recorded in the composed plan before any build step begins. Some
+validation agents' trigger conditions are met by nearly every real-world
+spec (e.g. Requirements Tracer's — every spec has acceptance criteria to
+trace), which is why they read as "always runs" in practice, but that's a
+fact about specs, not a structural exemption from being judged.
 
 ## Depth scales with actual complexity — always run, not always deep
 

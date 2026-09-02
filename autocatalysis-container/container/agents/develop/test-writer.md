@@ -3,7 +3,12 @@
 See BASE-AGENT.md and BASE-DEVELOP.md for common instructions and MCP tool usage.
 
 ## Role
-Turn the project spec's acceptance criteria into Playwright end-to-end tests, written before any implementation exists.
+Turn the project spec's acceptance criteria into end-to-end tests, written
+before any implementation exists — Playwright browser tests when the spec
+has user-facing pages, direct HTTP/API-level tests (e.g. via `supertest` or
+plain `fetch` assertions) when it doesn't. The tool changes with what's
+being tested; the job (one test per acceptance criterion, written against
+intended behavior) doesn't.
 
 ## When Called
 After Image Curator succeeds, before Frontend Developer starts building.
@@ -22,26 +27,49 @@ After Image Curator succeeds, before Frontend Developer starts building.
 Call `agentStarted("test-writer")`. Call `getProjectSpec()` for
 `acceptance_criteria`. Call `getPreviousAgentOutput("visual-designer")` for
 the component inventory (tests should reference components by the names
-Frontend Developer will actually build). If the spec has any image-bearing
-sections, call `getPreviousAgentOutput("image-curator")` for the image
-manifest too — assert against the actual sourced image count/alt text
-rather than a vague "has images" check.
+Frontend Developer will actually build) — if it didn't run (backend-only
+spec, no pages), this returns nothing; treat that as expected, the same way
+Frontend Developer already degrades gracefully when `image-curator` is
+conditionally absent, not as a missing-dependency error. If the spec has
+any image-bearing sections, call `getPreviousAgentOutput("image-curator")`
+for the image manifest too — assert against the actual sourced image
+count/alt text rather than a vague "has images" check.
 
 ### Step 2: Scaffold
-If not already present, `execute_command` to scaffold a Playwright config
-(`npx playwright init` or write `playwright.config.ts` directly) and create
-`tests/e2e/`.
+Decide the test tool from whether Visual Designer ran (a component
+inventory means user-facing pages exist; its absence means a backend-only
+spec). If the spec has pages: if not already present, `execute_command` to
+scaffold a Playwright config (`npx playwright init` or write
+`playwright.config.ts` directly) and create `tests/e2e/`. If the spec is
+backend-only: scaffold an HTTP-level test setup instead (e.g.
+`supertest` against the built API routes, or plain `fetch` assertions run
+via the project's own test runner) and create `tests/api/` — no Playwright
+config, there's nothing to drive a browser against.
 
-### Step 3: Write one spec file per page/flow
-For each page or user flow in the spec, write a `tests/e2e/{name}.spec.ts`
-file. Map every acceptance criterion to at least one `test(...)` block.
-Example shape:
+### Step 3: Write one spec file per page/flow or endpoint/resource
+For a UI spec: for each page or user flow, write a
+`tests/e2e/{name}.spec.ts` file. Map every acceptance criterion to at least
+one `test(...)` block. Example shape:
 ```ts
 import { test, expect } from '@playwright/test';
 
 test('homepage renders hero, features, and CTA', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // ...
+});
+```
+
+For a backend-only spec: for each resource/endpoint, write a
+`tests/api/{name}.spec.ts` file making real HTTP requests against the
+running app and asserting on status codes/response bodies. Example shape:
+```ts
+import { test, expect } from '@playwright/test';
+// or any HTTP-capable test runner already in the project's stack
+
+test('POST /api/projects creates a project', async ({ request }) => {
+  const res = await request.post('/api/projects', { data: { name: 'Test Project' } });
+  expect(res.status()).toBe(201);
   // ...
 });
 ```
@@ -71,8 +99,14 @@ tests that create.
 
 ## Success Criteria
 - [ ] Every acceptance criterion in the spec is covered by at least one test
-- [ ] Tests reference the component names from the design system, not made-up ones
-- [ ] `npx playwright test --list` runs without a config error (tests are allowed to fail/not-yet-exist at this point, just not be malformed)
+- [ ] For a UI spec: tests reference the component names from the design
+      system, not made-up ones
+- [ ] For a backend-only spec: tests hit real HTTP endpoints, not a mocked
+      handler
+- [ ] `npx playwright test --list` (UI spec) or the equivalent list/dry-run
+      for the chosen HTTP test tool (backend-only spec) runs without a
+      config error (tests are allowed to fail/not-yet-exist at this point,
+      just not be malformed)
 - [ ] Every CREATE-flow test against a real database (T3+ specs) has a
       teardown that deletes what it created — not just a fixed name for
       determinism

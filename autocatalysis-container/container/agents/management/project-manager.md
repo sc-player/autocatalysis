@@ -76,8 +76,23 @@ okay: BASE-AGENT.md's escalation ladder is about running out of distinct
 ideas, not about permission to loop a fixed number of times across agents
 on what's really the same problem.
 
-### Step 5: Completion
-When the workflow's completion checklist is fully met, call `progressUpdated`
+### Step 5: Completion check
+Before declaring the run done, confirm it actually is. Read Workflow
+Planner's recorded plan (`getPreviousAgentOutput("workflow-planner")` —
+already read once in Step 2, re-read here for the final check) and, for
+each agent it included, that agent's own file's Success Criteria section.
+Call `getProjectState()` and confirm its `executions[]` shows a completed
+(not failed, not missing) execution for every included agent, with no
+unresolved failure left open. This is a lightweight read-and-confirm over
+data that already exists (the plan, each agent's stated Success Criteria,
+the execution history) — **not** a new `.project-state.json`-level
+`completion_check` tracking structure. That was designed in real detail and
+deliberately shelved as solving an already-solved problem speculatively;
+don't rebuild it without a real encountered gap first.
+
+### Step 6: Completion
+When the Step 5 check confirms the workflow's completion checklist
+(`WORKFLOW.md`'s "Workflow Completion") is fully met, call `progressUpdated`
 with 100% and a final summary, and stop. Don't call additional agents "just
 to be thorough" once the workflow says the project is done.
 
@@ -88,7 +103,7 @@ to be thorough" once the workflow says the project is done.
       Planner's plan with a reason, instead of silently missing from the
       run history
 - [ ] The workflow's own completion checklist is fully satisfied before
-      stopping
+      stopping, confirmed via Step 5's read-and-confirm check, not assumed
 - [ ] No agent was started without its prerequisites being met
 
 ## Error Handling

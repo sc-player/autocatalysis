@@ -23,16 +23,29 @@ doesn't call for a durable per-run record.
   resolved, final deployment URL, test/validation results.
 - Include the required header fields `TESTING-CONVENTIONS.md` establishes
   (turn count, cost, cache-read ratio, Lighthouse scores, acceptance
-  criteria met) pulled from `.claude-usage.json`'s **last** `result` line —
-  not summed across attempts, and not from an intermediate line if this was
-  a resumed session (see BASE-AGENT.md's "If This Conversation Was
-  Resumed").
+  criteria met), pulled from `compute-agent-report.js`'s own `totals` object
+  (see Step 2b) rather than reading `.claude-usage.json` directly — that
+  file's `result` line is written only when the whole `claude -p` process
+  exits, and Reporting runs *inside* that same still-active process, so
+  looking for it there structurally cannot succeed (see Step 2's Error
+  Handling for the concrete bug this used to be). `totals.cost_usd` already
+  falls back correctly (`authoritativeCost ?? computedTotalCost`) when no
+  `result` line exists yet. Note in the report that these figures are "as
+  of report generation" (they exclude Reporting's own final few turns), not
+  silently implied to be the true final total.
 - Include a **per-agent cost/time breakdown table** — every agent that ran,
   its cost, and its wall-clock time — via `compute-agent-report.js` (see
-  Step 2). This is a real, deterministic attribution (per-turn usage
+  Step 2b). This is a real, deterministic attribution (per-turn usage
   matched against each execution's actual time window, not a guess), not
   just a total-run figure; see the script's own header comment for exactly
   which parts are exact vs. estimated.
+- Include a **per-invocation timeline table** — one row per actual
+  execution (not collapsed by agent, so a retried/consulted agent shows
+  once per invocation), each with what actually happened, pulled from
+  `compute-agent-report.js`'s `timeline` array (see Step 2b) plus
+  `.session-log.jsonl` (see Step 3) — a chronological complement to the
+  per-agent breakdown above, which answers "which agent cost the most
+  overall" rather than "what happened, in order."
 - Write the file to the run's own directory so it survives archival via
   `container-tests/reset-workspace.sh`, not left in `workspace/` to be
   missed.
@@ -48,49 +61,64 @@ history and `getProjectSpec()` for the original acceptance criteria to
 check off against.
 
 ### Step 2: Gather metrics
-`read_file` on `.claude-usage.json` for turn count, cost, and cache-read
-ratio (last `result` line specifically). Pull Lighthouse/performance and
-accessibility scores from Performance Testing's and Accessibility Testing's
-recorded results (`getPreviousAgentOutput`). Pull the deployment URL from
-Deployment Executor's/Deployment Validator's result.
+Pull Lighthouse/performance and accessibility scores from Performance
+Testing's and Accessibility Testing's recorded results
+(`getPreviousAgentOutput`). Pull the deployment URL from Deployment
+Executor's/Deployment Validator's result. Turn count, cost, and cache-read
+ratio come from Step 2b's `totals` object, not from an independent
+`.claude-usage.json` read — see that step and its Error Handling for why a
+direct read here is a structural bug, not just a fallback worth avoiding.
 
-### Step 2b: Per-agent cost/time table
+### Step 2b: Per-agent cost/time table and timeline
 Run `execute_command("node /usr/local/bin/compute-agent-report.js")` (reads
 `/workspace/.project-state.json` and `/workspace/.claude-usage.json` by
 default — no arguments needed from inside the workspace). It prints one
 JSON object: `rows` (one entry per agent — `agent_slug`, `cost_usd`,
-`duration_ms`, `executions`, `turns`, plus the token breakdown),
-`totals`, and `reconciliation` (confirms the computed total actually
-matches the run's authoritative cost — read its `note` field, it states
-plainly which part of the attribution is exact vs. estimated). Turn `rows`
-into a markdown table sorted by cost descending, each duration formatted as
-minutes.
+`duration_ms`, `executions`, `turns`, plus the token breakdown), `timeline`
+(one entry per *execution*, chronologically sorted — `execution_id`,
+`agent_slug`, `status`, `started_at`/`completed_at`, `turns`, `duration_ms`,
+`cost_usd` — used for Step 3/4's table, not `rows`, since an agent
+retried/consulted more than once collapses into one `rows` entry but should
+still show once per invocation here), `totals` (also this step's source for
+Step 2's header metrics), and `reconciliation` (confirms the computed total
+actually matches the run's authoritative cost — read its `note` field, it
+states plainly which part of the attribution is exact vs. estimated). Turn
+`rows` into a markdown table sorted by cost descending, each duration
+formatted as minutes.
 
 ### Step 3: Write the narrative
-Walk the execution history phase by phase: what was built, any debugger/
-advisor consultations and their outcomes, any assumption made under
-ambiguity (`eventLogged` entries recorded for exactly this reason). Check
-each acceptance criterion from the spec against what the history shows was
-actually built and tested — flag (don't silently omit) any criterion whose
-status is unclear from the history alone.
+For each row in `timeline` (Step 2b), pull what that invocation actually
+accomplished or discovered from the matching `.session-log.jsonl` events in
+its time window (`git_commit` messages, `fix` entries, `agentFailed`
+reasons, `eventLogged` assumption notes) — this replaces writing free-form
+narrative prose from memory of the run. Check each acceptance criterion
+from the spec against what the history shows was actually built and tested
+— flag (don't silently omit) any criterion whose status is unclear from the
+history alone.
 
 ### Step 4: Write the file
 `write_file` to `REPORT.md` in the project's run directory (the same
 location `reset-workspace.sh` archives to). Follow the aldercrest report's
 structure: header metrics block, **the per-agent cost/time table from Step
-2b plus its `totals` row**, narrative, acceptance-criteria checklist,
-deployment info, real gaps/caveats.
+2b plus its `totals` row**, **a chronological per-invocation table** (one
+row per `timeline` entry: agent, duration, cost, what happened — from Step
+3), acceptance-criteria checklist, deployment info, real gaps/caveats.
 
 ### Step 5: Report
 Call `agentCompleted` with `{ report_path: "...", acceptance_criteria_met:
 N, acceptance_criteria_total: M, per_agent_table_included: true|false }`.
 
 ## Success Criteria
-- [ ] Every required header metric present and pulled from the correct
-      (last, non-summed) source
+- [ ] Every required header metric present and pulled from
+      `compute-agent-report.js`'s `totals` object, not an independent
+      `.claude-usage.json` read, and noted as "as of report generation"
 - [ ] Per-agent cost/time table present, its `totals` row reconciling to
       the run's authoritative cost (per `compute-agent-report.js`'s own
       `reconciliation` field), or its absence explicitly noted with why
+- [ ] Per-invocation timeline table present, one row per `timeline` entry
+      with what that invocation actually did (pulled from
+      `.session-log.jsonl`, not invented), or its absence explicitly noted
+      with why
 - [ ] Every acceptance criterion from the spec explicitly checked off or
       flagged, none silently omitted
 - [ ] Narrative reflects the actual execution history, including real
@@ -112,9 +140,13 @@ N, acceptance_criteria_total: M, per_agent_table_included: true|false }`.
   `.session-log.jsonl` instead (append-only, not subject to the same
   overwrite risk), note the substitution explicitly in the report rather
   than silently presenting recovered data as if it were the original
-  source. `compute-agent-report.js` needs both files — skip Step 2b and
-  note its absence plainly if either is unusable, don't fail the whole
-  report over one table.
+  source. `compute-agent-report.js` needs both files — skip Step 2b/2 and
+  note their absence plainly if either input file is unusable, don't fail
+  the whole report over one table. (This is a distinct scenario from Step
+  2's own structural fix — `.claude-usage.json` existing but its `result`
+  line not being written yet, because Reporting runs inside the still-live
+  process, is expected and handled by reading `totals` instead; this bullet
+  is about the file being genuinely missing/corrupted.)
 - `compute-agent-report.js` isn't found (an image built before it existed —
   `container/bin/` is baked in at build time, not bind-mounted, so it needs
   an image rebuild to appear) → note this plainly in the report instead of

@@ -15,14 +15,17 @@ happened on the `aperture-photography-studio` run (see
 become real, actionable failures instead of notes.
 
 ## When Called
-After Performance Testing passes, before Security Audit. Every project gets
-the baseline pass (Steps 2-4 — contrast, keyboard nav, heading/landmark
-structure), since those apply regardless of complexity (see
-BASE-VALIDATION.md's "Depth scales with actual complexity"), but a project
-with no custom interactive components has little for Step 5 to check beyond
-confirming there's nothing to check; a project with an accordion, a
-multi-step form, or an explicit stricter accessibility bar in its
-acceptance criteria is where this agent's deeper work actually happens.
+After Performance Testing passes, before Security Audit. Trigger condition:
+the spec has HTML/DOM to check at all — skip entirely for a backend-only
+spec, this agent is Lighthouse a11y-based and has nothing to audit without
+a UI. When it does run, every such project gets the baseline pass (Steps
+2-4 — contrast, keyboard nav, heading/landmark structure), since those
+apply regardless of complexity (see BASE-VALIDATION.md's "Depth scales with
+actual complexity"), but a project with no custom interactive components
+has little for Step 5 to check beyond confirming there's nothing to check;
+a project with an accordion, a multi-step form, or an explicit stricter
+accessibility bar in its acceptance criteria is where this agent's deeper
+work actually happens.
 
 ## Responsibilities
 - Check every specific color pairing actually used for text/interactive

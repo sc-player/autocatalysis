@@ -215,6 +215,29 @@ function buildReport() {
     }
   }
 
+  // Per-execution cost/time metrics, shared by both the aggregated `rows`
+  // below and the chronological `timeline` -- computed once per execution so
+  // the two outputs can't drift against each other.
+  function execMetrics(e, b) {
+    const turnShare = b.turns / totalTurns;
+    const outputTokensEst = authoritativeOutputTokens * turnShare;
+    const outputCostEst = (outputTokensEst * outputRate) / 1e6;
+    const ownSpanMs = e
+      ? Math.max(0, Math.max(0, e.completed_ms - e.started_ms) - (childSpanMs.get(e.id) || 0))
+      : 0;
+    return {
+      turns: b.turns,
+      duration_ms: ownSpanMs,
+      input_tokens: b.input_tokens,
+      output_tokens_est: outputTokensEst,
+      cache_read_tokens: b.cache_read_tokens,
+      cache_write_tokens: b.cache_write_tokens,
+      prompt_cost_usd: b.prompt_cost_usd,
+      output_cost_usd_est: outputCostEst,
+      cost_usd: b.prompt_cost_usd + outputCostEst,
+    };
+  }
+
   // Group by agent_slug (an agent retried/consulted more than once in this
   // run collapses into one row).
   const rows = new Map();
@@ -236,30 +259,47 @@ function buildReport() {
       });
     }
     const r = rows.get(agentSlug);
-    const turnShare = b.turns / totalTurns;
-    const outputTokensEst = authoritativeOutputTokens * turnShare;
-    const outputCostEst = (outputTokensEst * outputRate) / 1e6;
+    const m = execMetrics(e, b);
 
     r.executions += e ? 1 : 0;
-    r.turns += b.turns;
+    r.turns += m.turns;
     if (e) {
-      const ownSpanMs = Math.max(0, e.completed_ms - e.started_ms) - (childSpanMs.get(e.id) || 0);
-      r.duration_ms += Math.max(0, ownSpanMs);
+      r.duration_ms += m.duration_ms;
       r.statuses.push(e.status);
     }
-    r.input_tokens += b.input_tokens;
-    r.output_tokens_est += outputTokensEst;
-    r.cache_read_tokens += b.cache_read_tokens;
-    r.cache_write_tokens += b.cache_write_tokens;
-    r.prompt_cost_usd += b.prompt_cost_usd;
-    r.output_cost_usd_est += outputCostEst;
-    r.cost_usd += b.prompt_cost_usd + outputCostEst;
+    r.input_tokens += m.input_tokens;
+    r.output_tokens_est += m.output_tokens_est;
+    r.cache_read_tokens += m.cache_read_tokens;
+    r.cache_write_tokens += m.cache_write_tokens;
+    r.prompt_cost_usd += m.prompt_cost_usd;
+    r.output_cost_usd_est += m.output_cost_usd_est;
+    r.cost_usd += m.cost_usd;
   }
 
+  // One entry per *execution* (not collapsed by agent_slug the way `rows`
+  // is above -- an agent retried/consulted more than once in this run gets
+  // one timeline row each time), sorted chronologically. Reuses the same
+  // per-execution metrics computed for `rows`, adds no new attribution
+  // logic of its own.
+  const timeline = [];
   for (const e of executions) {
     const b = buckets.get(e.id) || { input_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, prompt_cost_usd: 0, turns: 0 };
+    const m = execMetrics(e, b);
     addRow(e.agent_slug, e, b);
+    timeline.push({
+      execution_id: e.id,
+      agent_slug: e.agent_slug,
+      called_by_execution_id: e.called_by_execution_id ?? null,
+      status: e.status,
+      started_at: e.started_at,
+      completed_at: e.completed_at ?? null,
+      turns: m.turns,
+      duration_ms: m.duration_ms,
+      cost_usd: m.cost_usd,
+    });
   }
+  timeline.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+
   const coord = buckets.get(COORD_KEY);
   if (coord && coord.turns > 0) {
     addRow("project-manager (coordination)", null, coord);
@@ -280,6 +320,7 @@ function buildReport() {
 
   return {
     rows: rowList,
+    timeline,
     totals,
     reconciliation: (() => {
       const diff = authoritativeCost != null ? computedTotalCost - authoritativeCost : null;

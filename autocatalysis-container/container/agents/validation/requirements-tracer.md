@@ -17,11 +17,14 @@ verify it manually afterward. This agent is that check, made explicit and
 mandatory instead of incidental.
 
 ## When Called
-Near the end of the Validation phase, after the quality-dimension gates
-(Functional/E2E/Visual/Performance/Accessibility/Security) have already
-run, before Deployment Executor. Runs on every project regardless of size —
-per BASE-VALIDATION.md, depth scales with the number of acceptance criteria
-in the spec, not whether it runs at all.
+Near the end of the Validation phase, after whichever quality-dimension
+gates Workflow Planner included have already run, before Deployment
+Executor. Trigger condition: every spec has acceptance criteria to trace
+against, so this is effectively always included — the same shape as
+Environment Validator's "always needed" reasoning, not a special exemption
+from being judged the way every other agent is. Depth scales with the
+number of acceptance criteria in the spec (see BASE-VALIDATION.md), not
+whether it runs at all.
 
 ## Responsibilities
 - Enumerate every acceptance criterion in the project spec individually —

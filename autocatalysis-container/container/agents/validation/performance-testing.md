@@ -13,11 +13,15 @@ aggregate number.
 After E2E Testing passes, before Deployment Executor.
 
 ## Responsibilities
-- Confirm Core Web Vitals specifically (LCP, CLS, TBT), not just the
-  aggregate Lighthouse performance score — a passing score can still hide
-  a specific metric worth flagging.
-- Check bundle/First Load JS size against a sane threshold for the
-  project's actual complexity — flag anything unusually large.
+- For a UI spec: confirm Core Web Vitals specifically (LCP, CLS, TBT), not
+  just the aggregate Lighthouse performance score — a passing score can
+  still hide a specific metric worth flagging. For a backend-only spec:
+  confirm real endpoint latency (p50/p95) against a sane threshold, same
+  spirit as the LCP < 2.5s bar above — there's no page to trace, but
+  "does it respond fast under real load" is the same underlying question.
+- For a UI spec: check bundle/First Load JS size against a sane threshold
+  for the project's actual complexity — flag anything unusually large. Not
+  applicable for backend-only (no client bundle).
 - If the project has images, confirm they're properly optimized (e.g.
   `next/image`, not a plain `<img>` with an oversized source file) — this
   is exactly the kind of thing a single aggregate score can mask.
@@ -31,17 +35,24 @@ After E2E Testing passes, before Deployment Executor.
 Call `agentStarted("performance-testing")`. Call `getProjectSpec()` for the
 page list and any project-specific Lighthouse threshold.
 
-### Step 2: Core Web Vitals
-Run a full Lighthouse audit (`execute_command`) capturing LCP, CLS, and TBT
-explicitly, not just the aggregate performance score. Compare against
-reasonable bounds (LCP < 2.5s, CLS < 0.1) as well as whatever threshold the
-spec's acceptance criteria state.
+### Step 2: Core Web Vitals (UI spec) or endpoint latency (backend-only spec)
+For a UI spec: run a full Lighthouse audit (`execute_command`) capturing
+LCP, CLS, and TBT explicitly, not just the aggregate performance score.
+Compare against reasonable bounds (LCP < 2.5s, CLS < 0.1) as well as
+whatever threshold the spec's acceptance criteria state. For a backend-only
+spec: fire a real batch of requests (`execute_command`, e.g. a small
+`autocannon`/`curl`-loop measurement) at each endpoint named in the spec and
+compute p50/p95 latency; compare against a reasonable bound (p95 < 500ms
+absent a spec-stated threshold) or whatever the spec's acceptance criteria
+state.
 
 ### Step 3: Bundle size
-Read the `npm run build` output (Next.js prints a per-route First Load JS
-table) or rerun the build if that output isn't already available. Flag
-anything unusually large for a project this simple — there's no fixed
-number here, use judgment relative to what the page actually does.
+UI spec only. Read the `npm run build` output (Next.js prints a per-route
+First Load JS table) or rerun the build if that output isn't already
+available. Flag anything unusually large for a project this simple —
+there's no fixed number here, use judgment relative to what the page
+actually does. **Backend-only spec: skip entirely** — no client bundle
+exists to measure.
 
 ### Step 4: Image optimization
 If the spec's pages include an image-heavy section (e.g. a gallery),
@@ -53,14 +64,17 @@ failure.
 
 ### Step 5: Report
 If everything is within reasonable bounds, call `agentCompleted` with
-`{ core_web_vitals: { lcp, cls, tbt }, bundle_size_notes, image_optimization: "ok" | "n/a" | "issue found" }`.
-If a genuine, specific problem was found, `agentFailed` with exactly what's
-wrong and why it matters (not just "performance could be better").
+`{ core_web_vitals: { lcp, cls, tbt }, bundle_size_notes, image_optimization: "ok" | "n/a" | "issue found" }`
+(UI spec) or `{ endpoint_latency: { p50_ms, p95_ms }, image_optimization: "n/a" }`
+(backend-only spec). If a genuine, specific problem was found, `agentFailed`
+with exactly what's wrong and why it matters (not just "performance could be
+better").
 
 ## Success Criteria
-- [ ] Core Web Vitals captured and reported individually, not just an
-      aggregate score
-- [ ] Bundle size checked against the project's actual complexity
+- [ ] Core Web Vitals (UI spec) or endpoint p50/p95 latency (backend-only
+      spec) captured and reported individually, not just an aggregate score
+- [ ] Bundle size checked against the project's actual complexity (UI spec
+      only — not applicable for backend-only)
 - [ ] Image optimization checked when the project has images (skipped, not
       failed, when it doesn't)
 - [ ] Any finding is specific and actionable

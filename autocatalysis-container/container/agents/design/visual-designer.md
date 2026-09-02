@@ -6,7 +6,11 @@ See BASE-AGENT.md and BASE-DESIGN.md for common instructions and MCP tool usage.
 Define the design system (colors, typography, spacing, component inventory) that every later agent builds against.
 
 ## When Called
-After Environment Validator succeeds, before any tests or components are written.
+After Environment Validator succeeds, before any tests or components are
+written. Trigger condition: the spec describes at least one user-facing
+page — a design system (tokens, component inventory) has nothing to attach
+to for a backend-only spec (no pages, API-routes-only). Skip when the spec
+is backend-only.
 
 ## Responsibilities
 - Translate the project spec's design preferences (or reasonable defaults if

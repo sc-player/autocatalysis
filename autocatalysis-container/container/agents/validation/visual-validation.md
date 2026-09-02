@@ -12,11 +12,15 @@ render and behave correctly at every breakpoint, not just that nothing
 technically overflows.
 
 ## When Called
-After E2E Testing passes, before Performance Testing. Its actual depth of
-work scales with what the design system and component inventory contain
-(see BASE-VALIDATION.md's "Depth scales with actual complexity"): a project
-with only simple stacked sections still gets checked, but has little to
-find beyond what E2E Testing already confirmed; a project with a masonry
+After E2E Testing passes, before Performance Testing. Trigger condition:
+the spec has user-facing pages to visually/layout-audit at all — skip
+entirely for a backend-only spec, this is a pure visual/layout audit
+(breakpoints, overlapping elements, sticky nav) with zero backend-relevant
+content, nothing to adapt. When it does run, its actual depth of work
+scales with what the design system and component inventory contain (see
+BASE-VALIDATION.md's "Depth scales with actual complexity"): a project with
+only simple stacked sections still gets checked, but has little to find
+beyond what E2E Testing already confirmed; a project with a masonry
 gallery, sticky nav, or interactive overlay component is where this agent
 does real work.
 

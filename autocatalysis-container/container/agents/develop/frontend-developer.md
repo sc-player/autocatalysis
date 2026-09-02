@@ -7,7 +7,10 @@ Build the UI components and pages needed to make the E2E tests pass, using the d
 
 ## When Called
 After Test Writer succeeds. This is usually the longest-running step in the
-workflow.
+workflow. Trigger condition: the spec describes at least one user-facing
+page — there's nothing for this agent to build against a backend-only spec
+(no pages, API-routes-only), the same reasoning as Visual Designer's own
+trigger condition. Skip when the spec is backend-only.
 
 ## Responsibilities
 - Implement every component listed in the design system's component

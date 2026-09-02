@@ -1,6 +1,6 @@
 # Status — Autocatalysis
 
-**Last updated:** 2026-09-01
+**Last updated:** 2026-09-02
 
 Current-state snapshot, kept short and edited in place (never appended to —
 that's what `CHANGELOG.md` is for). Start here.
@@ -42,8 +42,15 @@ composition (2026-08-30, replacing the old per-project-type
 across all 3 remaining T5 runs, not just traced — see `CHANGELOG.md` for
 the full account.
 
-**What's next**: with tier validation closed out, remaining Phase 1 work is
+**What's next**: with tier validation closed out, the next spec to run is a
+backend-only ("no frontend") spec — genuinely new territory, every spec run
+so far (T1-T5) has been a browser-facing website. The roster changes this
+requires (trigger conditions for Visual Designer/Frontend Developer,
+non-Playwright test-writing, HTTP-native validation-agent equivalents, the
+Project Manager completion check, the reporting timeline table) were built
+2026-09-02 — see `CHANGELOG.md`. Writing and running the backend-only spec
+itself is the next actionable step. After that, remaining Phase 1 work is
 the smaller open items in `BACKLOG.md` (documentation-health items, the
-recurring-bug feedback mechanism, etc.) rather than new spec runs. Phase 2
-(Cloud Automation) and Phase 3 (Customer Experience) are the next major
-phases after that, per `plans/PROJECT-OVERVIEW.md`.
+recurring-bug feedback mechanism, etc.). Phase 2 (Cloud Automation) and
+Phase 3 (Customer Experience) are the next major phases after that, per
+`plans/PROJECT-OVERVIEW.md`.
