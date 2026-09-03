@@ -127,6 +127,39 @@ This applies going forward; past runs' `REPORT.md` files (which predate
 `.claude-usage.json`) aren't being retroactively backfilled with cost data
 that was never captured.
 
+## Customer-supplied images (`requirements.customer_assets`)
+
+**A spec field, not a testing-only convention** — a real customer spec can
+use this exactly the same way a test spec does; nothing here is
+test-mode-only (same principle as the input verification page above, minus
+the "testing only" caveat).
+
+`image-curator.md` (2026-09-03) sources customer-supplied photography
+before falling back to Pexels stock, via
+`requirements.customer_assets: [{ path, applies_to, description }]`.
+`path` is workspace-relative (e.g. `customer-assets/hero.jpg`) and must
+already exist in `/workspace` by the time Image Curator runs — Phase 1's
+whole-directory bind mount (`docker-compose.yml`'s `./workspace:/workspace`)
+already provides this for free, no new mount config needed.
+
+**To exercise this in a test run:** put the actual image file(s) under a
+`{spec-name}-customer-assets/` folder next to the spec JSON (e.g.
+`specs/tier-2-multi-page-marketing-site/marrow-and-vine-bistro-customer-assets/`
+sits alongside `marrow-and-vine-bistro.json` — specs are flat files per
+tier folder, not one directory per spec, so the assets folder is a named
+sibling, not a subfolder), then — same manual step as copying the spec
+itself into `workspace/.spec.json` (see `run-single-agent.sh`/
+`run-full-workflow.sh`'s own header comments) — also copy that folder's
+contents into `workspace/customer-assets/` before starting the run.
+Reference the copied path (`customer-assets/...`, not the `specs/` source
+path) in the spec's own `customer_assets` entries, since that's the path
+Image Curator will actually read at runtime.
+
+This is deliberately Phase 1's stand-in for Phase 2's real upload path —
+see `implementation-status/BACKLOG.md`'s resolved "Spec canonicalization"
+entry for why a bind-mounted file and a future S3/Blob-materialized one are
+the same shape from the agent's own perspective, just seeded differently.
+
 ## Testing Dev Advisors: two separate concerns, not one
 
 Dev Advisors (`/agents/advisors/`) are consulted organically, at another
