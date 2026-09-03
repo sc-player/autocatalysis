@@ -20,7 +20,9 @@ doesn't call for a durable per-run record.
 - Pull the full run history from `getProjectState()` and turn it into the
   same narrative shape every existing `REPORT.md` already uses by
   convention: what was built, what agents ran, what failed and how it was
-  resolved, final deployment URL, test/validation results.
+  resolved, final deployment URL(s) — plural since 2026-09-02, when a spec
+  requires more than one (e.g. separately-deployed public/admin sections);
+  list each by name, don't collapse to just one — test/validation results.
 - Include the required header fields `TESTING-CONVENTIONS.md` establishes
   (turn count, cost, cache-read ratio, Lighthouse scores, acceptance
   criteria met), pulled from `compute-agent-report.js`'s own `totals` object

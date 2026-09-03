@@ -21,26 +21,39 @@ Tracer) when Workflow Planner included them. `deployment-validator` follows.
 ## Responsibilities
 - Deploy to the platform Deployment Planner chose (`getPreviousAgentOutput("deployment-planner")`)
   — don't re-decide this, execute the plan.
-- Deploy to a Vercel project scoped to *this* spec, not whatever project the
-  container's working directory happens to default to. Without an explicit
-  `vercel link`, non-interactive `vercel deploy` names the project after the
-  current directory — always `/workspace` in this bind-mounted setup — so
-  every run silently reused the same shared "workspace" project until this
-  was fixed (2026-08-23, see `implementation-status/CHANGELOG.md`). Link explicitly
-  (Step 2) before deploying.
+- **Deploy every entry in Deployment Planner's `deployments` array, not
+  just one** (added 2026-09-02 for multi-deployment specs — see that
+  agent's Step 4c). Every spec has at least one entry (`[{ name: "app",
+  env_overrides: {} }]` by default), so this is the same single-deploy
+  behavior as before whenever a spec doesn't need more — the loop is new
+  machinery, not a new default outcome.
+- Deploy to a Vercel project scoped to *this* spec (and this target, when
+  there's more than one), not whatever project the container's working
+  directory happens to default to. Without an explicit `vercel link`,
+  non-interactive `vercel deploy` names the project after the current
+  directory — always `/workspace` in this bind-mounted setup — so every run
+  silently reused the same shared "workspace" project until this was fixed
+  (2026-08-23, see `implementation-status/CHANGELOG.md`). Link explicitly
+  (Step 2) before deploying, and **fully finish one target's link → push →
+  deploy sequence before starting the next** — `vercel link`'s own state
+  file is overwritten per call, not accumulated, so interleaving targets
+  would deploy the wrong build to the wrong project.
 - Push every credential/config value an earlier agent set via `set_env_var`
   (a provisioned database branch's `DATABASE_URL`, a generated
   `NEXTAUTH_SECRET`) into the real Vercel project as production environment
-  variables (Step 3), *before* deploying. `set_env_var` is session-scoped —
-  it lives only in this container's MCP server process — so without this
-  step, the deployed app has none of it and breaks the same way local
-  testing briefly did before the value was set (2026-08-24, see
-  `implementation-status/CHANGELOG.md`).
-- Capture and hand off the deployment URL Vercel returns. Do not treat a
-  redirect or non-200 from that raw URL as a failure or a reason to retry
-  the deploy — that determination, and any real verification, belongs to
-  `deployment-validator`, which checks the actual production alias and
-  Vercel's own deployment status, not this raw URL.
+  variables (Step 3), *before* deploying — the same shared values for every
+  target, since it's still one build. *Plus* that target's own
+  `env_overrides` from Deployment Planner's plan (e.g.
+  `DEPLOYMENT_MODE: "admin"`), which differ per target by design.
+  `set_env_var` is session-scoped — it lives only in this container's MCP
+  server process — so without this step, the deployed app has none of it
+  and breaks the same way local testing briefly did before the value was
+  set (2026-08-24, see `implementation-status/CHANGELOG.md`).
+- Capture and hand off the deployment URL Vercel returns, per target. Do
+  not treat a redirect or non-200 from that raw URL as a failure or a
+  reason to retry the deploy — that determination, and any real
+  verification, belongs to `deployment-validator`, which checks the actual
+  production alias and Vercel's own deployment status, not this raw URL.
 - Report clearly what was deployed — this hands off the primary input
   `deployment-validator` needs.
 
@@ -49,39 +62,63 @@ Tracer) when Workflow Planner included them. `deployment-validator` follows.
 ### Step 1: Start
 Call `agentStarted("deployment-executor")`. Call `getProjectSpec()` for
 `project_id`. Call `getPreviousAgentOutput("deployment-planner")` for the
-platform decision. Confirm `VERCEL_TOKEN` is set (`execute_command("test -n \"$VERCEL_TOKEN\" && echo present")`)
+platform decision and `deployments` array. Confirm `VERCEL_TOKEN` is set (`execute_command("test -n \"$VERCEL_TOKEN\" && echo present")`)
 — if it's missing, this is an expected/known gap for local testing without
 deployment credentials, not a bug: log it and escalate with a clear
 "missing credential" reason rather than failing silently.
 
-### Step 2: Link to this project's own Vercel project
-Follow `skills/vercel-project-linking.md` with `project_id` from
-`getProjectSpec()`. Do this before Step 3, every time, even on a rerun.
+### Steps 2-4: For each entry in `deployments`, in order
+Repeat the following for every `{ name, env_overrides }` entry — fully
+finishing one before starting the next (see Responsibilities on why
+interleaving is unsafe). For the common single-entry case
+(`[{ name: "app", env_overrides: {} }]`), this is exactly one pass, same
+as before this loop existed.
 
-### Step 3: Push session-scoped env vars to the real Vercel project
-Follow `skills/vercel-env-var-push.md` with `excluded_vars=["NEXTAUTH_URL"]`.
+**Step 2: Link to this target's own Vercel project.** Follow
+`skills/vercel-project-linking.md` with `project_id` from `getProjectSpec()`
+and `project_name_suffix=name` — omit the suffix (or pass `null`) when
+`name` is `"app"` (the single-target default), so the Vercel project name
+is bare `<project_id>`, unchanged from every prior run. Do this before
+Step 3, every time, even on a rerun.
 
-### Step 4: Deploy
+**Step 3: Push env vars to this target's Vercel project.** Follow
+`skills/vercel-env-var-push.md` with `excluded_vars=["NEXTAUTH_URL"]` and
+`additional_vars=env_overrides` (empty object for the single-target
+default — a correct no-op, same as before this parameter existed).
+
+**Step 4: Deploy this target.**
 `execute_command("vercel deploy --prod --token $VERCEL_TOKEN --yes")` (adjust
 flags per the actual project's build output — a static export vs. a Next.js
 app may need different flags). Capture the returned URL exactly as Vercel
-reports it.
+reports it, keyed by `name`.
 
 ### Step 5: Write and report
-`write_file(".deployment-url.txt", deployment_url)`. Call `agentCompleted`
-with `{ deployment_url }`. Do not curl it, do not retry the deploy based on
-what that curl returns — see Responsibilities.
+`write_file(".deployment-url.txt", <the single URL, or a newline-separated
+"name: url" list when there's more than one target>)`. Call
+`agentCompleted` with `{ deployments: [{ name, deployment_url }, ...] }` —
+always this shape, even for a single target (a 1-element array), so
+`deployment-validator` and `reporting` have one consistent shape to read
+regardless of how many targets this spec had. Do not curl any of the URLs,
+do not retry any deploy based on what a curl would return — see
+Responsibilities.
 
 ## Success Criteria
-- [ ] Linked to a Vercel project named after this spec's `project_id`, not
-      the shared directory-name default
-- [ ] Every `set_env_var` name from this session (except `NEXTAUTH_URL`) is
-      a real Vercel production environment variable before the deploy
-      command runs, not just a session-local value
-- [ ] Deploy command succeeds, on the platform Deployment Planner chose
-- [ ] `.deployment-url.txt` written with the URL Vercel returned
-- [ ] Exactly one deploy attempt per genuine need — no self-triggered
-      redeploy based on this agent's own reading of the URL
+- [ ] Every entry in Deployment Planner's `deployments` array was deployed
+      — none silently skipped
+- [ ] Each target linked to its own Vercel project (`<project_id>` for the
+      single-target default, `<project_id>-<name>` for each additional
+      target), not the shared directory-name default and not one target
+      accidentally overwriting another's link state
+- [ ] Every `set_env_var` name from this session (except `NEXTAUTH_URL`),
+      plus that target's own `env_overrides`, is a real Vercel production
+      environment variable before that target's deploy command runs, not
+      just a session-local value
+- [ ] Deploy command succeeds for every target, on the platform Deployment
+      Planner chose
+- [ ] `agentCompleted`'s `deployments` array has exactly one entry per
+      target, each with the URL Vercel actually returned
+- [ ] Exactly one deploy attempt per target per genuine need — no
+      self-triggered redeploy based on this agent's own reading of a URL
 
 ## Error Handling
 - Missing `VERCEL_TOKEN` → `requestEscalation` immediately with a clear

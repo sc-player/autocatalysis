@@ -12,6 +12,12 @@ container setup — so every run would silently reuse the same shared
 
 ## Parameters
 - `project_id` — this run's project id (from `getProjectSpec()`), used as the Vercel project name.
+- `project_name_suffix` — optional (added 2026-09-02 for multi-deployment
+  specs — see Deployment Planner's Step 4c). When a spec deploys more than
+  one target (e.g. `public`/`admin`), pass that target's `name` here so
+  each gets its own isolated Vercel project — `<project_id>-<suffix>`
+  instead of bare `<project_id>`. Omit for a single-target spec; the
+  project name is unchanged from before this parameter existed.
 
 ## Preconditions
 `VERCEL_TOKEN` set in the environment. If missing, this skill doesn't
@@ -20,11 +26,18 @@ testing without deployment credentials (escalate with a clear "missing
 credential" reason), not attempt to link anyway.
 
 ## Procedure
-`execute_command("vercel link --project <project_id> --yes --token $VERCEL_TOKEN")`.
-Auto-creates the project on first run for this spec, links to it on every
-rerun after — either way, isolates this deploy from every other spec's
-deployments instead of falling back to the shared directory-name default.
-Do this before any deploy or env-var push, every time, even on a rerun.
+Build the project name: `<project_id>` alone, or `<project_id>-<project_name_suffix>`
+when that parameter is given. Then:
+`execute_command("vercel link --project <project_name> --yes --token $VERCEL_TOKEN")`.
+Auto-creates the project on first run for this spec (and this target, if
+multi-target), links to it on every rerun after — either way, isolates
+this deploy from every other spec's (and every other target's) deployments
+instead of falling back to the shared directory-name default. Do this
+before any deploy or env-var push, every time, even on a rerun — and every
+time this skill runs for a *different* target in the same multi-deployment
+run, since `vercel link`'s state (`.vercel/project.json`) is overwritten by
+each call, not accumulated; the caller must finish one target's full
+link→push→deploy sequence before starting the next.
 
 ## Output
 The workspace's `.vercel/project.json` now points at this spec's own

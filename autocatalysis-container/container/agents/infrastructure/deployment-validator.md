@@ -23,31 +23,43 @@ After Deployment Executor. Last step before Reporting.
 
 ## Responsibilities
 Dispatch to the skill matching whatever platform Deployment Planner chose,
-and report its result. Only `vercel-deployment-status-check` exists so far
-(every deployment has been to Vercel) — a future non-Vercel platform would
-need its own parallel skill, at which point this step picks between them
-based on `getPreviousAgentOutput("deployment-planner")`'s `platform` field
-instead of assuming Vercel.
+once per deployment target, and report each result. Only
+`vercel-deployment-status-check` exists so far (every deployment has been
+to Vercel) — a future non-Vercel platform would need its own parallel
+skill, at which point this step picks between them based on
+`getPreviousAgentOutput("deployment-planner")`'s `platform` field instead
+of assuming Vercel.
 
 ## Process
 
 ### Step 1: Start
 Call `agentStarted("deployment-validator")`. Call
-`getPreviousAgentOutput("deployment-executor")` for the deployment URL, and
+`getPreviousAgentOutput("deployment-executor")` for its `deployments`
+array (one entry for the common single-target case), and
 `getPreviousAgentOutput("deployment-planner")` for the chosen platform.
 
-### Step 2: Verify
-Follow `skills/vercel-deployment-status-check.md` (the only platform this
-project has ever deployed to) with `deployment_url` from Step 1 and
-`key_pages` from the spec's central pages (e.g. the homepage and one
-other).
+### Step 2: Verify each target
+For each `{ name, deployment_url }` in `deployments`, follow
+`skills/vercel-deployment-status-check.md` (the only platform this project
+has ever deployed to) with that `deployment_url` and `key_pages` from the
+spec's central pages relevant to *that* target — for a split public/admin
+deployment, the public target's key pages shouldn't include admin-only
+routes and vice versa (checking an admin page against the public
+deployment would correctly fail, since it's supposed to 404 there per the
+`DEPLOYMENT_MODE` guard — don't mistake that for a real finding). One
+target's failure doesn't skip the others — verify every target
+independently before reporting.
 
 ### Step 3: Report
-Call `agentCompleted` or `agentFailed` with exactly what the skill's own
-Step 4 (Verdict) produced — don't soften or re-summarize a specific
-finding into something vaguer.
+Call `agentCompleted` with `{ deployments: [{ name, verdict }, ...] }`,
+each `verdict` exactly what that target's skill run produced — don't
+soften or re-summarize a specific finding into something vaguer. If any
+target's verdict is a failure, call `agentFailed` for the whole step
+(citing which target(s) failed) rather than reporting a partial success.
 
 ## Success Criteria
+- [ ] Every entry in `deployment-executor`'s `deployments` array was
+      independently verified — none silently skipped
 - [ ] The platform-matching skill was actually followed, not improvised
       around
 - [ ] Vercel's own deployment status checked directly, not inferred from

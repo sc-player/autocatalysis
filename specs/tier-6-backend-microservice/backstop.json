@@ -1,0 +1,96 @@
+{
+  "project_id": "test-backend-microservice-backstop",
+  "project_type": "backend-microservice",
+  "requirements": {
+    "description": "Backstop: a backend-only support-ticketing and SLA-escalation microservice shared by one internal support team across several client organizations. No user-facing pages or UI of any kind — this is a pure JSON API. Three genuinely different callers use it, each with its own trust level: (1) each client organization's own systems create/inspect tickets via a static service API key, the same service-to-service trust model as this project's first T6 spec; (2) the support team's own staff (Agents) log in with a real email+password credential to work tickets, assign them, post internal notes, and manage escalation-webhook subscriptions; (3) a ticket's original requester — who has no account and never logs in — gets a single opaque access token back when their ticket is created, and can use only that token afterward to check status or add a follow-up comment on that one ticket. Backstop's job beyond basic CRUD is to actually enforce SLA response/resolution budgets per ticket priority, detect when a ticket breaches its budget, and reliably deliver a signed webhook to every organization's subscribed endpoints when that happens, retrying real delivery failures instead of dropping them. Every primary key, and every cross-resource reference, is a GUID, matching this project's established backend-microservice convention. Deliberately unlike this project's first T6 spec: `data_contracts.resources` pins the real shape of every persisted entity (what callers ultimately need to match), and `required_capabilities` below describes in prose what must be reachable and how it behaves — but nothing here says what URL path, HTTP method, or route grouping any of it lives at. Whether Comments live under a nested path off Tickets or their own top-level collection, whether webhook delivery history nests under its subscription or gets its own top-level collection, and where Agent authentication itself lives in the route surface, are genuine route-organization decisions this build has to make and apply consistently.",
+    "sla_policy": {
+      "notes": "Per-priority time budgets, measured from a ticket's createdAt. Must be discoverable via some endpoint at build time (the same way the first T6 spec's shipping-method stage sequences were retrievable rather than hardcoded client-side) — which endpoint, and its exact path, is not pinned here.",
+      "priorities": [
+        { "priority": "low", "firstResponseBudgetHours": 24, "resolutionBudgetHours": 120 },
+        { "priority": "medium", "firstResponseBudgetHours": 8, "resolutionBudgetHours": 48 },
+        { "priority": "high", "firstResponseBudgetHours": 2, "resolutionBudgetHours": 24 },
+        { "priority": "urgent", "firstResponseBudgetHours": 0.5, "resolutionBudgetHours": 8 }
+      ]
+    },
+    "webhook_delivery_policy": {
+      "retry_schedule": "3 total attempts per event per subscription: attempt 1 immediately, attempt 2 after 1 minute if attempt 1 didn't succeed, attempt 3 after 5 minutes if attempt 2 didn't succeed. After attempt 3 fails, the event is marked exhausted for that subscription and not retried again.",
+      "success_definition": "the target URL responds 2xx within a reasonable timeout; anything else (non-2xx, timeout, connection error) counts as that attempt failing.",
+      "signing": "each delivery includes an HMAC-SHA256 signature computed over the raw JSON payload using that subscription's own secret, sent in a documented request header, so a receiver can verify the delivery genuinely came from Backstop and wasn't tampered with.",
+      "dedup": "the same event (one specific ticket crossing one specific SLA threshold) must never start a second independent delivery sequence to the same subscription if one already exists for it — breach detection may run repeatedly (e.g. on a schedule) and must not re-trigger delivery for a breach it already recorded."
+    },
+    "data_contracts": {
+      "auth": {
+        "service_key": {
+          "type": "static_api_key",
+          "header": "X-Api-Key",
+          "notes": "Required for organization-system-facing actions (creating tickets, listing/searching an organization's own tickets, etc.) — service-to-service trust, matches the first T6 spec's model exactly. Missing/wrong key -> 401 { \"error\": \"unauthorized\" }, no resource data in the body."
+        },
+        "agent_session": {
+          "type": "jwt_bearer",
+          "header": "Authorization: Bearer <token>",
+          "notes": "Obtained by an Agent authenticating with email + password, checked against a securely hashed credential (plaintext password is never stored). Returns a signed JWT that expires; the token's expiry is actually enforced, not just set and ignored. Every agent-only action (assigning a ticket, posting an internal comment, resolving/closing, managing that org's escalation-webhook subscriptions) requires a valid, unexpired token -> 401 if missing/invalid/expired. A login attempt with a wrong password and one for an email that doesn't exist at all must be indistinguishable from the response alone (same status, same generic error message) — an attacker probing the login endpoint must not be able to tell which emails are real Agent accounts."
+        },
+        "requester_access_token": {
+          "type": "per_ticket_opaque_token",
+          "notes": "Each Ticket gets its own GUID accessToken, generated at creation. Returned in the creation response and visible to authenticated Agents, but never included in any Agent-facing or org-facing list/search response body afterward (it's a secret capability, not a display field). The original requester uses it, without any API key or Agent session, to check that one ticket's status and add a follow-up comment on it — and only that one ticket: presenting a valid accessToken against a different ticket's id must fail (403 or 404, not that other ticket's data), and this token alone must never be sufficient for an Agent-only action (assigning, resolving, deleting, webhook management)."
+        }
+      },
+      "conventions": {
+        "id_format": "Every id field (primary key or cross-resource reference) is a GUID v4 string.",
+        "timestamps": "ISO 8601 UTC, e.g. \"2026-09-02T14:30:00Z\".",
+        "list_envelope": "Every list endpoint returns { \"data\": [...], \"page\": integer, \"pageSize\": integer, \"total\": integer } — never a bare array. `page` (default 1) and `pageSize` (default 20, max 100) are optional query params.",
+        "errors": "Every non-2xx response body is { \"error\": string, \"details\"?: object }. 400 = invalid input, 401 = missing/bad/expired credential, 403 = a valid credential that's the wrong scope for this action (e.g. a requester accessToken used against a different ticket, or against an Agent-only action), 404 = resource doesn't exist, 409 = valid request that conflicts with current state (e.g. resolving an already-closed ticket)."
+      },
+      "resources": {
+        "Organization": { "id": "guid", "name": "string", "slug": "string, unique", "active": "boolean", "createdAt": "datetime" },
+        "Agent": { "id": "guid", "email": "string, unique", "passwordHash": "string, never present in any API response body", "displayName": "string", "role": "\"agent\" | \"lead\"", "active": "boolean", "createdAt": "datetime" },
+        "Ticket": { "id": "guid", "organizationId": "guid, FK to Organization", "subject": "string", "body": "string", "priority": "\"low\" | \"medium\" | \"high\" | \"urgent\"", "status": "\"open\" | \"in_progress\" | \"waiting_on_requester\" | \"resolved\" | \"closed\"", "assignedAgentId": "guid, FK to Agent, nullable", "requesterEmail": "string", "accessToken": "guid, see requester_access_token above — write-once visibility rule applies", "createdAt": "datetime", "firstRespondedAt": "datetime, nullable, set the first time any Agent posts a public comment on this ticket", "resolvedAt": "datetime, nullable", "closedAt": "datetime, nullable" },
+        "Comment": { "id": "guid", "ticketId": "guid, FK to Ticket", "authorType": "\"agent\" | \"requester\"", "authorAgentId": "guid, FK to Agent, set only when authorType is \"agent\"", "visibility": "\"public\" | \"internal\" — a requester-authored comment is always \"public\"; only an Agent-authored comment may be \"internal\"", "body": "string", "createdAt": "datetime" },
+        "EscalationWebhook": { "id": "guid", "organizationId": "guid, FK to Organization", "targetUrl": "string", "secret": "string, used for HMAC signing — write-only, never returned by any GET after creation", "eventTypes": "array, subset of [\"ticket.sla_breach\", \"ticket.resolved\", \"ticket.created\"]", "active": "boolean", "createdAt": "datetime" },
+        "WebhookDeliveryAttempt": { "id": "guid", "escalationWebhookId": "guid, FK to EscalationWebhook", "ticketId": "guid, FK to Ticket", "eventType": "string", "attemptNumber": "integer, 1-3 per webhook_delivery_policy.retry_schedule", "status": "\"pending\" | \"success\" | \"failed\" | \"exhausted\"", "responseCode": "integer, nullable", "requestedAt": "datetime", "deliveredAt": "datetime, nullable", "nextRetryAt": "datetime, nullable" }
+      },
+      "required_capabilities": [
+        "Agent login by email+password, returning a signed JWT per data_contracts.auth.agent_session, plus enough Agent identity (id, displayName, role) for the caller to know who's logged in without a second call.",
+        "Organization-system-facing (service-key) ticket creation: validates required fields, defaults status to \"open\", generates the accessToken, and returns the full created Ticket (data_contracts.resources.Ticket) — the one response that ever includes accessToken, since the requester has no other way to receive it.",
+        "Requester (access-token-only) status check on their own ticket: returns the Ticket shape minus accessToken, with only \"public\" Comments included.",
+        "Requester (access-token-only) follow-up comment on their own ticket: creates a Comment with authorType \"requester\" and visibility always \"public\" — rate-limited per token and/or per source to mitigate scraping/abuse of an endpoint reachable with no API key and no Agent session.",
+        "Agent-facing ticket list/search: filter by organization, status, priority, and assigned agent, a text match across subject+body, sortable by createdAt and by SLA time remaining, returned in the documented list envelope.",
+        "Agent-facing ticket detail: the Ticket plus every Comment (both visibilities), unlike the requester-facing view.",
+        "Agent-only ticket actions: assign to an agent, change status (setting resolvedAt/closedAt appropriately, rejecting a change on an already-\"closed\" ticket with 409), and post a comment as \"public\" or \"internal\" — a \"public\" Agent comment sets the ticket's firstRespondedAt the first time it happens.",
+        "Agent-only escalation-webhook subscription management per organization: create (never returning the stored secret back), list (secret never included), deactivate.",
+        "Agent-visible webhook delivery history: list past delivery attempts, filterable by subscription, ticket, and status.",
+        "SLA breach detection: for each open ticket, evaluate its priority's response/resolution budget (data_contracts.sla_policy) against real elapsed time since createdAt (and firstRespondedAt where relevant), and for a newly-detected breach, fire a \"ticket.sla_breach\" event to every active EscalationWebhook subscribed to it for that ticket's organization, following webhook_delivery_policy exactly (retry schedule, signing, dedup).",
+        "SLA priority budgets discoverable via some capability reachable with either a service key or an Agent session, so no caller needs to hardcode them — the same discoverability convention as the first T6 spec's shipping-method sequences.",
+        "Two reporting capabilities, Agent-accessible: per-agent performance (average first-response time, average resolution time, ticket count, over a date range) computed from real Ticket/Comment timestamps; and SLA compliance (% of tickets meeting budget, broken down by priority and by organization) computed from real data.",
+        "A spec-verification capability mirroring the convention used by every prior spec (UI-based or not): the complete spec JSON, reachable with no auth required."
+      ]
+    }
+  },
+  "acceptance_criteria": [
+    "Every primary key across all 6 tables (Organization, Agent, Ticket, Comment, EscalationWebhook, WebhookDeliveryAttempt) is a real GUID/UUID in the actual database schema, not an auto-increment integer",
+    "All 6 resources exist as real related tables matching the fields in data_contracts.resources, with the documented foreign keys actually enforced at the schema level where the relationship is required (Ticket.organizationId, Comment.ticketId, WebhookDeliveryAttempt.escalationWebhookId and .ticketId)",
+    "Agent.passwordHash is a real hash (e.g. bcrypt), never a plaintext or reversibly-encoded password, verified directly against the database — and a successful login returns a JWT that a later request can present as a Bearer token to reach at least one Agent-only action",
+    "An expired or tampered JWT is rejected with 401 on an Agent-only action, verified with a real expired/invalid token, not just an absent one",
+    "A login attempt with a wrong password and one for a nonexistent email return the same status code and the same generic error message — verified by comparing both responses directly, not just checking each independently returns 401",
+    "A Ticket's accessToken, presented against a different ticket's id, is rejected (403 or 404) rather than returning that other ticket's data — verified with two real tickets and a real cross-attempt, and the same token alone is rejected on at least one Agent-only action (e.g. assigning the ticket)",
+    "The requester-facing, access-token-only endpoint(s) (no API key, no Agent session) enforce a rate limit — verified by firing a burst of requests past the configured threshold from the same source and confirming at least one 429 response, while requests under the threshold all succeed normally",
+    "Ticket creation via the service API key validates required fields (400 on missing/empty), defaults status to \"open\", and generates a real accessToken returned in the creation response body",
+    "SLA priority budgets (data_contracts.sla_policy) are retrievable via some endpoint without a client needing to hardcode them, the same discoverability convention as the first T6 spec's shipping-method sequences",
+    "A requester-authored comment is always visibility \"public\"; an Agent may post either \"public\" or \"internal\"; a requester using their accessToken to view their ticket's comments never receives an \"internal\" comment in the response, while an authenticated Agent viewing the same ticket does",
+    "A ticket's firstRespondedAt is set the first time any Agent posts a public comment on it, and stays unset if only internal comments or only the requester's own comments have been posted so far",
+    "SLA breach detection correctly evaluates each open ticket's priority-specific response/resolution budget against real elapsed time since createdAt, and firing is verified for at least one ticket per priority level deliberately seeded past its budget",
+    "A detected SLA breach delivers a \"ticket.sla_breach\" webhook to every active EscalationWebhook subscribed to that event type for the ticket's organization, with an HMAC-SHA256 signature over the raw payload (computed with that subscription's own secret) present in a documented header — verified against a real receiving stub that recomputes and checks the signature",
+    "A failed delivery is retried per webhook_delivery_policy's exact schedule (attempt 2 at +1 minute, attempt 3 at +5 minutes if still failing), each attempt recorded as its own WebhookDeliveryAttempt row with the right attemptNumber and status, and the event is marked \"exhausted\" (not retried a 4th time) once all 3 attempts have failed",
+    "Running SLA breach detection twice in a row for the same already-detected breach never produces a second independent delivery sequence to the same subscription — verified by triggering detection twice and confirming exactly one WebhookDeliveryAttempt sequence exists for that ticket+subscription+eventType",
+    "The ticket search/list capability supports filtering by organization, status, priority, and assigned agent, a text match across subject+body, and sorting by both createdAt and SLA time remaining, returning the documented list envelope ({ data, page, pageSize, total }), never a bare array",
+    "The per-agent performance report and the SLA-compliance report both return real aggregates computed from actual Ticket/Comment/WebhookDeliveryAttempt data (not hardcoded or partially-stubbed), matching the fields described in required_capabilities",
+    "Every documented auth scheme independently rejects a missing/invalid credential with 401 and no resource data in the body — verified with a real unauthenticated/wrong-credential request against at least one endpoint reachable by each of the three schemes (service key, Agent session, requester access token)",
+    "The spec-verification endpoint is reachable with no auth required and returns the complete spec JSON exactly as provided, while every other endpoint still requires one of the three documented credentials",
+    "Every write action validates its input and returns 400 with a clear error message on invalid input (e.g. an unknown priority/status enum value, an empty required string) — never a 500 or a silent partial write",
+    "A lookup for a nonexistent id on any resource returns a proper 404 with the documented error shape, never a 200 with null/empty data or a 500",
+    "The build's actual route/URL structure applies one consistent, stated organizing rule (which related resources nest under a parent's routes vs. get their own top-level prefix) across the whole surface — not resource-by-resource improvisation — and that decision is documented (e.g. an architecture plan artifact), since this spec deliberately left it undecided rather than pinning it",
+    "The database is seeded on startup/migration with at least 3 Organizations, at least 6 Agents (at least one \"lead\"), and at least 30 Tickets spanning all 4 priorities and a realistic mix of statuses across all organizations — including at least 3 tickets already breaching their SLA budget (with real WebhookDeliveryAttempt rows already recorded for at least one of them, including at least one \"exhausted\" case) and at least 5 already \"resolved\" within budget — plus at least 2 EscalationWebhooks per organization with a mix of active/inactive, so every report, search, and breach-related endpoint returns real, non-trivial data immediately without a test needing to create it first",
+    "The full test suite runs against real HTTP requests hitting the running built app (no mocked handlers), and `npm run build` succeeds with zero pages/routes beyond the documented API surface"
+  ],
+  "customer_info": null
+}

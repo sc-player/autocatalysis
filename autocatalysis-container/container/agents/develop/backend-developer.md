@@ -61,9 +61,23 @@ a precondition for this commit.
 Follow `skills/nextauth-credentials-setup.md` with
 `agent_slug="backend-developer"` for the secret/URL setup, then build the
 middleware enforcing Architecture Designer's route-group boundary on top
-of it. Commit once that's written, before verifying it. Verify afterward
-(a real login attempt, a real rejected unauthenticated request); if that
-surfaces a fix, commit the fix on its own.
+of it. **If `getPreviousAgentOutput("deployment-planner")`'s `deployments`
+has more than one entry** (added 2026-09-02 — a spec that requires
+separately-deployed public/admin sections, not just a route-gated one),
+the same middleware also checks a `DEPLOYMENT_MODE` env var and 404s
+whichever route group this deployment isn't supposed to serve — e.g.
+`DEPLOYMENT_MODE=public` 404s everything under `(admin)`, `DEPLOYMENT_MODE=admin`
+404s everything under `(public)` outside the admin's own login page. This
+is a second, independent guard alongside the session check, not a
+replacement for it — the admin deployment still requires a valid session
+on top of `DEPLOYMENT_MODE=admin` being set; a leaked env var alone
+shouldn't be sufficient to reach admin functionality. For the ordinary
+single-deployment case (`deployments.length === 1`), skip this entirely —
+same middleware as every prior spec. Commit once that's written, before
+verifying it. Verify afterward (a real login attempt, a real rejected
+unauthenticated request, and — when multi-deployment — a real 404 for the
+wrong route group under each `DEPLOYMENT_MODE` value); if that surfaces a
+fix, commit the fix on its own.
 
 ### Step 4: Implement CRUD routes
 For each resource in Architecture Designer's plan: build its API routes

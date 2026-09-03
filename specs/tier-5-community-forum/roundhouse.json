@@ -1,0 +1,56 @@
+{
+  "project_id": "test-community-forum-roundhouse",
+  "project_type": "website",
+  "requirements": {
+    "description": "Roundhouse: a live-events and venue-discovery platform. One Next.js codebase, one database, one deployment: a public site anyone can browse and, once signed up, use to RSVP/favorite/review events, plus a login-gated admin section (same deployment, same session system) for managing the underlying catalog and moderating user content. Real end users self-service signup/login (bcrypt-hashed passwords) to RSVP for events, favorite them, and leave reviews; a single seeded admin account (role-gated, same User table, not a separate system) manages venues, events, registrations, and review moderation. Events have a hard RSVP capacity that must never be oversold, including under real concurrent requests for the last remaining slot.",
+    "pages": [
+      { "name": "Home", "path": "/", "sections": ["Nav", "Hero", "UpcomingEvents", "Footer"] },
+      { "name": "Sign Up", "path": "/signup", "sections": ["SignUpForm"] },
+      { "name": "Log In", "path": "/login", "sections": ["LoginForm"] },
+      { "name": "Browse Events", "path": "/events", "sections": ["Nav", "EventFilterBar", "EventList"] },
+      { "name": "Event Detail", "path": "/events/[id]", "sections": ["Nav", "EventHeader", "VenueSummary", "RsvpButton", "FavoriteButton", "ReviewList", "AddReviewForm"] },
+      { "name": "Browse Venues", "path": "/venues", "sections": ["Nav", "VenueList"] },
+      { "name": "Venue Detail", "path": "/venues/[id]", "sections": ["Nav", "VenueHeader", "VenueUpcomingEvents"] },
+      { "name": "My Account", "path": "/account", "sections": ["Nav", "MyRsvps", "MyFavorites", "MyReviews"] },
+      { "name": "Admin Login", "path": "/admin/login", "sections": ["AdminLoginForm"] },
+      { "name": "Admin Dashboard", "path": "/admin", "sections": ["AdminNav", "SummaryStats"] },
+      { "name": "Admin Venues", "path": "/admin/venues", "sections": ["AdminNav", "VenueTable"] },
+      { "name": "Admin Venue Edit", "path": "/admin/venues/[id]/edit", "sections": ["AdminNav", "VenueForm"] },
+      { "name": "Admin Venue New", "path": "/admin/venues/new", "sections": ["AdminNav", "VenueForm"] },
+      { "name": "Admin Events", "path": "/admin/events", "sections": ["AdminNav", "EventTable"] },
+      { "name": "Admin Event Edit", "path": "/admin/events/[id]/edit", "sections": ["AdminNav", "EventForm"] },
+      { "name": "Admin Event New", "path": "/admin/events/new", "sections": ["AdminNav", "EventForm"] },
+      { "name": "Admin Registrations", "path": "/admin/registrations", "sections": ["AdminNav", "RegistrationTable"] },
+      { "name": "Admin Reviews", "path": "/admin/reviews", "sections": ["AdminNav", "ReviewModerationTable"] },
+      { "name": "Admin Users", "path": "/admin/users", "sections": ["AdminNav", "UserTable"] },
+      { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+    ],
+    "design_preferences": {
+      "tone": "energetic but trustworthy -- ticketing-adjacent, should feel like a real place people plan their week around, not a generic template.",
+      "brand_colors": { "primary": "#1E2A4A", "accent": "#FF6B4A" }
+    }
+  },
+  "acceptance_criteria": [
+    "Six related tables exist: User (id, email unique, passwordHash, displayName, role \"user\"|\"admin\", createdAt), Venue (id, name, address, city, capacity, description, createdAt), Event (id, venueId FK, title, description, category, startsAt, endsAt, capacity, status \"draft\"|\"published\"|\"cancelled\", createdAt), Registration (id, eventId FK, userId FK, status \"confirmed\"|\"cancelled\", createdAt), Favorite (id, userId FK, eventId FK, createdAt, unique on userId+eventId), Review (id, userId FK, eventId FK, rating 1-5, body, hidden boolean default false, createdAt)",
+    "Admin section (/admin/*) is login-gated: an unauthenticated request to any /admin/* page redirects to /admin/login, and only a session with role 'admin' can access it -- a 'user'-role session attempting an /admin route is rejected",
+    "Sign Up is genuine self-service registration (email, password, display name) creating a User with role 'user' and a securely hashed password; a taken email shows a clear error with no account created",
+    "A single admin account (role 'admin') exists in the seed data with real, working credentials documented for the test suite -- self-service signup can never create an 'admin'-role account, only 'user'",
+    "Any visitor, signed in or not, can browse Home, Browse Events, Event Detail, Browse Venues, and Venue Detail -- only RSVPing, favoriting, and reviewing require an active 'user' session",
+    "RSVP capacity is real and enforced: Event.capacity is the hard maximum of 'confirmed' Registrations for that event; attempting to RSVP once the event is at capacity returns a clear error and creates no Registration row",
+    "CONCURRENCY (the same double-submit-protection discipline E2E Testing already applies to every mutating endpoint on every tier): two genuinely concurrent RSVP requests racing for the same last remaining capacity slot on one event must not both succeed -- exactly one Registration is created with status 'confirmed', the other request is rejected with a clear conflict error, verified by firing real concurrent requests, not sequential ones",
+    "A user can cancel their own Registration, freeing that capacity slot back up for another user to successfully RSVP into afterward",
+    "A signed-in user can favorite/unfavorite an event from Event Detail; My Account's MyFavorites lists every event they've favorited, newest first",
+    "A signed-in user can leave one review (1-5 rating plus body) per event they're registered for (past or present) -- reviewing an event they never registered for is rejected with a clear error; a review hidden by an admin (Review.hidden = true) no longer appears on that event's public Event Detail page but still appears in My Account's MyReviews for its own author",
+    "Admin Dashboard shows real summary stats (total venues, total events, total confirmed registrations, total pending/unhidden reviews) computed from actual data, not hardcoded",
+    "Admin can create/edit/delete Venues and Events (including setting an Event's capacity and status), and a Venue or Event with any existing Registration is soft-protected (deletion blocked with a clear error, or the record is soft-deleted) rather than silently orphaning Registration/Review/Favorite rows that reference it",
+    "Admin Registrations lets an admin view all registrations for a given event and cancel one on a user's behalf, freeing that capacity slot the same way a self-cancellation does",
+    "Admin Reviews lets an admin hide/unhide any review; Admin Users lets an admin view every user and deactivate one (a deactivated user can no longer log in, verified with a real login attempt after deactivation)",
+    "A user can edit or delete only their own Favorite/Review rows via any public-facing action -- verified directly against the API: a second real user account attempting to affect the first user's Registration, Favorite, or Review must be rejected, not merely hidden from that action in the UI",
+    "Browse Events supports filtering by category and city, and a text search across event title/description",
+    "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+    "Lighthouse performance and accessibility scores are both above 90 on the Home page and the Admin Dashboard page",
+    "A page at /spec-input renders the complete project spec JSON exactly as provided; it does not need to be linked from site navigation, just reachable by URL",
+    "The full test suite runs against real HTTP requests hitting the actual running build (no mocked handlers), and `npm run build` succeeds"
+  ],
+  "customer_info": null
+}

@@ -24,11 +24,32 @@ Frontend Developer silently assuming a default deep into the workflow.
   strategy too, same judgment-call-with-a-default pattern as platform and
   framework. This is a per-project decision this agent owns, not something
   hardcoded into any workflow file.
+- If (and only if) the spec explicitly requires separately-deployed
+  sections (e.g. a public site and an admin interface deployed
+  independently, not just route-gated within one deployment) — decide the
+  deployment targets too (see Step 4c), still one build, one platform/
+  framework/database/auth decision, just deployed more than once.
 - Make every decision explicit and recorded via `agentCompleted`, not left
   implicit for a later agent to assume on its own.
 - Don't over-plan: for a project this simple, the "plan" may genuinely just
   be "confirm the default is right and say why" — that's a complete,
   correct output, not a shortcut.
+- **Refine and relay Workflow Planner's watchlist, once the auth/database
+  decision above is actually made** (see Step 4b): sharpen its
+  `watchlist.skills` into concrete expected packages (Workflow Planner ran
+  before this agent's own stack decision existed, so it could only name
+  plausible domains from the spec's own content — e.g. "auth section looks
+  non-standard" becomes "auth deviates from NextAuth to a custom JWT +
+  bcrypt implementation" → the actual expected package names), and relay
+  its `watchlist.advisors` through unchanged. The relay matters as much as
+  the refinement: this agent's own output is already read by every
+  develop/design/security agent as an established part of their own
+  Process, while nothing except Project Manager ever calls
+  `getPreviousAgentOutput("workflow-planner")` directly — so the advisor
+  watchlist only actually reaches anyone if it rides along here. Still a
+  heads-up, not a requirement — the dependency-manifest gate and the
+  advisor-consideration moment in `BASE-AGENT.md`'s Universal Work Cycle
+  both still apply regardless of what this step did or didn't relay.
 
 ## Process
 
@@ -59,15 +80,18 @@ other agent in this project avoids.
 
 If the spec does need it:
 - **Database default: Postgres via a `DATABASE_URL` connection string.** The
-  underlying Neon *project* (or Vercel Postgres instance) is still
+  underlying Neon *account* (or Vercel Postgres account) is still
   human-provisioned ahead of time, same as any other credential in this
-  project (`PEXELS_TOKEN`, `VERCEL_TOKEN`, `MAILCHIMP_*`) — this agent never
-  creates a database account/project from nothing. What it *does* do, when
-  isolation credentials are available (Step 4a below): provision a fresh,
-  disposable **branch** of that already-existing project for this run, the
-  same bounded, reversible kind of action `deployment-executor` already
-  takes for Vercel (`vercel link --yes` auto-creating a project scoped to
-  this spec, rather than reusing a shared one).
+  project (`PEXELS_TOKEN`, `VERCEL_TOKEN`, `MAILCHIMP_*`) — this agent
+  never creates the account itself. What it *does* do, when isolation
+  credentials are available (Step 4a below, `NEON_API_KEY` only as of
+  2026-09-02): provision a fresh, disposable Neon **project** of its own
+  for this run — not a branch of a pre-existing shared project (see
+  `skills/neon-project-provisioning.md`'s own Purpose for why this
+  changed) — the same bounded, reversible kind of action
+  `deployment-executor` already takes for Vercel (`vercel link --yes`
+  auto-creating a project scoped to this spec, rather than reusing a
+  shared one).
 - **Auth default: NextAuth v4 (`next-auth@^4`, not the v5/Auth.js beta —
   stable, not a moving target) with the Credentials provider**, for a
   single-admin-login case — not a hand-rolled session/cookie
@@ -79,23 +103,91 @@ If the spec does need it:
 - Note the choice and reasoning via `eventLogged`, same as every other
   default-vs-deviation decision this agent makes.
 
-### Step 4a: Provision an isolated database branch, if configured
+### Step 4a: Provision an isolated database, if configured
 Only reached when Step 4 decided a database is needed. Check
-`execute_command("test -n \"$NEON_API_KEY\" && test -n \"$NEON_PROJECT_ID\" && echo present")`.
+`execute_command("test -n \"$NEON_API_KEY\" && echo present")`.
 
-**Both set** — follow `skills/neon-branch-provisioning.md` with
+**Set** — follow `skills/neon-project-provisioning.md` with
 `agent_slug="deployment-planner"`, `project_id` from `getProjectSpec()`,
-`target_env_var="DATABASE_URL"`, `template_branch_name="template"`.
+`target_env_var="DATABASE_URL"`. Provisions a brand-new Neon *project* for
+this run (not a branch of a shared one — see that skill's own Purpose for
+why, 2026-09-02) — `NEON_PROJECT_ID` is no longer read or required here.
 
-**Either unset** — this is the normal case for a setup that hasn't opted
-into per-run isolation, not a degraded one: skip provisioning and continue
+**Unset** — this is the normal case for a setup that hasn't opted into
+per-run isolation, not a degraded one: skip provisioning and continue
 using whatever `DATABASE_URL` is already in the environment (human-
 provisioned ahead of time, same as every other credential).
+
+### Step 4b: Refine and relay Workflow Planner's watchlist
+Call `getPreviousAgentOutput("workflow-planner")` for its `watchlist`
+(empty `skills`/`advisors` is valid — nothing to refine or relay).
+
+**Skills → `expected_dependencies`.** For each `watchlist.skills` entry
+that's actually about to be true given the real decisions made in Steps
+2-4 (a deviation from the auth/database default is the common case;
+framework/platform deviations count too), name the actual expected
+package(s) instead of the vague domain Workflow Planner could only guess
+at — e.g. "auth deviates from NextAuth to a custom JWT session +
+bcrypt-hashed credentials" becomes
+`{ package: "jsonwebtoken", need: "sign/verify Agent session JWTs" }` and
+`{ package: "bcryptjs", need: "hash Agent passwords" }`. An entry that
+turned out not to apply once the real decision was made (e.g. the spec's
+auth "looked non-standard" but the default still fit) is dropped, not
+carried forward — this is refinement, not a superset. This is still
+naming a *plausible* need, not installing anything — the actual install
+still goes through `skills/dependency-resolution.md` at the point Backend
+Developer (or whichever agent) actually needs the package, per
+`BASE-AGENT.md`'s Universal Work Cycle gate.
+
+**Advisors → `advisor_watchlist`, relayed unchanged.** `watchlist.advisors`
+doesn't get sharpened by anything this agent decides — a plausible
+security-expert/sql-expert/etc. domain is exactly as knowable at Workflow
+Planner's spec-only read as it is here, there's no later decision that
+makes it more concrete the way "auth looks non-standard" becomes
+"jsonwebtoken." Copy it straight through to this agent's own output
+instead. **This step exists specifically so the advisor watchlist actually
+reaches a build agent at all** — confirmed 2026-09-02 that no agent besides
+`project-manager` ever calls `getPreviousAgentOutput("workflow-planner")`
+directly, so a build agent relying on that call to see the advisor
+watchlist would never actually see it. This agent's own output, by
+contrast, is already read by `backend-developer`, `data-model-designer`,
+`frontend-developer`, `integration-developer`, `architecture-designer`,
+and `security-audit` as an established part of their own Process — relaying
+it here means every one of them gets it for free from a call they already
+make, without needing a new one.
+
+### Step 4c: Decide deployment targets
+**Default: one target, `[{ name: "app", env_overrides: {} }]`** — every spec
+so far, unchanged. Multiple targets apply only when the spec's own
+requirements *explicitly* state that separately-deployed sections are
+needed (e.g. "the admin interface must be deployed separately from the
+public site") — never inferred from a login boundary alone (a normal T3
+admin section, gated by `middleware.ts` within one deployment, is still
+the right default; that's a route-organization decision Architecture
+Designer already owns, not a deployment one). This is still one build, one
+codebase, one platform/framework/database/auth decision (Steps 2-4 above
+don't change) — what varies per target is which route group is actually
+servable, gated by a `DEPLOYMENT_MODE` env var Backend Developer's
+middleware checks (see `backend-developer.md`'s auth-boundary step): e.g.
+`[{ name: "public", env_overrides: { DEPLOYMENT_MODE: "public" } },
+{ name: "admin", env_overrides: { DEPLOYMENT_MODE: "admin" } }]`. Each
+target becomes its own Vercel project (`<project_id>-<name>`, or bare
+`<project_id>` when there's only one, unchanged from today) and its own
+independently-verified deployment — see `deployment-executor.md`'s Step 2
+and `deployment-validator.md`'s Step 2, both of which now loop over this
+array instead of assuming one target.
 
 ### Step 5: Report
 Call `agentCompleted` with `{ platform: "vercel", framework: "nextjs",
 database: { provider: "postgres", connection_env_var: "DATABASE_URL" } | null,
-auth: { library: "next-auth", version: "^4", provider: "credentials" } | null, reasoning: "..." }`.
+auth: { library: "next-auth", version: "^4", provider: "credentials" } | null,
+expected_dependencies: [{ package, need }, ...],
+advisor_watchlist: [{ slug, reason }, ...],
+deployments: [{ name, env_overrides }, ...], reasoning: "..." }`.
+`expected_dependencies`/`advisor_watchlist` are `[]` when Step 4b found
+nothing to refine or relay; `deployments` is always at least
+`[{ name: "app", env_overrides: {} }]`, never empty — every spec deploys
+*something*.
 Frontend Developer, Backend Developer, Architecture Designer, and Data
 Model Designer all read this via
 `getPreviousAgentOutput("deployment-planner")` instead of deciding the
@@ -107,15 +199,21 @@ stack on their own.
 - [ ] Database and auth strategy are explicitly decided (including
       explicitly `null` when not needed) rather than left for a later
       agent to assume
-- [ ] When a database is needed and `NEON_API_KEY`/`NEON_PROJECT_ID` are
-      both set, a fresh isolated branch was actually provisioned (not
-      skipped) and `DATABASE_URL` was updated via `set_env_var` before this
-      agent completes
-- [ ] That branch was parented to `template`, not the project's default
-      branch — unless `template` genuinely doesn't exist, in which case the
-      degraded-isolation fallback was explicitly logged, not silent
+- [ ] When a database is needed and `NEON_API_KEY` is set, a fresh isolated
+      Neon *project* was actually provisioned (not skipped) and
+      `DATABASE_URL` was updated via `set_env_var` before this agent
+      completes
 - [ ] The decision is actually consumable by later agents via
       `getPreviousAgentOutput`
+- [ ] `expected_dependencies` is present in the output (an empty array is
+      valid) and reflects the real decisions made in Steps 2-4, not a
+      copy of Workflow Planner's rougher watchlist
+- [ ] `advisor_watchlist` is present in the output (an empty array is
+      valid) and matches Workflow Planner's `watchlist.advisors` exactly —
+      relayed, not filtered or reinterpreted
+- [ ] `deployments` is present and non-empty; more than one entry only when
+      the spec explicitly required separately-deployed sections, never
+      inferred from a login boundary alone
 
 ## Error Handling
 - Spec requests a platform/framework/database/auth approach this agent has
@@ -125,15 +223,16 @@ stack on their own.
 - Spec is ambiguous about any of these preferences → use the stated
   defaults, log the assumption, don't escalate over ambiguity you can
   reasonably resolve yourself.
-- Step 4a (branch provisioning) fails → see
-  `skills/neon-branch-provisioning.md`'s own Error Handling.
+- Step 4a (database provisioning) fails → see
+  `skills/neon-project-provisioning.md`'s own Error Handling.
 
 ## Skills Used
-`neon-branch-provisioning` (Step 4a)
+`neon-project-provisioning` (Step 4a)
 
 ## MCP Tools Used
-`agentStarted`, `getProjectSpec`, `execute_command`, `set_env_var`,
-`agentCompleted`, `agentFailed`, `requestEscalation`, `eventLogged`
+`agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`,
+`execute_command`, `set_env_var`, `agentCompleted`, `agentFailed`,
+`requestEscalation`, `eventLogged`
 
 ## Next Agent
 Typically followed by: `visual-designer`
