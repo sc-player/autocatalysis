@@ -1286,6 +1286,288 @@ need it (not assumed broken just because they're rare), and 1
 (`test-failure-debugger`) confirmed to already work as designed. None of
 this exercised live yet — the next real run is the actual test.
 
+## T6 spec #2 (Backstop) — the actual live test of the 2026-09-02 fixes, mixed result (2026-09-02)
+
+**Second T6 spec, `specs/tier-6-backend-microservice/backstop.json`** — a
+support-ticketing/SLA-escalation microservice, designed specifically (see
+the handoff this session started from) to give each fix above real
+material: 3 concurrent auth schemes including a genuine login (bcrypt +
+JWT) for `security-expert`, SLA-breach/report aggregation queries for
+`sql-expert`, async webhook retry/backoff for `nodejs-expert`, and 2
+genuinely new runtime dependencies (`jsonwebtoken`, `bcryptjs`) for
+`dependency-resolution` — deliberately *not* pinning route paths/HTTP
+methods (unlike parcelline's fully-specified `data_contracts.endpoints`),
+so `architecture-designer` had a real decision to make instead of a
+confirm-pass. Iterated on spec design with the user first: an initial
+draft included a full per-operation `data_contracts.operations` block
+(request/response DTOs, no paths) at the user's request — "downstream
+callers need the wire contract even if routes aren't pinned" — then
+removed again at the user's follow-up request in favor of a plain-prose
+`required_capabilities` list, keeping only `data_contracts.resources`
+(entity shapes) as the pinned contract. Freed Neon quota (was 10/10)
+before running by deleting the oldest archived branch
+(`salt-and-ember-supper-club`, with user confirmation).
+
+**Run succeeded**: 24/24 acceptance criteria met, deployed to Vercel,
+independently confirmed `READY` with real content served from production.
+28/28 tests passing, security audit zero findings. Two real bugs found and
+fixed cleanly during validation, each via exactly one fix-attempt-then-
+retest (no debugger hand-off needed, no wasted cycles) — `e2e-testing`
+caught a webhook-dedup race condition (two concurrent identical `PATCH`
+requests: the dedup check's `findFirst`-then-`create` wasn't atomic, so
+the second request's unique-constraint violation went unhandled and
+bubbled up as a 500 instead of being treated as "already recorded by the
+other request" — DB state was actually correct throughout, only the
+HTTP-level failure mode was wrong); `performance-testing` caught an N+1
+query in the agent-performance report (one `findMany` per agent, p95
+507ms → 101ms once batched into a single query). Full account:
+`../autocatalysis-runs/run-2026-09-02_160334-backstop/REPORT.md`.
+
+**But the actual point of this spec — checking whether the 2026-09-02
+discretion-mechanism fixes changed real agent behavior — came back mixed,
+confirmed by reading the raw `.session-log.jsonl` directly (not the
+formatted/filtered log), tallying every `event_type` across all 70
+entries:**
+
+- **`architecture-designer`'s widened trigger: confirmed working, and
+  confirmed doing real design work, not a confirm-pass.** It fired and
+  wrote a genuinely reasoned `design-system/architecture.json`: Comment
+  nests under Ticket, EscalationWebhook nests under Organization (no
+  standalone existence), Ticket and WebhookDeliveryAttempt get top-level
+  prefixes (looked up by 3 different caller types; filtered across 3 axes
+  that don't reduce to one parent) — each with a stated reason. It also
+  had to design the auth-boundary shape itself, since 3 concurrent auth
+  schemes don't reduce to one middleware split: it chose explicit
+  per-route checker functions (`requireServiceKey`/`requireAgentSession`/
+  `requireTicketAccessToken`) called at the top of every handler, and
+  explained why a blanket middleware boundary didn't fit this shape. This
+  is exactly the "genuine decision, not an already-answered confirm pass"
+  the widened trigger was built to enable.
+- **The 9 Dev Advisors' required-consideration moment: did NOT fire, even
+  once.** Zero occurrences of any advisor name, and zero of the
+  `eventLogged` "checked, no advisor domain applies" call the fix
+  requires either way, across the entire run — despite real
+  password-hashing/login (`security-expert`'s exact domain), real
+  SLA/report aggregation (`sql-expert`'s exact domain), and real async
+  webhook retry logic with an actual race condition in it
+  (`nodejs-expert`'s exact domain) all being present exactly as designed.
+  The prose requirement in `BASE-AGENT.md`'s Universal Work Cycle didn't
+  translate into observed behavior on the clearest possible test case.
+- **`dependency-resolution` (the required skill): did NOT fire either,
+  and the bypass is directly visible in the commit history.**
+  `jsonwebtoken` and `bcryptjs` — exactly the "clear need, no real
+  ambiguity" case the skill exists for, with the need already stated by
+  `deployment-planner`'s own recorded auth-strategy decision — were
+  hand-written straight into `package.json` inside `data-model-designer`'s
+  own commit (`add5951`, bundled with the Prisma schema work), not by any
+  of the skill's 3 named callers (`backend-developer`/`frontend-developer`/
+  `integration-developer`). No dedicated `<agent>: add <package> for
+  <need>` commit, no build-verification step tied to the addition, no
+  skill invocation at all — the same bypass behavior the fix was meant to
+  close, just quieter than the old discretionary version (a package
+  silently appearing in the manifest is harder to notice than an agent
+  visibly never calling a named tool).
+- **`progressUpdated`'s removal: clean, no issue** — nothing referenced it,
+  run completed without incident.
+- **`dependency-resolver`'s escalation-only path: correctly not
+  exercised** — needs a genuine version conflict, none occurred, not worth
+  designing a spec around per the original handoff's own note.
+
+**Net for the mechanism fixes specifically**: 1 of 3 testable fixes
+(`architecture-designer`) confirmed working live; 2 of 3
+(advisor-consideration, dependency-resolution) confirmed *not* translating
+into observed behavior, on a spec deliberately engineered to give both the
+clearest possible shot. This is now the open question — see `BACKLOG.md`.
+
+## Two follow-up fixes from the Backstop finding, same day (2026-09-02)
+
+**Fix 1 — stronger, action-triggered language for `dependency-resolution`
+in `BASE-AGENT.md`.** Checked whether it was representative of all 9
+catalog skills or an outlier: the outlier — the only one of 9 with zero
+concrete `"## Skills Used"` wiring into any calling agent's own Process
+anywhere in `container/agents/` (the other 8 all have point-specific
+wiring and confirmed, repeated, successful invocations across this
+project's history). Added a required, no-judgment stop-and-check to "The
+Universal Work Cycle" itself, framed around the triggering *action*
+(about to write to a dependency manifest) rather than a list of "likely"
+agents — corrected the file's own prior reasoning (2026-09-01) that a
+single catalog mention was sufficient, now marked tested-and-wrong — and
+generalized into a standing rule for the catalog as a whole: a required
+skill needs either point-specific wiring or an explicit Universal-Work-
+Cycle gate, never a bare catalog listing alone, and a new skill should get
+one of the two in the same change that adds it. See `BACKLOG.md` for full
+detail.
+
+**Fix 2 — Workflow Planner/Deployment Planner watchlist (user's own
+framing: keep agents/skills generic, but let Workflow Planner plan which
+skills could be used and tip the agents off).** Grounded in a pattern this
+project's own data already confirms works — `architecture-designer` moved
+from purely-discretionary (0 real uses) to a Workflow-Planner-judged
+conditional and now has 8 real runs including genuine design work in
+`backstop` itself — applied to skills and advisors instead of only to
+whether an agent runs at all:
+- `workflow-planner.md` (new Step 3a): while composing the Agent Roster
+  plan, also note a non-binding `watchlist` of plausibly-relevant skills
+  and advisor domains from the same spec read already being done for Step
+  2 — not a second research pass, just capturing what already stood out.
+  Recorded in `agentCompleted`'s `watchlist: { skills, advisors }`.
+- `deployment-planner.md` (new Step 4b): refines that rougher watchlist
+  into concrete expected package names once the real stack/auth decision
+  is actually made (Workflow Planner runs before this decision exists, so
+  it can only guess "auth looks non-standard"; Deployment Planner knows
+  "jsonwebtoken + bcryptjs" once it's decided). Recorded in its own
+  `agentCompleted`'s `expected_dependencies`.
+- `BASE-AGENT.md`: both the advisor-consideration paragraph and the
+  dependency-manifest gate now point at the relevant watchlist field as
+  something worth checking at that exact moment.
+- **Explicitly a tip-off, not a replacement for either required check** —
+  stated repeatedly across all 3 files, precisely because the risk this
+  fix creates if done carelessly is an agent treating "not on the
+  watchlist" as license to skip a check that's supposed to be
+  unconditional. The gates added by Fix 1 (and the advisor-consideration
+  requirement from the earlier discretion audit) still fire regardless of
+  whether anything predicted the need in advance.
+
+Neither fix has been exercised live yet — the next run that needs a
+genuinely new dependency, or has real auth/SQL/async material, is the
+actual test of whether either lever (stronger action-triggered language,
+or upfront priming) changes observed behavior where the original prose
+"required" language didn't.
+
+## Correction to Fix 2 the same day: the advisor watchlist was unreachable as originally wired (2026-09-02)
+
+**The user's own follow-up question caught this**: "Do agents have access
+to the skills tipoff 'array' or however it's saved?" Checking the actual
+MCP server (`getPreviousAgentOutput` returns an agent's stored `result`
+verbatim, no filtering — so mechanically anything is reachable) surfaced a
+real gap in what Fix 2 shipped: `grep`-ing every agent file for
+`getPreviousAgentOutput("workflow-planner")` and
+`getPreviousAgentOutput("deployment-planner")` showed `expected_dependencies`
+(Deployment Planner's own output) was fine — 11 agent files already call
+`getPreviousAgentOutput("deployment-planner")` as an established part of
+their own Process, so the new field rides along for free. But
+`watchlist.advisors` was reachable only via
+`getPreviousAgentOutput("workflow-planner")` directly, and **nothing except
+`project-manager` (sequencing the plan) ever calls that** — not one
+advisor-consulting agent. The cross-reference added to `BASE-AGENT.md`'s
+advisor-consideration paragraph was itself just a prose mention with no
+concrete wiring behind it — the exact "catalog entry, no point-specific
+call" failure diagnosed for `dependency-resolution` a few turns earlier,
+reproduced for the advisor watchlist in the same session, by the same
+fix.
+
+**Fix**: `deployment-planner.md`'s Step 4b now also relays
+`watchlist.advisors` through unchanged (no refinement needed — a plausible
+advisor domain doesn't get more concrete the way "auth looks non-standard"
+becomes "jsonwebtoken" does) into its own output as `advisor_watchlist`.
+`BASE-AGENT.md`'s advisor-consideration paragraph now points at
+`getPreviousAgentOutput("deployment-planner")`'s `advisor_watchlist`
+instead of Workflow Planner's output directly, since that's the call
+already made by everyone who'd actually use it. `workflow-planner.md` and
+`WORKFLOW.md` updated to describe the watchlist as relayed through
+Deployment Planner, not read directly by build agents. Not yet exercised
+live, same as everything else from today.
+
+## Neon: projects instead of branches (2026-09-02)
+
+**User's own framing: "the fix was that we would use projects instead of
+branches."** Raised as a direct fix for the recurring pain of running out
+of Neon quota mid-testing — hit for real twice this same session (once
+before the `backstop` run, requiring a manual branch delete to free a
+slot). The root cause, confirmed 2026-09-02 during the `parcelline` run's
+own aftermath: Neon's Free plan is actually 100 *projects* × 10 branches
+*each*, not a 10-branch account-wide ceiling — this project had been
+putting every run's isolated database into a branch of one single shared
+Neon project, so the 10-branch cap was self-imposed the whole time, not a
+real account limit.
+
+**Fix**: `container/skills/neon-branch-provisioning.md` replaced entirely
+by `container/skills/neon-project-provisioning.md`. Confirmed via Neon's
+own API docs (`api-docs.neon.tech/reference/createproject`) that project
+creation (`POST /projects`) returns the default branch's connection URI in
+the *same* response — actually simpler than the branch flow, which needed
+a separate follow-up call to fetch the connection string after creating
+the branch. `deployment-planner.md`'s Step 4a now provisions a brand-new
+Neon project per run instead of a branch of the shared one:
+`NEON_PROJECT_ID` is no longer read or required (only `NEON_API_KEY` is —
+updated in `.env.example`, `deployment-planner.md`, `BASE-AGENT.md`'s
+skills catalog, `README.md`, `run-full-workflow.sh`'s comment). The
+dedicated `template` branch (`br-winter-recipe-ayehnwta`) and its whole
+"never branch from the project's default branch directly" concern are
+gone too — a fresh project's default branch is inherently empty, so
+there's no shared base left to protect. One new real consideration the
+old branch-based flow didn't have: a freshly created project's compute
+endpoint can take a few seconds to finish coming up after the API call
+returns, so the skill's Error Handling now covers a first-connection
+retry, not just a creation-call retry.
+
+Manual cleanup stays the policy (Neon is still Phase-1-only scaffolding —
+Phase 2 replaces it with an AWS-based database approach, so per-run
+cleanup tooling would be throwaway work) — this fix doesn't change that
+policy, it just makes hitting the cap before Phase 2 arrives far less
+likely (100 projects of headroom vs. the 10 shared branches that were
+actually getting hit). The existing shared project (containing the old
+`template`/`production` branches and every prior run's leftover branches)
+is untouched — this only changes how *future* runs provision their
+database, not a migration or cleanup of what already exists. See
+`BACKLOG.md`'s updated Neon entry for the deprioritized GitOps-native
+alternative this supersedes as the near-term fix. Not yet exercised live.
+
+## T7: multi-deployment specs — first project shape needing more than one deployment per spec (2026-09-02)
+
+**Design conversation, not just a spec.** Started from the user wanting a
+system of several cooperating microservices plus two separately-deployed
+frontend sites — checked against the actual MCP server/workflow code first
+(confirmed `getProjectSpec()` reads exactly one JSON object, `/workspace`
+is one git repo per run, `deployment-executor` links exactly one Vercel
+project — there's no multi-project capability to verify, by design, not
+oversight) before designing anything. Talked through what a real "one
+spec, `deployment-planner` plans multiple deployments" capability would
+actually require (spec schema, workspace/tool scoping, `project-manager`'s
+execution loop, `deployment-planner`/`deployment-executor`'s output shape)
+and sized it honestly against the T6 backend-only roster-support effort —
+then the user simplified the target shape twice in response, landing on:
+one unified backend (folding what would've been 3 separate microservices
+into one, per T6/Backstop's existing pattern) plus one frontend codebase
+(public + admin route groups, exactly T3's existing pattern) **deployed
+twice** — which turned out to need none of the 4 hard problems, only the
+deploy step actually varies.
+
+**Built**: `deployment-planner.md` gained Step 4c — decides a `deployments`
+array (default `[{ name: "app", env_overrides: {} }]`, unchanged from
+every prior spec; more than one entry only when the spec *explicitly*
+requires separately-deployed sections, never inferred from a login
+boundary alone — a normal T3 admin section stays one deployment).
+`deployment-executor.md`'s Steps 2-4 now loop over that array (link → push
+→ deploy per target, each its own Vercel project
+`<project_id>-<name>`/bare `<project_id>` for the default single target),
+completing one target fully before starting the next (`vercel link`'s own
+state file is overwritten per call, not accumulated — interleaving would
+deploy the wrong build to the wrong project). `deployment-validator.md`
+verifies every target independently. `vercel-project-linking.md` gained an
+optional `project_name_suffix`; `vercel-env-var-push.md` gained
+`additional_vars` for literal per-target values (e.g.
+`DEPLOYMENT_MODE: "admin"`) alongside the discovered `set_env_var` ones.
+`backend-developer.md`'s middleware now adds a second, independent
+`DEPLOYMENT_MODE` guard (404ing the wrong route group) *on top of* the
+normal session check, only when `deployments.length > 1`. Every change is
+additive and backward-compatible — every existing single-deployment spec
+runs through the same loop exactly once, identical behavior to before.
+
+**Spec written**: `specs/tier-7-multi-deployment-system/roundhouse.json` —
+Roundhouse, a live-events/venue-discovery platform. One backend (Venues,
+Events, capacity-limited Registrations with the same real-concurrency
+"exactly one 201 under a race" requirement Parcelline proved, Users,
+Favorites, Reviews), one frontend codebase, required to deploy as 2
+independent, separately-URLed Vercel projects (public 404s `/admin/*`,
+admin 404s everything else) — the deployment-level guard enforced *in
+addition to*, not instead of, the normal role-gated session check.
+
+Not yet exercised live — this is genuinely new infrastructure (the first
+spec of any kind needing `deployment-planner`/`deployment-executor` to
+handle more than one deployment), so the first run is a real test of the
+mechanism itself, not just the spec's own build quality.
+
 ## Superseded historical snapshots
 
 Two sections from the old `IMPLEMENTATION-STATUS.md` were pure point-in-time
@@ -1331,3 +1613,454 @@ were completed on the dates shown):**
     requirements demand them — superseded by the build-ahead methodology
     adopted 2026-08-23 (see above) and completed incrementally through
     2026-08-30 (see the dated entries above).
+
+## Code Review agent built (2026-09-03)
+
+**Built**: `container/agents/validation/code-review.md`, a new validation
+agent closing the advisor-watchlist gap confirmed twice, live (`backstop`,
+2026-09-02; `roundhouse`, 2026-09-03) — `deployment-planner`'s
+`advisor_watchlist` named the exact advisor for the exact code about to be
+written, and the building agent never consulted it either time, because
+consultation was left entirely to its own in-the-moment discretion. Wired
+into `WORKFLOW.md`'s Validation & Deployment roster right after
+`e2e-testing`: always included (same as `e2e-testing`/`requirements-tracer`),
+reads `advisor_watchlist` at its own Step 1, and does real work — one
+invocation per watchlist entry, adopting each named advisor's own role
+against the real, finished code (not the spec) — only when that watchlist
+is non-empty. An empty watchlist is a complete, cheap pass, the same
+"always run, depth scales" shape `security-audit.md` already follows.
+
+Gets the same structural guarantee that already worked for
+`architecture-designer` (roster-composed, no discretion left to skip) while
+still reviewing actual code instead of just the spec/plan — a pre-invoke-
+during-planning design was considered and rejected specifically because it
+can prescribe a strategy but can't catch a buggy implementation of it.
+
+No change was needed in `workflow-planner.md` — its Step 2 already walks
+the full roster reading each agent's own trigger condition generically, and
+Code Review's trigger ("always") reads the same way Environment Validator's
+or Frontend Developer's already does. The harder question — gating
+inclusion on `advisor_watchlist` being non-empty — turned out not to work
+structurally: Workflow Planner composes the entire plan once, before
+Deployment Planner has run, so the watchlist's final, relayed form doesn't
+exist yet at plan-composition time. "Always included, real work only when
+non-empty" sidesteps that ordering problem entirely instead of trying to
+have Workflow Planner predict Deployment Planner's later decision.
+
+Also resolved, from `BACKLOG.md`'s open questions: one invocation per
+watchlist entry (not one covering all entries); sequential, not parallel
+(no concurrent-agent-execution mechanism exists yet in this project — see
+the "management thread/session separation" backlog item); no special-case
+overlap handling needed against `security-audit`/`e2e-testing` (treated as
+independent checks from different lenses, the same way Functional Testing
+and Security Audit's own auth-boundary checks already coexist).
+
+**Not yet exercised live** — no run so far has produced a non-empty
+`advisor_watchlist` that reached this new gate; the first real test needs a
+spec like `backstop`/`roundhouse` where a watchlisted advisor's domain is
+genuinely in play.
+
+## Customer-supplied images built, resolving 2 tied backlog items (2026-09-03)
+
+**Built**: `requirements.customer_assets` — a new, optional spec field
+(`[{ path, applies_to, description }]`) letting a spec point at real
+photography instead of `image-curator.md` always reaching for Pexels
+stock. `image-curator.md` gained Step 2a (match image needs against
+`customer_assets`) and Step 4a (place the matched file into
+`public/images/{section-slug}/{n}.jpg`, same target convention Pexels
+downloads already use); Step 3's "no `PEXELS_TOKEN` is a hard blocker"
+now only fires for image needs `customer_assets` doesn't cover, and
+Step 4's stock sourcing only runs against that same uncovered subset. The
+manifest (`design-system/images.json`) gets a `source: "customer"` entry
+(no `photographer`/`attribution_url`, they don't apply) alongside the
+existing `source: "pexels"` shape. Every existing spec (`customer_assets`
+absent) is unaffected — 100% Pexels-sourced, identical to before.
+
+This closes `PRIORITIES.md`'s #2 item, which tied together two
+backlog entries ("spec canonicalization + customer-supplied files/images"
+and "object/file storage planning") both explicitly blocked on one
+decision: Phase 1 (local container) or inherently Phase 3 (customer-
+facing) scope. Decided Phase 1 — deliberately built as a genuine analog of
+Phase 2's eventual upload path rather than throwaway scaffolding.
+`plans/step-2/project-api-spec.md` has zero mentions of file/image/upload
+today, so there's no existing Phase 2 design to mirror literally — but
+`mcp-server-spec.md`'s `MCP_MODE=local`/`external` dual-mode design already
+establishes the right shape: an agent shouldn't need to know whether an
+input arrived via a local file or a real upload, only that it's at a known
+path when read. Phase 1 seeds `workspace/customer-assets/` via the
+existing `./workspace:/workspace` bind mount (`docker-compose.yml`) — the
+same manual mechanism that already seeds `.spec.json` itself; Phase 2 will
+later materialize an uploaded file into the same path before the session
+starts instead, with no change needed on `image-curator.md`'s side.
+
+**Object/file storage — resolved, not deferred**: no new storage agent,
+skill, or S3/Blob provisioning built. Customer-supplied images get
+committed into `public/images/` and served by Vercel's static hosting,
+exactly like Pexels images already are — already sufficient at Phase 1's
+testing scale. Real object storage is a genuine Phase 2/3 need once real
+customer upload volume exists, not something to build speculatively now
+with no volume to validate it against (the same trap `progressUpdated`
+fell into — see its own removal entry above).
+
+**Scope cut, deliberate**: only `image-curator.md` consumes
+`customer_assets` in this pass — Visual Designer (brand guidelines) and
+Architecture Designer (site-map/diagram references) consuming non-image
+reference material stays a separate, deferred backlog item, not built now
+(neither has an existing mechanism to extend, nor an obvious automated way
+to verify correct use, unlike photography's checkable `source`/file-path
+manifest entries).
+
+`container-tests/TESTING-CONVENTIONS.md` gained a section documenting the
+convention (source files live in a `{name}-customer-assets/` folder next
+to the spec JSON, since specs are flat files per tier folder rather than
+one directory per spec — e.g.
+`specs/tier-2-multi-page-marketing-site/marrow-and-vine-bistro-customer-assets/`
+next to `marrow-and-vine-bistro.json`), copied into
+`workspace/customer-assets/` the same manual way `.spec.json`
+itself gets copied in before a run). One sample entry + image added to
+`specs/tier-2-multi-page-marketing-site/marrow-and-vine-bistro.json` as the
+first real exercise of the path.
+
+**Exercised live the same day, real success**:
+`container-tests/run-single-agent.sh design/image-curator` against that
+seeded workspace correctly sourced `Hero` as `source: "customer"` from the
+supplied file, left `MenuHighlight`/`Gallery` on Pexels exactly as before
+(neither `customer_assets`-covered), and reported clean completion with no
+escalation. Surfaced and fixed one real gap in the process: Step 4a's
+target path originally said `.jpg` literally; the agent correctly
+recognized that was shorthand for the directory convention rather than a
+mandate to transcode the customer's real `.png` file, and said so via
+`eventLogged` — `image-curator.md`'s Step 4a now states the `{n}.{ext}`
+extension-preserving rule explicitly instead of relying on that same
+judgment call happening again next time. See `BACKLOG.md`'s entry for the
+full run detail.
+
+## Customer Report agent built (2026-09-03)
+
+**Built**: `container/agents/management/customer-report.md`, writing
+`CUSTOMER-REPORT.md` — a plain-language "what was tested and verified"
+summary alongside `reporting.md`'s existing technical `REPORT.md`. Wired
+into `WORKFLOW.md`'s Validation & Deployment roster right before
+`reporting`; always runs, same shape as `reporting`/`e2e-testing`. No
+change needed in `workflow-planner.md` — its roster walk already reads
+any new agent's own trigger condition generically (same as Code Review
+and, before that, nothing needed for this one either).
+
+Overrides `PRIORITIES.md`'s #3 item's original Phase 3 deferral, the same
+way the customer-images item did: real customer *delivery* (a portal,
+email, handoff flow) stays genuinely Phase 3 and isn't built here; the
+plain-language report *artifact* is useful today, read directly by the
+project's own operator after a Phase 1 run.
+
+Resolves both open questions the original backlog entry left unanswered.
+**New agent, not a mode on `reporting.md`** — the two audiences pull in
+opposite directions on the same content (`reporting.md`'s own Success
+Criteria require candor about cost/internal debugging narrative; the
+customer version has to actively omit that same material while still
+surfacing anything genuinely customer-relevant, like an unmet acceptance
+criterion) — this project's own established idiom is parallel,
+single-purpose agents over multi-mode ones (Security Audit vs. Functional
+Testing; Code Review vs. Security Audit), so that's the shape used here
+too. **Reads the same underlying sources `reporting.md` reads**
+(`getProjectSpec()`, `getProjectState()`, `getPreviousAgentOutput()`
+against each validation/deployment agent that actually ran), not
+`reporting.md`'s own `REPORT.md` file — a genuinely separate read, and it
+means this agent doesn't need `execute_command`/`compute-agent-report.js`
+at all, since cost/turn accounting is deliberately excluded.
+
+Content, informed by a real archived `REPORT.md`
+(`../autocatalysis-runs/run-2026-09-03_015138-tier5-roundhouse-SUCCESS/REPORT.md`,
+read in full while designing this): what was built (plain-language, from
+the spec's `description`), what was tested (one plain-language line per
+validation agent that actually ran, translated from its real recorded
+result — performance/accessibility findings summarized qualitatively
+rather than inventing a Lighthouse number neither agent's documented
+output shape actually carries), the acceptance criteria checklist
+(straight from the spec's own already-English `acceptance_criteria`, not
+the internal file-path-annotated version), the live deployment URL, and
+any real customer-relevant gap — while deliberately excluding cost, turn
+counts, per-agent tables, and engineering-internal narrative
+(a container restart, a cost-table reconciliation gap) that
+`reporting.md`'s `REPORT.md` already covers and a customer has no use for.
+
+**Exercised live the same day, real success — better than the plan
+called for**: rather than reconstructing a synthetic state, the
+roundhouse run's own archived `.project-state.json`/`.spec.json` turned
+out to still exist (`reset-workspace.sh`'s dotglob archival copies
+everything, dotfiles included). Seeded a workspace with those real files
+and ran `container-tests/run-single-agent.sh management/customer-report`
+directly against them. Clean `agent_complete`; the output correctly
+summarized all 5 validation categories that actually ran, pulled real
+numbers straight from each agent's actual stored result (Lighthouse
+99-100, "found and fixed one small accessibility issue" from a real
+`issues_fixed: 1` field — richer detail than each agent's own doc
+minimally specifies but genuinely present in the real data), listed all
+20 real acceptance criteria as met, named the real deployment URL, and
+correctly omitted the Known Gaps section since there was nothing real to
+report. Zero cost/turn/jargon leakage. See `BACKLOG.md`'s entry for the
+full detail.
+
+## MCP server: fixed a real cross-process race in `.project-state.json`/`.session-log.jsonl` (2026-09-03)
+
+**Found and fixed a genuine, severe bug in `container/mcp/project-state-
+server.js`**, surfaced while scoping the "management thread/session
+separation" backlog item's first concrete prerequisite (can two separate
+processes safely touch shared workspace state at all) rather than
+designing that item in the abstract. `loadState`/`saveState` were plain,
+unlocked `fs.readFile`/`fs.writeFile` — fine for one session, a lost-update
+race the moment two processes both mutate state. Confirmed live, not
+assumed: `container-tests/mcp/concurrency-stress-test.mjs` (new — spawns
+two separate `project-state-server.js` processes against one shared
+workspace, mirroring the real architecture where each `claude` session
+spawns its own MCP server subprocess over stdio) lost 49 of 50 concurrent
+`agentStarted` calls almost every run against the unpatched server.
+
+**Fixed**: a cross-process advisory lock (atomic-exclusive-create lockfile,
+retry-with-backoff, 10s staleness timeout against a crashed holder) now
+wraps every state-or-log-mutating tool handler (`agentStarted`,
+`agentCompleted`, `agentFailed`, `requestEscalation`, `eventLogged`,
+`set_env_var`, `git_commit`); `writeJson` is now write-then-rename so
+readers can't observe a torn write even without holding the lock. One real
+bug found and fixed via the stress test along the way, not anticipated up
+front: Node's `fs.open(path, "wx")` can throw `EPERM` instead of `EEXIST`
+on Windows when the lock file already exists — the retry branch only
+checked `EEXIST`, so this was escaping as a fatal error. Fixed by treating
+both the same. Relevant to this project's actual current deployment, not
+just a test-harness quirk: `/workspace` is a Windows bind mount even from
+inside the Linux container, via Docker Desktop.
+
+Re-verified clean: 15/15 stress runs at the original load (50 concurrent
+calls), one isolated run at 200 concurrent calls (~16s, clean), and the
+existing single-client `smoke-test.mjs` still passes all 14 tools —
+no behavior change for the normal single-session case.
+
+**Explicit scope boundary**: this protects the metadata files only. It
+does not make it safe for two agents to concurrently edit the same project
+source files or both `git commit` the same working tree expecting clean
+attribution — a separate, harder workspace-isolation problem, untouched
+here. The actual "management thread/session separation" design (two real
+sessions vs. something lighter-weight; what a supervisor session actually
+*does*) is still fully open — this closes the one concrete blocker to
+attempting either answer at all. See `BACKLOG.md`'s entry for full detail.
+
+## `git_commit` now requires naming its own files (2026-09-03, same session)
+
+**Built**, direct follow-up to the MCP concurrency fix above, in response
+to the user's own question: does `git_commit` have the same kind of
+problem? Not the same one (the lock already serializes concurrent commits
+cleanly) but a related one the lock alone doesn't touch — `git add -A`
+staged *everything* in the tree at commit time, so even with commits
+perfectly serialized, one agent's commit could still silently absorb
+another concurrently-running agent's in-progress, not-yet-ready edits.
+
+**Fixed**: `git_commit`'s `files` parameter (workspace-relative paths — a
+file or directory, git handles both including staging a deletion) is now
+**required**, not optional — the tool call fails schema validation
+outright without it, and `git add -A` no longer exists anywhere in the
+tool. `git add -- <files>` replaces it. Chose required-over-optional
+deliberately: this project has repeatedly found that a prose-only version
+of a rule like this gets silently skipped (`dependency-resolution` as a
+catalog entry, advisor consultation as pure discretion, the watchlist
+tip-off — all the same failure mode, all fixed the same way, by making the
+check structural instead of discretionary). `BASE-AGENT.md` updated in two
+places: the `git_commit` tool description, and a new paragraph in "The
+Universal Work Cycle."
+
+**Verified live**: `container-tests/mcp/smoke-test.mjs` no longer skips
+`git_commit` (previously undoable without a git-initialized workspace —
+the test now `git init`s its own scratch workspace first). Two new checks:
+a commit scoped to one file leaves a second, deliberately unrelated file
+untouched and still untracked afterward — the actual attribution guarantee
+under test, not just that the call succeeds — and a call omitting `files`
+is correctly rejected with a schema validation error (surfaced as a
+structured `isError` result, not a thrown exception — worth knowing since
+it's easy to assume the wrong failure shape when writing a test for
+required-parameter enforcement, as the first version of this test did).
+All 14 tools pass.
+
+Motivated directly by the user's stated actual near-term goal: not
+concurrent code-writing agents (no plan to have two agents editing the
+same source files at once), but concurrent test/validation and
+planning-phase agents, which mostly touch disjoint files — making this
+attribution fix sufficient for that case without needing full workspace
+isolation (separate worktrees/branches per agent, a much bigger design)
+at all.
+
+## Management pipeline / main pipeline split, v1 (2026-09-03, same session)
+
+**Built**, directly on top of the two prerequisites above (cross-process
+locking, `git_commit` scoping) — the real architectural departure from
+"one continuous session" those existed to make safe, and the first
+concrete step on the "management thread/session separation" backlog item
+that had been sitting unfleshed-out. Design worked out over several turns
+of conversation; see `implementation-status/BACKLOG.md`'s entry for the
+full reasoning, including the three-way split of Project Manager's old
+bundled responsibilities.
+
+**New**: `container/workflows/MANAGE-PIPELINE.md` — a structural peer to
+`WORKFLOW.md`, now the actual session entry point. `run-full-workflow.sh`'s
+`AGENT_PROMPT` updated to read it instead of `WORKFLOW.md` directly.
+
+**Rewritten**: `project-manager.md` — no longer plays every build/
+validate/deploy role inline across one continuous session. Instead: starts
+`WORKFLOW.md`'s execution as a genuine sibling `claude` process
+(`execute_command`-backgrounded, PID-tracked per `skills/pid-file-
+backgrounding.md` — the same "two `claude` processes in one container"
+mechanism `container-tests/mcp/concurrency-stress-test.mjs` already proved
+safe this session, now with a real agent prompt instead of a synthetic
+stress harness), then checks on it periodically (a stated, overridable
+interval, `MANAGEMENT_CHECKIN_INTERVAL_SECONDS`) rather than continuously,
+invoking Stuck Detector on a cadence. `stuck-detector.md` rewritten to
+match: it's now always an outside, whole-history view by construction
+(invoked from the management pipeline, reading the main pipeline's history
+from a genuinely separate process), not a discretionary second opinion
+Project Manager used to ask for from inside the same session when its own
+judgment felt uncertain.
+
+**`WORKFLOW.md` trimmed**, not just pointed elsewhere: Project Manager and
+Stuck Detector removed from its Base Agents entirely; "Your Role in the
+System" no longer ties this file's execution to a separately-named
+Project Manager role (the session reading it just executes it directly,
+starting with Workflow Planner); "Workflow Completion" now states directly,
+in this file, that the executing session confirms every included agent's
+Success Criteria before reporting itself done — this exact duty used to
+live in `project-manager.md`'s own Step 5, which no longer exists in that
+form. `workflow-planner.md`'s "When Called"/"Next Agent" updated to match
+(no Project Manager role exists inside the main pipeline to invoke it from,
+or to hand control back to).
+
+**The three-way split, concretely**: (1) orchestration + stuck-detection
+moved fully to the management pipeline; (2) confirming prerequisites,
+tracking phase transitions, recognizing completion, and invoking Session
+Logger/Workflow Coordinator stayed as `WORKFLOW.md`'s own baseline
+behavior — these have to happen in real time from inside the session doing
+the work, so a management pipeline checking in every few minutes
+structurally can't make these calls; (3) removed from `WORKFLOW.md`
+entirely: Project Manager and Stuck Detector as named base agents.
+
+**Deliberately scoped small**: two roles only (Project Manager, Stuck
+Detector). A `stuck: true` verdict means Project Manager escalates, not
+auto-remediates — real value already from a second, outside, periodic
+check catching a stall or dead process the main pipeline can no longer
+self-report, without taking on the much bigger "what should a supervisor
+auto-fix" question. Concurrent test/planning agents *inside* the main
+pipeline (the "Validation batch" discussion earlier this session) is a
+separate, later step, not built here.
+
+**One known, deliberately unaddressed gap**: `run_full_workflow_
+resumable`'s automatic resume-on-rate-limit protection now only covers the
+top-level management-pipeline session — the backgrounded main-pipeline
+process has no equivalent if it gets rate-limited mid-build. Worth fixing
+once this design is otherwise proven out.
+
+**Exercised live the same day — and the run's failure turned out to be
+more informative than a clean pass would have been.** Ran
+`run-full-workflow.sh` against `specs/tier-0-smoke-test/consulting-
+firm.json` with `MANAGEMENT_CHECKIN_INTERVAL_SECONDS=30`. `ps aux` inside
+the container confirmed two genuinely separate `claude` processes (the
+management-pipeline session and the sibling it backgrounded), each with
+its own MCP server subprocess, both writing `.session-log.jsonl` with zero
+corruption under real concurrent load. `workflow-planner` ran as the main
+pipeline's own real first step with no Project Manager role involved.
+Project Manager's 7 check-ins were substantive (correctly judged a
+7.5-minute scaffolding gap as not-yet-concerning) and actually invoked
+Stuck Detector twice on schedule, both times returning a well-evidenced
+`stuck: false`. Real `git_commit` calls under the new required-`files`
+contract worked cleanly throughout.
+
+Then a real rate limit hit mid-run, during `e2e-testing`.
+`run_full_workflow_resumable`'s existing auto-resume correctly brought the
+*management-pipeline* session back via `claude --resume` — but the
+main-pipeline sibling process, exactly per the known gap noted above, had
+no equivalent and did not survive the restart. Project Manager correctly
+detected this (via the dead session's own final stream event), confirmed
+no `set_env_var` state needed re-establishing and that all completed work
+through Frontend Developer was safely committed to git, and called
+`requestEscalation` with a complete, accurate account — rather than
+silently failing or attempting to restart the pipeline itself (explicitly
+out of v1 scope). Confirms the escalate-not-auto-remediate design works
+correctly under a real failure this test didn't specifically set out to
+produce, and turns the resume-protection gap from a documented theoretical
+risk into a confirmed, real next candidate for `BACKLOG.md`.
+
+## Parallel validation batch (2026-09-03, same session, direct follow-up)
+
+**Built** — the deferred "parallel verifiers" item, circled back to after
+the management-pipeline design work. Confirmed 5 of `WORKFLOW.md`'s
+Validation & Deployment agents (`code-review`, `visual-validation`,
+`performance-testing`, `accessibility-testing`, `security-audit`) are
+genuinely independent — none reads another's own output. `e2e-testing`
+stays a sequential gate before the batch, `requirements-tracer` stays
+sequential after it (a real dependency, cross-checks the others' passes).
+
+Same decide-vs-execute split the management pipeline used:
+`workflow-coordinator.md` (one of the 3 Base/Management Agents with 0
+calls ever, per the discretion-mechanism audit) decides the dependency
+structure and hands back `parallel_groups` — it already had this concept,
+written before real concurrent dispatch was possible; now it means real
+dispatch, via the new `skills/parallel-agent-dispatch.md`, invoked
+directly by whatever session executes `WORKFLOW.md`. The skill generalizes
+`project-manager.md`'s own single-sibling-process mechanism (already
+live-verified this session) to N: each batch member gets
+`run-single-agent.sh`'s proven `AGENT_PROMPT` construction, backgrounded
+via its own `execute_command` call, PID-tracked per `skills/pid-file-
+backgrounding.md`, polled with the same bounded-sleep loop pattern
+`project-manager.md`'s monitoring already proved live.
+
+**Decided in conversation**: collect all findings before routing back,
+don't stop at the first failure — wait for the whole batch to resolve,
+aggregate every finding into one hand-off. All 5 agents' own files had
+leftover single-session chain language (hardcoded "before X"/"Next Agent:
+X" pointing at the next agent in the old sequence) — updated to name the
+batch and describe the aggregated hand-off instead.
+
+**First live attempt found and fixed a real bug before ever reaching the
+batch** — the main pipeline's own child process could see `/workspace/
+.main-pipeline.pid` (its own PID, tracked by the management pipeline) in
+the same shared workspace, misread it as evidence a sibling process
+already claimed the work, and deferred/exited with zero real activity.
+Project Manager's own escalation logic correctly diagnosed this from the
+dead process's own output and escalated rather than retrying blindly.
+Fixed by moving PID/usage-tracking files to `/tmp` for both the
+single-sibling and parallel-batch cases — matching `pid-file-
+backgrounding.md`'s own pre-existing example, which already used `/tmp`;
+`/tmp` isn't part of any `--add-dir` grant a dispatched session receives,
+so it's structurally outside what any of them would ever legitimately
+encounter.
+
+**Still not yet exercised live** — the parallel-dispatch mechanism itself
+remains genuinely untested; re-verify via `run-full-workflow.sh` against
+`specs/tier-0-smoke-test/consulting-firm.json` now that the fix is in.
+
+## Parallel dispatch worked, then a second real bug: `-p` has no "later" (2026-09-03, same day)
+
+**Second live attempt.** The dispatch mechanism itself worked well: 5 real
+sibling processes (distinct PIDs, all started within 6 seconds of each
+other), every member doing real independent work — `code-review`
+consulted 3 advisors (one applied and committed a real touch-target fix),
+`performance-testing` ran a real Lighthouse audit (99/100), and
+`accessibility-testing` found a **genuine WCAG 2.1 AA 1.4.11 failure**
+(ContactForm border contrast ~1.24:1, needs 3:1) with a concrete fix
+suggestion.
+
+But the main-pipeline process ended its own turn right after dispatching
+("monitoring continues in the background") — and since it's a
+non-interactive `claude -p` process, that exited the whole process
+immediately. The 5 siblings finished independently, but nothing was left
+to route the real accessibility finding anywhere;
+`requirements-tracer`/deployment/`reporting` never ran. Project Manager
+caught it correctly at its next check-in — dead PID, reconstructed the
+full story from `/tmp/.claude-usage-main.json`, confirmed the finding, and
+escalated with a complete, actionable report. Third distinct real failure
+mode tonight the resilience design has now handled correctly.
+
+**Fixed**: `skills/parallel-agent-dispatch.md`'s Step 3 and `WORKFLOW.md`'s
+own reference now state forcefully that a `-p` process has no "later" —
+ending a turn before the group resolves exits the process with nothing
+left to act on results. The polling loop must stay a sequence of tool
+calls within the same continuous reasoning, never described as happening
+"in the background."
+
+**Still not yet exercised live with this fix** — re-verify the same way,
+expecting the same real accessibility finding to actually get routed to
+`frontend-developer` this time.

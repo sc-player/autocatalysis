@@ -1,8 +1,11 @@
 # Agent Status — Autocatalysis
 
-**Last updated:** 2026-08-30
+**Last updated:** 2026-09-03 (added Code Review, then Customer Report;
+other 2026-09 additions — `deployment-validator`'s multi-target loop,
+`neon-project-provisioning` — not yet reconciled into this table's
+counts/prose below)
 
-Current build/tier-validation reference for all 42 agents in
+Current build/tier-validation reference for all 44 agents in
 `container/agents/`. Split out from the old monolithic
 `IMPLEMENTATION-STATUS.md` (2026-08-30). For the dated history behind these
 numbers, see `CHANGELOG.md` in this same folder; for open items, see
@@ -41,16 +44,17 @@ the reasoning behind adopting this.
 
 ---
 
-## Roster (42 of 42 planned agents built)
+## Roster (44 of 42 planned agents built)
 
-42, not the original 40 — `Deployment Validator` and `Workflow Planner` are
-additions beyond `plans/step-1/AGENT-LIST.md`'s original roster, built
-against real, encountered need (see `CHANGELOG.md`). ✅ = built
+44, not the original 40 — `Deployment Validator`, `Workflow Planner`,
+`Code Review`, and `Customer Report` are additions beyond
+`plans/step-1/AGENT-LIST.md`'s original roster, built against real,
+encountered need (see `CHANGELOG.md`). ✅ = built
 (`container/agents/{path}.md` exists). Update this table whenever an agent
 is added.
 
-Current spread: **T1: 11, T2: 6, T3: 7, T4: 3, T5: 15** (14 build-tier
-agents + Workflow Planner).
+Current spread: **T1: 11, T2: 6, T3: 7, T4: 3, T5: 17** (14 build-tier
+agents + Workflow Planner + Code Review + Customer Report).
 
 | Category (planned)     |                            |                               |                             |                            |                          |                        |                          |                   |                        |
 |------------------------|----------------------------|-------------------------------|-----------------------------|----------------------------|--------------------------|------------------------|--------------------------|-------------------|------------------------|
@@ -59,8 +63,8 @@ agents + Workflow Planner).
 | **Dev Advisors (9)**   | Performance Expert T5 ✅    | Responsive Design Expert T5 ✅ | Accessibility Expert T5 ✅   | Node.js Expert T5 ✅        | Security Expert T5 ✅     | SQL Expert T5 ✅        | API Design Expert T5 ✅   | React Expert T5 ✅ | TypeScript Expert T5 ✅ |
 | **Debugging (4)**      | Test Failure Debugger T1 ✅ | Build Error Debugger T1 ✅     | Runtime Error Debugger T2 ✅ | Logic Debugger T3 ✅        |                          |                        |                          |                   |                        |
 | **Design (5)**         | Visual Designer T1 ✅       | Image Curator T2 ✅            | UX Designer T2 ✅              | Data Model Designer T3 ✅    | Architecture Designer T3 ✅ |                        |                          |                   |                        |
-| **Management (6)**     | Project Manager T1 ✅       | Workflow Planner T5 ✅      | Session Logger T4 ✅      | Workflow Coordinator T4 ✅   | Stuck Detector T4 ✅        | Reporting T5 ✅         |                          |                   |                        |
-| **Validation (7)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ✅      | Accessibility Testing T2 ✅ | Functional Testing T3 ✅  | Security Audit T3 ✅    | Requirements Tracer T5 ✅ |                   |                        |
+| **Management (7)**     | Project Manager T1 ✅       | Workflow Planner T5 ✅      | Session Logger T4 ✅      | Workflow Coordinator T4 ✅   | Stuck Detector T4 ✅        | Reporting T5 ✅         | Customer Report T5 ✅    |                   |                        |
+| **Validation (8)**     | E2E Testing T1 ✅           | Performance Testing T1 ✅      | Visual Validation T2 ✅      | Accessibility Testing T2 ✅ | Functional Testing T3 ✅  | Security Audit T3 ✅    | Requirements Tracer T5 ✅ | Code Review T5 ✅ |                        |
 
 ---
 
