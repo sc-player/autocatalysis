@@ -10,7 +10,13 @@ gated by E2E Testing's test suite — surface specific, actionable findings
 aggregate number.
 
 ## When Called
-After E2E Testing passes, before Deployment Executor.
+After E2E Testing passes, as part of the parallel validation batch
+(`code-review`/`visual-validation`/`performance-testing`/`accessibility-
+testing`/`security-audit` — see `WORKFLOW.md`'s Validation & Deployment
+phase and `skills/parallel-agent-dispatch.md`) — alongside the other four,
+not before or after them (2026-09-03: none of the five reads another's own
+output, so they run as real concurrent sibling processes once E2E Testing
+passes).
 
 ## Responsibilities
 - For a UI spec: confirm Core Web Vitals specifically (LCP, CLS, TBT), not
@@ -94,5 +100,8 @@ better").
 `agentCompleted`, `agentFailed`, `eventLogged`, `requestEscalation`
 
 ## Next Agent
-On success: `deployment-executor`. On failure: `frontend-developer` with
-the specific finding.
+On success: control returns to the dispatching session (`skills/parallel-
+agent-dispatch.md`), which moves to `requirements-tracer` once every batch
+member has resolved. On failure: the finding is collected into the
+batch's aggregated report, routed to `frontend-developer` alongside
+whatever else the batch found — not handed off immediately on its own.

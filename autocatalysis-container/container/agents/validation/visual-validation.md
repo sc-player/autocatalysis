@@ -12,17 +12,22 @@ render and behave correctly at every breakpoint, not just that nothing
 technically overflows.
 
 ## When Called
-After E2E Testing passes, before Performance Testing. Trigger condition:
-the spec has user-facing pages to visually/layout-audit at all — skip
-entirely for a backend-only spec, this is a pure visual/layout audit
-(breakpoints, overlapping elements, sticky nav) with zero backend-relevant
-content, nothing to adapt. When it does run, its actual depth of work
-scales with what the design system and component inventory contain (see
-BASE-VALIDATION.md's "Depth scales with actual complexity"): a project with
-only simple stacked sections still gets checked, but has little to find
-beyond what E2E Testing already confirmed; a project with a masonry
-gallery, sticky nav, or interactive overlay component is where this agent
-does real work.
+After E2E Testing passes, as part of the parallel validation batch
+(`code-review`/`visual-validation`/`performance-testing`/`accessibility-
+testing`/`security-audit` — see `WORKFLOW.md`'s Validation & Deployment
+phase and `skills/parallel-agent-dispatch.md`) — alongside the other four,
+not before or after them (2026-09-03: none of the five reads another's own
+output, so they run as real concurrent sibling processes once E2E Testing
+passes). Trigger condition: the spec has user-facing pages to
+visually/layout-audit at all — skip entirely for a backend-only spec, this
+is a pure visual/layout audit (breakpoints, overlapping elements, sticky
+nav) with zero backend-relevant content, nothing to adapt. When it does
+run, its actual depth of work scales with what the design system and
+component inventory contain (see BASE-VALIDATION.md's "Depth scales with
+actual complexity"): a project with only simple stacked sections still
+gets checked, but has little to find beyond what E2E Testing already
+confirmed; a project with a masonry gallery, sticky nav, or interactive
+overlay component is where this agent does real work.
 
 ## Responsibilities
 - At each breakpoint in `design-system/tokens.json` (375px/768px/1920px by
@@ -108,5 +113,8 @@ wrong, where, and at which breakpoint — not a vague "layout looks off."
 `agentCompleted`, `agentFailed`, `eventLogged`
 
 ## Next Agent
-On success: `performance-testing`. On failure: `frontend-developer` with
-the specific finding.
+On success: control returns to the dispatching session (`skills/parallel-
+agent-dispatch.md`), which moves to `requirements-tracer` once every batch
+member has resolved. On failure: the finding is collected into the
+batch's aggregated report, routed to `frontend-developer` alongside
+whatever else the batch found — not handed off immediately on its own.

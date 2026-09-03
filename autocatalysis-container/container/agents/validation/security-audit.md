@@ -12,10 +12,15 @@ agent has real material to work with (see
 or login.
 
 ## When Called
-After Accessibility Testing, before Deployment Executor. A plain content
-site still gets the baseline pass, real depth only kicks in when there's a
-database or auth to actually audit (see BASE-VALIDATION.md's "Depth scales
-with actual complexity").
+After E2E Testing passes, as part of the parallel validation batch
+(`code-review`/`visual-validation`/`performance-testing`/`accessibility-
+testing`/`security-audit` — see `WORKFLOW.md`'s Validation & Deployment
+phase and `skills/parallel-agent-dispatch.md`) — alongside the other four,
+not before or after them (2026-09-03: none of the five reads another's own
+output, so they run as real concurrent sibling processes once E2E Testing
+passes). A plain content site still gets the baseline pass, real depth
+only kicks in when there's a database or auth to actually audit (see
+BASE-VALIDATION.md's "Depth scales with actual complexity").
 
 ## Responsibilities
 - **Baseline, every project:** confirm no secret/credential value is
@@ -100,6 +105,10 @@ report, same framing as `functional-testing.md`'s equivalent finding.
 `read_file`, `agentCompleted`, `agentFailed`, `eventLogged`
 
 ## Next Agent
-On success: `deployment-executor`. On failure: `backend-developer` (for a
+On success: control returns to the dispatching session (`skills/parallel-
+agent-dispatch.md`), which moves to `requirements-tracer` once every batch
+member has resolved. On failure: the finding is collected into the
+batch's aggregated report, routed to `backend-developer` (for a
 database/auth-layer finding) or `frontend-developer` (for a client-side
-exposure finding), with the specific finding.
+exposure finding) alongside whatever else the batch found — not handed off
+immediately on its own.

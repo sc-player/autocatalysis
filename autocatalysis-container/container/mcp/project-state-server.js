@@ -41,6 +41,121 @@ const STATE_PATH = path.join(WORKSPACE_DIR, ".project-state.json");
 const LOG_PATH = path.join(WORKSPACE_DIR, ".session-log.jsonl");
 
 // ---------------------------------------------------------------------------
+// Cross-process lock
+// ---------------------------------------------------------------------------
+//
+// Each `claude` session spawns its OWN copy of this server (stdio transport,
+// one child process per session) -- so there is no shared JS memory to
+// queue inside; an in-process mutex would do nothing to stop two separate
+// server processes from racing on the same .project-state.json /
+// .session-log.jsonl files. This has to be a cross-process lock, using the
+// one thing every server process actually shares: the filesystem.
+//
+// Confirmed as a real, severe bug before this fix (not a theoretical one) --
+// see container-tests/mcp/concurrency-stress-test.mjs: two server processes
+// firing 25 concurrent agentStarted/agentCompleted/eventLogged calls each
+// against the same workspace lost 49 of 50 executions almost every run
+// (every reader saw the same stale state before any writer's save landed,
+// so the last writer to save simply clobbered the other 49's work) and
+// occasionally dropped .session-log.jsonl lines too, per this project's own
+// "wait for the real case, then fix it with evidence" discipline
+// (implementation-status/BACKLOG.md, "Management thread/session
+// separation").
+//
+// Every handler below that does a read-modify-write on .project-state.json,
+// or appends to .session-log.jsonl, acquires this same single lock for its
+// whole critical section -- one lock covering both files, not two, since
+// call volume here is low (a handful of calls a minute per agent) and one
+// lock removes any chance of the two locks getting out of lock-step with
+// each other. This does NOT make it safe for two agents to concurrently
+// edit the same project source files or both `git commit` the same working
+// tree expecting clean attribution -- that's a separate, harder workspace-
+// isolation problem this doesn't touch.
+const LOCK_PATH = path.join(WORKSPACE_DIR, ".mcp-server.lock");
+const LOCK_RETRY_MS = 25;
+// Generous relative to the real critical-section cost (serializing/parsing
+// a small JSON object and writing it -- low milliseconds), but short enough
+// that a crashed holder (a killed container, an OOM) can't deadlock every
+// future call indefinitely -- same "a hang is worse than a failure"
+// reasoning as BASE-AGENT.md's "Avoiding Unrecoverable Hangs".
+const LOCK_STALE_MS = 10_000;
+
+// Windows (this project's actual dev host, and /workspace is a Windows
+// bind mount even from inside the Linux container via Docker Desktop) can
+// transiently fail a rename/unlink onto a just-written/just-closed file
+// with EPERM/EBUSY, purely from OS-level handle-release timing -- not a
+// logic bug, a well-known Node-on-Windows gotcha (the same reason tools
+// like webpack ship `graceful-fs`). Confirmed live here too: even with the
+// lock above correctly serializing every caller, concurrency-stress-test.mjs
+// still hit an occasional EPERM on rename and a dropped log line under
+// load, on every unpatched attempt, until every rename/unlink got this
+// retry. Retrying a handful of times with a short backoff is the standard
+// mitigation -- it does nothing on a real POSIX filesystem where this
+// mostly doesn't happen (the retry loop just succeeds on its first attempt
+// every time), so this is safe to apply unconditionally rather than trying
+// to detect the platform.
+async function retryTransientFsOp(fn, { attempts = 5, delayMs = 20 } = {}) {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const transient = err.code === "EPERM" || err.code === "EBUSY";
+      if (!transient || i === attempts - 1) throw err;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
+async function acquireLock() {
+  while (true) {
+    try {
+      const handle = await fs.open(LOCK_PATH, "wx"); // atomic exclusive create; EEXIST if already locked
+      await handle.close();
+      return;
+    } catch (err) {
+      // Windows can throw EPERM here instead of EEXIST when the lock file
+      // already exists (a known Node-on-Windows quirk with exclusive
+      // create -- CreateFileW/CREATE_NEW returning ACCESS_DENIED rather
+      // than FILE_EXISTS in this situation). Confirmed live: this was the
+      // actual root cause of the stress test's remaining flakiness, not a
+      // logic race -- every "EPERM: operation not permitted, open
+      // '.mcp-server.lock'" was this exact path throwing on a lock another
+      // process legitimately already held, then propagating as a fatal
+      // error instead of the retry this branch was supposed to trigger.
+      // Treat both the same: someone else holds the lock, go around again.
+      if (err.code !== "EEXIST" && err.code !== "EPERM") throw err;
+      try {
+        const stat = await fs.stat(LOCK_PATH);
+        if (Date.now() - stat.mtimeMs > LOCK_STALE_MS) {
+          // Stale lock -- its holder almost certainly crashed rather than
+          // still legitimately working (see LOCK_STALE_MS above). Reclaim
+          // it and retry immediately rather than waiting out the backoff.
+          await retryTransientFsOp(() => fs.unlink(LOCK_PATH)).catch(() => {});
+          continue;
+        }
+      } catch {
+        // Lock disappeared between the failed open and this stat -- the
+        // holder just finished; loop around and try to acquire again.
+      }
+      await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
+    }
+  }
+}
+
+async function releaseLock() {
+  await retryTransientFsOp(() => fs.unlink(LOCK_PATH)).catch(() => {});
+}
+
+async function withLock(fn) {
+  await acquireLock();
+  try {
+    return await fn();
+  } finally {
+    await releaseLock();
+  }
+}
+
+// ---------------------------------------------------------------------------
 // State helpers
 // ---------------------------------------------------------------------------
 
@@ -54,9 +169,19 @@ async function readJson(filePath, fallback) {
   }
 }
 
+// Write-then-rename rather than a direct write -- `fs.rename` within the
+// same directory is atomic, so a reader (getProjectState,
+// getPreviousAgentOutput) can never observe a half-written file, even
+// without itself holding the lock above. This protects readers on its own;
+// it's the *mutators* racing each other on the read-modify-write sequence
+// that still need withLock (a lost update isn't a torn write -- an atomic
+// rename alone doesn't stop two writers from both reading the same stale
+// state and one clobbering the other's saved result).
 async function writeJson(filePath, data) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await fs.writeFile(filePath, JSON.stringify(data, null, 2), "utf8");
+  const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
+  await fs.writeFile(tmpPath, JSON.stringify(data, null, 2), "utf8");
+  await retryTransientFsOp(() => fs.rename(tmpPath, filePath));
 }
 
 function emptyState() {
@@ -83,7 +208,7 @@ async function saveState(state) {
 async function appendLog(entry) {
   await fs.mkdir(path.dirname(LOG_PATH), { recursive: true });
   const line = JSON.stringify({ timestamp: new Date().toISOString(), ...entry });
-  await fs.appendFile(LOG_PATH, line + "\n", "utf8");
+  await retryTransientFsOp(() => fs.appendFile(LOG_PATH, line + "\n", "utf8"));
 }
 
 function resolveWorkspacePath(inputPath) {
@@ -171,49 +296,51 @@ server.tool(
     workflow_step_id: z.string().optional(),
     called_by_execution_id: z.number().int().optional(),
   },
-  async ({ agent_slug, workflow_step_id, called_by_execution_id }) => {
-    const state = await loadState();
-    const id = state.nextExecutionId++;
-    state.executions.push({
-      id,
-      agent_slug,
-      workflow_step_id: workflow_step_id ?? null,
-      called_by_execution_id: called_by_execution_id ?? null,
-      status: "in_progress",
-      started_at: new Date().toISOString(),
-      completed_at: null,
-      result: null,
-      error_message: null,
-      stack_trace: null,
-      metadata: null,
-      retry_count: 0,
-    });
-    await saveState(state);
-    await appendLog({ execution_id: id, agent_slug, event_type: "agent_start", message: `${agent_slug} started` });
-    return textResult({ execution_id: id });
-  }
+  async ({ agent_slug, workflow_step_id, called_by_execution_id }) =>
+    withLock(async () => {
+      const state = await loadState();
+      const id = state.nextExecutionId++;
+      state.executions.push({
+        id,
+        agent_slug,
+        workflow_step_id: workflow_step_id ?? null,
+        called_by_execution_id: called_by_execution_id ?? null,
+        status: "in_progress",
+        started_at: new Date().toISOString(),
+        completed_at: null,
+        result: null,
+        error_message: null,
+        stack_trace: null,
+        metadata: null,
+        retry_count: 0,
+      });
+      await saveState(state);
+      await appendLog({ execution_id: id, agent_slug, event_type: "agent_start", message: `${agent_slug} started` });
+      return textResult({ execution_id: id });
+    })
 );
 
 server.tool(
   "agentCompleted",
   "Signal that an agent finished successfully. Provide the result/outputs for downstream agents.",
   { execution_id: z.number().int(), result: z.any().optional() },
-  async ({ execution_id, result }) => {
-    const state = await loadState();
-    const execution = findExecution(state, execution_id);
-    if (!execution) return errorResult(`Unknown execution_id ${execution_id}`);
-    execution.status = "complete";
-    execution.completed_at = new Date().toISOString();
-    execution.result = result ?? null;
-    await saveState(state);
-    await appendLog({
-      execution_id,
-      agent_slug: execution.agent_slug,
-      event_type: "agent_complete",
-      message: `${execution.agent_slug} completed`,
-    });
-    return textResult({ ok: true });
-  }
+  async ({ execution_id, result }) =>
+    withLock(async () => {
+      const state = await loadState();
+      const execution = findExecution(state, execution_id);
+      if (!execution) return errorResult(`Unknown execution_id ${execution_id}`);
+      execution.status = "complete";
+      execution.completed_at = new Date().toISOString();
+      execution.result = result ?? null;
+      await saveState(state);
+      await appendLog({
+        execution_id,
+        agent_slug: execution.agent_slug,
+        event_type: "agent_complete",
+        message: `${execution.agent_slug} completed`,
+      });
+      return textResult({ ok: true });
+    })
 );
 
 server.tool(
@@ -225,26 +352,27 @@ server.tool(
     stack_trace: z.string().optional(),
     metadata: z.any().optional(),
   },
-  async ({ execution_id, error_message, stack_trace, metadata }) => {
-    const state = await loadState();
-    const execution = findExecution(state, execution_id);
-    if (!execution) return errorResult(`Unknown execution_id ${execution_id}`);
-    execution.status = "failed";
-    execution.completed_at = new Date().toISOString();
-    execution.error_message = error_message;
-    execution.stack_trace = stack_trace ?? null;
-    execution.metadata = metadata ?? null;
-    execution.retry_count += 1;
-    await saveState(state);
-    await appendLog({
-      execution_id,
-      agent_slug: execution.agent_slug,
-      event_type: "agent_failed",
-      message: error_message,
-      metadata,
-    });
-    return textResult({ ok: true, retry_count: execution.retry_count });
-  }
+  async ({ execution_id, error_message, stack_trace, metadata }) =>
+    withLock(async () => {
+      const state = await loadState();
+      const execution = findExecution(state, execution_id);
+      if (!execution) return errorResult(`Unknown execution_id ${execution_id}`);
+      execution.status = "failed";
+      execution.completed_at = new Date().toISOString();
+      execution.error_message = error_message;
+      execution.stack_trace = stack_trace ?? null;
+      execution.metadata = metadata ?? null;
+      execution.retry_count += 1;
+      await saveState(state);
+      await appendLog({
+        execution_id,
+        agent_slug: execution.agent_slug,
+        event_type: "agent_failed",
+        message: error_message,
+        metadata,
+      });
+      return textResult({ ok: true, retry_count: execution.retry_count });
+    })
 );
 
 server.tool(
@@ -259,10 +387,11 @@ server.tool(
     message: z.string(),
     metadata: z.any().optional(),
   },
-  async ({ agent_slug, execution_id, event_type, message, metadata }) => {
-    await appendLog({ execution_id: execution_id ?? null, agent_slug, event_type, message, metadata });
-    return textResult({ ok: true });
-  }
+  async ({ agent_slug, execution_id, event_type, message, metadata }) =>
+    withLock(async () => {
+      await appendLog({ execution_id: execution_id ?? null, agent_slug, event_type, message, metadata });
+      return textResult({ ok: true });
+    })
 );
 
 // --- Escalation (Step 1 addition, not in the Step 2 event list — see README) --
@@ -276,29 +405,30 @@ server.tool(
     context: z.any().optional(),
     execution_id: z.number().int().optional(),
   },
-  async ({ agent_slug, reason, context, execution_id }) => {
-    const state = await loadState();
-    state.status = "escalated";
-    // Best-effort: if the execution_id is stale or unknown, still escalate
-    // rather than erroring -- a human is already needed, this shouldn't be
-    // the thing that blocks that.
-    if (execution_id !== undefined) {
-      const execution = findExecution(state, execution_id);
-      if (execution) {
-        execution.status = "escalated";
-        execution.completed_at = new Date().toISOString();
+  async ({ agent_slug, reason, context, execution_id }) =>
+    withLock(async () => {
+      const state = await loadState();
+      state.status = "escalated";
+      // Best-effort: if the execution_id is stale or unknown, still escalate
+      // rather than erroring -- a human is already needed, this shouldn't be
+      // the thing that blocks that.
+      if (execution_id !== undefined) {
+        const execution = findExecution(state, execution_id);
+        if (execution) {
+          execution.status = "escalated";
+          execution.completed_at = new Date().toISOString();
+        }
       }
-    }
-    await saveState(state);
-    await appendLog({
-      execution_id: execution_id ?? null,
-      agent_slug,
-      event_type: "escalation",
-      message: reason,
-      metadata: context,
-    });
-    return textResult({ ok: true, status: "escalated" });
-  }
+      await saveState(state);
+      await appendLog({
+        execution_id: execution_id ?? null,
+        agent_slug,
+        event_type: "escalation",
+        message: reason,
+        metadata: context,
+      });
+      return textResult({ ok: true, status: "escalated" });
+    })
 );
 
 // --- File operation tools (operate on the container filesystem directly) -----
@@ -410,18 +540,19 @@ server.tool(
   "set_env_var",
   "Set an environment variable for the rest of this session -- every later execute_command call (and anything it spawns, e.g. Prisma CLI, a dev server) will see the new value. Session-scoped only: not written to any file, doesn't survive a container restart. Use for a per-run credential/connection-string override (e.g. a freshly provisioned database branch's DATABASE_URL) that must reach real tooling, not just this MCP server's own bookkeeping.",
   { agent_slug: z.string(), name: z.string(), value: z.string(), execution_id: z.number().int().optional() },
-  async ({ agent_slug, name, value, execution_id }) => {
-    process.env[name] = value;
-    // Never log the value itself -- this exists specifically for
-    // connection strings/credentials.
-    await appendLog({
-      execution_id: execution_id ?? null,
-      agent_slug,
-      event_type: "env_var_set",
-      message: `${name} set for the remainder of this session`,
-    });
-    return textResult({ ok: true, name });
-  }
+  async ({ agent_slug, name, value, execution_id }) =>
+    withLock(async () => {
+      process.env[name] = value;
+      // Never log the value itself -- this exists specifically for
+      // connection strings/credentials.
+      await appendLog({
+        execution_id: execution_id ?? null,
+        agent_slug,
+        event_type: "env_var_set",
+        message: `${name} set for the remainder of this session`,
+      });
+      return textResult({ ok: true, name });
+    })
 );
 
 server.tool(
@@ -452,29 +583,53 @@ server.tool(
 
 server.tool(
   "git_commit",
-  "Stage all changes and commit them in the workspace git repo.",
-  { agent_slug: z.string(), message: z.string(), execution_id: z.number().int().optional() },
-  async ({ agent_slug, message, execution_id }) => {
-    try {
-      await execAsync("git add -A", { cwd: WORKSPACE_DIR });
-      const { stdout } = await execAsync(`git commit -m ${JSON.stringify(message)}`, {
-        cwd: WORKSPACE_DIR,
-      });
-      const { stdout: hash } = await execAsync("git rev-parse --short HEAD", {
-        cwd: WORKSPACE_DIR,
-      });
-      await appendLog({
-        execution_id: execution_id ?? null,
-        agent_slug,
-        event_type: "git_commit",
-        message,
-        metadata: { hash: hash.trim() },
-      });
-      return textResult({ ok: true, output: stdout, hash: hash.trim() });
-    } catch (err) {
-      return errorResult(`git commit failed: ${err.stderr ?? err.message}`);
-    }
-  }
+  "Stage exactly `files` (workspace-relative paths -- a file or a directory, git handles both, including a deletion when a listed path was removed) and commit them. `files` is required and non-empty -- there is deliberately no way to stage everything in the tree with this tool. Added 2026-09-03: `git add -A` used to be the whole implementation, which silently swept up whatever else happened to be sitting in the workspace at commit time -- fine with one agent active, a real misattribution risk (another agent's in-progress, not-yet-ready edits landing in your commit) the moment more than one agent is genuinely running concurrently against the same workspace. Name only the files this unit of work actually touched -- you already know them, you just wrote them.",
+  {
+    agent_slug: z.string(),
+    message: z.string(),
+    files: z
+      .array(z.string())
+      .min(1)
+      .describe(
+        "Workspace-relative paths this unit of work touched -- required, non-empty. Never pass a blanket '.' or the whole tree; name the specific files/directories you actually wrote or modified."
+      ),
+    execution_id: z.number().int().optional(),
+  },
+  async ({ agent_slug, message, files, execution_id }) =>
+    // Also serialized under the same lock as the state/log mutators above --
+    // git's own `.git/index.lock` would already stop two concurrent
+    // `git commit` calls from corrupting the repo, but it does so by making
+    // the second call fail outright (a raw git error an agent then has to
+    // puzzle over), not by making it wait its turn cleanly. Note this still
+    // only serializes the *commit* operation itself against other MCP tool
+    // calls -- it does not make it safe for two agents to be concurrently
+    // editing the same working tree in the first place (see the lock's own
+    // header comment above). `files` (above) is the fix for the OTHER half
+    // of that problem -- that a commit's own `git add` would sweep up
+    // whatever else was in the tree, regardless of how well the commit
+    // operation itself is serialized.
+    withLock(async () => {
+      try {
+        const addTargets = files.map((f) => JSON.stringify(f)).join(" ");
+        await execAsync(`git add -- ${addTargets}`, { cwd: WORKSPACE_DIR });
+        const { stdout } = await execAsync(`git commit -m ${JSON.stringify(message)}`, {
+          cwd: WORKSPACE_DIR,
+        });
+        const { stdout: hash } = await execAsync("git rev-parse --short HEAD", {
+          cwd: WORKSPACE_DIR,
+        });
+        await appendLog({
+          execution_id: execution_id ?? null,
+          agent_slug,
+          event_type: "git_commit",
+          message,
+          metadata: { hash: hash.trim(), files },
+        });
+        return textResult({ ok: true, output: stdout, hash: hash.trim() });
+      } catch (err) {
+        return errorResult(`git commit failed: ${err.stderr ?? err.message}`);
+      }
+    })
 );
 
 server.tool(

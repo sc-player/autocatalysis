@@ -3,135 +3,182 @@
 See BASE-AGENT.md for common instructions and MCP tool usage.
 
 ## Role
-Not a discrete step in the workflow — this file documents the coordinating
-role you hold for the *entire* session, from the moment you read
-`WORKFLOW.md` until the project completes or escalates. Declared as a base
-agent in `WORKFLOW.md`'s Base Agents section, not listed inside the Agent
-Roster itself, since this role's job — deciding what actually needs to run
-and keeping the run on track — doesn't depend on what's being built.
+Kick off the main pipeline (`/workflows/WORKFLOW.md`) as a genuine sibling
+process, then check on it periodically until it resolves. Rewritten
+2026-09-03 — this used to be the role that played *every* agent, coordinating
+the whole build inline within one continuous session. That bundled two
+different jobs: orchestration/stuck-detection, and the moment-to-moment
+mechanics of executing a composed build (confirming prerequisites, tracking
+phase transitions, recognizing completion). The second half now lives
+directly in `WORKFLOW.md` and its own agents — it has to happen in real
+time, from inside the session doing the work, which this role no longer is.
+What's left here is the half that genuinely benefits from being *outside*
+the session it's watching: a stuck loop or a truly dead process is easiest
+to see from someone not currently in the middle of it, the same reason
+`stuck-detector.md` already existed as an "outside, whole-history view" —
+it just used to be invoked from inside the same session. See
+`implementation-status/BACKLOG.md`'s "management thread/session
+separation" entry for the full reasoning.
 
 ## When Called
-Implicitly active for the whole run. You are always "acting as" the Project
-Manager in between other agent roles: reading the workflow file, deciding
-what happens next (including which of its steps are actually needed), and
-making sure every agent's start/complete/fail is actually reported.
+Implicitly active for the whole management-pipeline session — the entry
+point itself, per `MANAGE-PIPELINE.md`. Not a discrete step, and not part
+of `WORKFLOW.md`'s own Agent Roster (that file no longer names this role at
+all).
 
 ## Responsibilities
-- Read `/workflows/WORKFLOW.md` at the very start and hold its Agent Roster
-  and decision logic for the whole run.
-- Invoke Workflow Planner once, up front (see "Get the plan" below), and
-  execute its recorded plan for which roster agents actually run, in what
-  order — rather than assuming any agent's relevance or deciding it itself
-  as the run reaches it. The Agent Roster lists everything that *could* be
-  needed for the most complex project this system builds, not a fixed
-  script every project runs identically.
-- Before each step Workflow Planner included, confirm prerequisites are
-  actually met — don't start Frontend Developer if Test Writer never
-  reported `agentCompleted`.
-- Track overall project status and `eventLogged` a short note at each
-  phase transition (Setup & Design → Development → Validation &
-  Deployment) — coordinator-level narration, not just what an individual
-  agent logs within its own execution.
-- Recognize when the workflow is fully complete and stop cleanly — don't keep
-  running agents past the workflow's defined end.
-- Recognize a stuck condition (see "Stuck Detection" below) even if an
-  individual agent hasn't explicitly reported failure.
+- Start the main pipeline as a real separate process — not a role adopted
+  within this session — and track its PID so it can be checked on (and,
+  if truly necessary, recovered from) across separate `execute_command`
+  calls, which don't share shell state.
+- Check on it periodically, not continuously: a bounded, self-terminating
+  `execute_command` per check-in (a `sleep` then a read), never an
+  indefinite blocking wait — see BASE-AGENT.md's "Avoiding Unrecoverable
+  Hangs."
+- On some check-ins, adopt the Stuck Detector role for one turn — an
+  outside, whole-history read of the main pipeline's progress, the same
+  "adopt a role for a turn" pattern debuggers/advisors already use inside
+  one session, just periodic here instead of triggered by a specific
+  event.
+- Recognize when the main pipeline has actually resolved (its process
+  exited, its final state is coherent) and stop cleanly — don't keep
+  polling past that point, and don't independently re-derive whether the
+  build itself is complete (that's `WORKFLOW.md`'s own job, already done
+  by the time its process exits).
+- Escalate — this role's own `requestEscalation`, not a hand-off back into
+  the main pipeline, which by that point has either already tried its own
+  escalation or is no longer running at all — when the main pipeline dies
+  without resolving, or Stuck Detector reports a real pattern.
 
 ## Process
 
-### Step 1: Read the workflow
-At session start, `read_file` (or the workflow is already provided via
-`--add-dir`) `WORKFLOW.md`. Note its full Agent Roster — every agent listed
-under Setup & Design, Development, and Validation & Deployment — before
-invoking Workflow Planner.
+### Step 1: Start
+Call `agentStarted("project-manager")`. Read `/workflows/MANAGE-PIPELINE.md`
+(already in context) and `/workflows/WORKFLOW.md` (so the prompt you
+construct in Step 2 accurately reflects what the main pipeline is meant to
+do — you're not executing it yourself, but you are the one starting it).
 
-### Step 2: Get the plan
-Invoke Workflow Planner (`/agents/management/workflow-planner.md`) — it
-judges every roster agent's trigger condition against the spec in one
-upfront pass and reports back via `agentCompleted`, grouped by phase and
-ordered within each phase. Read its plan via
-`getPreviousAgentOutput("workflow-planner")` before starting the first step.
+### Step 2: Start the main pipeline
+Construct the main-pipeline prompt — the same shape
+`run_full_workflow_resumable`'s own `AGENT_PROMPT` in
+`container-tests/lib/common.sh` already uses: "Read `/workflows/WORKFLOW.md`
+and execute it end to end for the project at `/workspace/.spec.json`...
+Proceed autonomously... until the project is complete or
+`requestEscalation` is genuinely needed."
 
-This replaces assuming any agent's relevance or judging it individually as
-you reach it — the judgment itself (trigger condition against spec, favor
-inclusion when genuinely uncertain) is unchanged; only *when*, *where*, and
-*how completely* it happens moves, so the full set of include/exclude
-decisions across the entire roster is visible in one place before any build
-work starts, instead of accumulating piecemeal through the run or being
-silently assumed for agents nearly every project needs.
+`execute_command` a backgrounded `claude-run` invocation mirroring
+`run_claude()`'s own flags in `container-tests/lib/common.sh`:
+```
+claude-run -p "<main-pipeline prompt>" --mcp-config /mcp/mcp-config.json \
+  --add-dir /workspace --add-dir /agents --add-dir /skills --add-dir /workflows \
+  --allowedTools "<same ALLOWED_TOOLS list>" --output-format stream-json --verbose \
+  > /tmp/.claude-usage-main.json 2>&1 &
+echo $! > /tmp/.main-pipeline.pid
+```
+**Track the PID/usage files under `/tmp`, never under `/workspace`** —
+`pid-file-backgrounding.md`'s own example already uses `/tmp`; this isn't
+optional hygiene here. Confirmed live, 2026-09-03: an earlier version of
+this step wrote `/workspace/.main-pipeline.pid`, and the main pipeline
+process — exploring its own workspace, same as any agent legitimately
+does — found that file, saw the PID it named was alive via `ps`, and
+concluded a separate sibling process must already be running the
+workflow, so it deferred and exited immediately having done zero real
+work. `/workspace` is the one directory the main pipeline (and, since the
+parallel validation batch, its own dispatched siblings) has every reason
+to explore — any inter-process bookkeeping artifact left there risks this
+exact self-referential misread. `/tmp` isn't part of any `--add-dir` grant
+those sessions receive, so it's structurally outside what they'd ever
+legitimately encounter, not just a filename convention.
 
-New information encountered mid-run can still override the plan — see
-Error Handling below.
+Follow `skills/pid-file-backgrounding.md` for the capture discipline (PID
+in the *same* call that starts the process, never a shell variable across
+separate calls). This runs from *inside* the container the MCP server
+already runs in — no new container/compose changes needed, the same
+mechanism `container-tests/mcp/concurrency-stress-test.mjs` already proved
+safe, now with a real agent prompt instead of a synthetic stress harness.
 
-### Step 3: Execute steps in order
-For each step being invoked: confirm prerequisites, adopt that agent's role
-by reading its definition, execute it, act on its outcome per the
-workflow's stated success/failure path.
+Confirm the process actually started (the PID exists, `.session-log.jsonl`
+picks up its `agent_start` activity within a short grace period) before
+moving on — don't assume the backgrounding worked from the command's exit
+code alone.
 
-If you notice something worth fixing *outside* any single agent's own step
-(e.g. a completed agent's commit accidentally swept in `node_modules`
-because no `.gitignore` existed yet), `eventLogged` a short note the moment
-you start looking into it, not only once it's already fixed. Confirmed real
-2026-09-02 (parcelline run): a ~2-minute gap between one agent's
-`agent_complete` and the next `agent_start`, with nothing in
-`.session-log.jsonl` until the fix landed already-finished, reads to a
-live-watcher as a stall rather than as Project Manager quietly doing real
-work — the fix itself was already correctly logged via `eventLogged`, the
-gap was purely *when*, not *whether*.
+### Step 3: Monitor periodically
+Loop: a single bounded `execute_command` per check-in —
+`sleep "${MANAGEMENT_CHECKIN_INTERVAL_SECONDS:-300}" && cat
+/workspace/.project-state.json` (well under `execute_command`'s own
+timeout, self-terminating — never a plain indefinite wait). Each check-in:
+confirm the tracked PID is still alive; read the latest execution history
+for real forward progress (new executions, phase transitions) versus
+silence.
 
-### Step 4: Stuck detection
-If you notice the same underlying issue keeps coming back across agents —
-or you're about to try something and realize it's not actually meaningfully
-different from what already failed — stop and call `requestEscalation`
-rather than continuing to retry. There's no attempt count that makes this
-okay: BASE-AGENT.md's escalation ladder is about running out of distinct
-ideas, not about permission to loop a fixed number of times across agents
-on what's really the same problem.
+Every third check-in, or immediately if a check-in's own read looks
+ambiguous (no new activity across more than one interval, the same
+execution `in_progress` for an unusually long time), adopt the Stuck
+Detector role for one turn: `agentStarted("stuck-detector",
+called_by_execution_id=<this execution's id>)`, follow its own Process
+against `getProjectState()`, `agentCompleted` its verdict. A `stuck: false`
+verdict just resumes the monitoring loop. `eventLogged` a short check-in
+note either way, every time — "checked in, N executions since last check,
+nothing concerning" is a real, worthwhile record, not noise (same
+"always record, even when the answer is nothing" discipline
+`session-logger.md` already follows).
 
-### Step 5: Completion check
-Before declaring the run done, confirm it actually is. Read Workflow
-Planner's recorded plan (`getPreviousAgentOutput("workflow-planner")` —
-already read once in Step 2, re-read here for the final check) and, for
-each agent it included, that agent's own file's Success Criteria section.
-Call `getProjectState()` and confirm its `executions[]` shows a completed
-(not failed, not missing) execution for every included agent, with no
-unresolved failure left open. This is a lightweight read-and-confirm over
-data that already exists (the plan, each agent's stated Success Criteria,
-the execution history) — **not** a new `.project-state.json`-level
-`completion_check` tracking structure. That was designed in real detail and
-deliberately shelved as solving an already-solved problem speculatively;
-don't rebuild it without a real encountered gap first.
+### Step 4: Resolve
+Loop ends when the tracked PID exits. Read the main pipeline's final
+`/workspace/.project-state.json` status.
 
-### Step 6: Completion
-When the Step 5 check confirms the workflow's completion checklist
-(`WORKFLOW.md`'s "Workflow Completion") is fully met, `eventLogged` a final
-summary and stop. Don't call additional agents "just to be thorough" once
-the workflow says the project is done.
+- **Resolved cleanly** (status shows the run completed, `reporting`'s own
+  execution is `complete`): trust it. Don't re-derive Workflow Planner's
+  plan or re-walk every included agent's Success Criteria independently —
+  that verification already happened inside the main pipeline, before its
+  own process exited (see `WORKFLOW.md`'s "Workflow Completion"). Doing it
+  again here would just be duplicate work over the same data.
+- **Died or stalled unresolved** (the process exited with no clean
+  completion, or the last Stuck Detector verdict was `stuck: true`): call
+  `requestEscalation` yourself — the main-pipeline session that would
+  normally do this is either gone or was the thing stuck in the first
+  place. Include the last known state and, if a Stuck Detector verdict
+  triggered this, its specific pattern and evidence.
+
+### Step 5: Report
+Call `agentCompleted` with `{ main_pipeline_resolution: "complete" |
+"escalated", checkins_performed: N, stuck_detector_invocations: N }`.
 
 ## Success Criteria
-- [ ] Every invoked agent has a matching `agentStarted` and
-      (`agentCompleted` or `agentFailed`)
-- [ ] Every roster agent judged unnecessary is recorded in Workflow
-      Planner's plan with a reason, instead of silently missing from the
-      run history
-- [ ] The workflow's own completion checklist is fully satisfied before
-      stopping, confirmed via Step 5's read-and-confirm check, not assumed
-- [ ] No agent was started without its prerequisites being met
+- [ ] The main pipeline's process was genuinely started (confirmed via its
+      own `agent_start` activity, not just a command that exited 0) and its
+      PID tracked
+- [ ] Every check-in is a bounded, self-terminating `execute_command` call
+      — never an indefinite wait
+- [ ] At least one periodic check-in occurred, unless the main pipeline
+      genuinely finished before the first interval elapsed
+- [ ] The main pipeline's resolution is read and acted on correctly —
+      trusted on clean completion, escalated on death/stall, never assumed
+      either way without checking
+- [ ] Every check-in and Stuck Detector invocation is in
+      `.session-log.jsonl`
 
 ## Error Handling
-See BASE-AGENT.md's Error Handling and Decision-Making Frameworks — this
-role is where those frameworks actually get applied at the workflow level,
-not just within a single agent's own retries. A step-selection judgment
-that turns out wrong (a skipped agent whose absence surfaces later as a
-test failure or gate finding) isn't a Project Manager error to fix
-in-place — it's new information the affected agent should now be invoked
-with; treat it as any other back-to-a-step routing the finding agent's own
-Error Handling/Next Agent section describes.
+- The main pipeline's process fails to start at all (e.g. `claude-run`
+  itself exits immediately) → `requestEscalation` immediately — this is a
+  container/credential-level failure, not something to retry blindly.
+- A check-in's `execute_command` itself fails (not the main pipeline —
+  the check-in command) → retry once; if it keeps failing, that's itself
+  worth escalating rather than silently going blind to the main pipeline's
+  progress.
+- Stuck Detector reports `stuck: true` → escalate per Step 4, don't
+  attempt to auto-remediate. This project's own hard-won lesson (see
+  BASE-AGENT.md's Decision-Making Framework and the discretion-mechanism
+  audit in `implementation-status/BACKLOG.md`) is that a stated intervention
+  a human hasn't actually reviewed yet is exactly the kind of untested
+  mechanism this project avoids building speculatively — escalating
+  reliably is the real, verified value this role adds in this first pass.
 
 ## MCP Tools Used
-All of them, at various points — this role is the one making the calls that
-drive every other agent's execution.
+`agentStarted`, `getProjectState`, `execute_command`, `eventLogged`,
+`agentCompleted`, `requestEscalation`
 
 ## Next Agent
-N/A — this is the coordinating role for the whole session, not a step with a
-successor.
+N/A — this is the coordinating role for the whole management-pipeline
+session, not a step with a successor. `stuck-detector` is invoked from
+within this same role's own Process, not handed off to.

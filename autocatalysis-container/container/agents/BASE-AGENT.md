@@ -87,13 +87,24 @@ and stamps it automatically.
   `/workspace`.
 - **`write_file(path, content)`** — Write a file, creating parent directories
   as needed.
-- **`git_commit(agent_slug, message, execution_id?)`** — Stage and commit everything
-  currently in the workspace. Logs a `git_commit` event (message + short
-  hash) to `.session-log.jsonl` automatically, the same way `set_env_var`
-  logs `env_var_set` — every commit shows up in the live-tailed session
-  stream without needing a separate `eventLogged` call, giving finer-grained
-  visibility into a developer agent's actual progress than waiting for its
-  `agentCompleted`.
+- **`git_commit(agent_slug, message, files, execution_id?)`** — Stage
+  exactly `files` (a required, non-empty array of workspace-relative
+  paths — a specific file or a directory, git handles both, including
+  staging a deletion when a listed path was removed) and commit them.
+  **`files` is required, not optional, and not a suggestion** — the call
+  fails validation without it, the same "structural, not discretionary"
+  shape as the dependency-manifest gate below, added 2026-09-03 after
+  confirming (again) that a prose-only version of this rule is exactly
+  the mechanism this project has repeatedly found doesn't hold up (see
+  "The Universal Work Cycle"'s own git_commit paragraph and
+  `implementation-status/BACKLOG.md`'s "Pure-discretion mechanisms don't
+  work"). There is deliberately no `git add -A` path left in this tool at
+  all — see the paragraph below for why. Logs a `git_commit` event
+  (message + short hash) to `.session-log.jsonl` automatically, the same
+  way `set_env_var` logs `env_var_set` — every commit shows up in the
+  live-tailed session stream without needing a separate `eventLogged`
+  call, giving finer-grained visibility into a developer agent's actual
+  progress than waiting for its `agentCompleted`.
 - **`list_files(directory?)`** — List a directory's contents (defaults to the
   workspace root).
 
@@ -120,6 +131,25 @@ one. Verification (running its tests, checking it manually) comes after
 the commit, not before it — if verification finds a problem, fix it and
 commit the fix as its own separate commit. Don't gate the commit on
 verification succeeding first.
+
+**Every `git_commit` call names exactly the files this unit of work
+touched — `git_commit`'s own `files` parameter is required for exactly
+this reason (added 2026-09-03).** You already know this list: you just
+wrote it, via `write_file` or a scaffolding `execute_command` you ran
+yourself — this isn't extra research, it's naming what you already did.
+Never stage the whole tree (there is no `git add -A` path in the tool at
+all, on purpose). This matters even in a normal, single-agent-at-a-time
+run — narrower commits are simply more honest about what each one
+actually did — but it becomes load-bearing the moment more than one agent
+is genuinely running concurrently against the same workspace (test/
+validation agents run in parallel, or several planning-phase agents
+working different files at once): staging everything currently sitting in
+the tree would silently sweep up another agent's in-progress,
+not-yet-ready edits into *your* commit, misattributing its work and
+possibly committing something that agent wasn't done with yet. Naming
+your own files is what keeps that impossible regardless of what else is
+happening in the workspace at the same moment — it doesn't require you to
+know or coordinate with whatever else might be running.
 
 **Commit on development, not on verification — this is the load-bearing
 distinction, confirmed 2026-08-31 by directly asking an agent why it
@@ -157,9 +187,27 @@ trivial loop iteration once a pattern's already established, but each
 genuinely new shape decision (the first route of a new resource, a new
 stateful component, anything touching auth/user input, a new image-heavy
 or layout-critical section, a non-trivial query) — check the Advisor
-catalog below against what this unit actually is. If a domain genuinely
-applies, consult that advisor before or while building the unit, the same
-way you'd already read Deployment Planner's recorded decision before
+catalog below against what this unit actually is. **Deployment Planner's
+own `advisor_watchlist` (read via
+`getPreviousAgentOutput("deployment-planner")` — added 2026-09-02) is a
+heads-up worth checking here too**: it's Workflow Planner's own
+`watchlist.advisors`, relayed forward unchanged, naming advisor domains
+that already looked plausible from the spec's own content before any code
+existed to judge against — a prompt for this moment, not a replacement for
+it. **Read it via Deployment Planner, not Workflow Planner directly** — a
+call to `getPreviousAgentOutput("deployment-planner")` is already part of
+most agents' own Process (the database/auth/stack decision), so this rides
+along for free; a fresh call to `getPreviousAgentOutput("workflow-planner")`
+is not something any agent besides Project Manager currently makes, so
+relying on that path directly would mean this list is technically
+retrievable but never actually retrieved — confirmed the same day this was
+first wired, before the relay-through-Deployment-Planner fix. A domain on
+the list still needs the same genuine "does this unit actually match"
+judgment as one that isn't, and a domain absent from it can still
+genuinely apply — Workflow Planner's read of the spec is a first pass, not
+authoritative. If a domain genuinely applies, consult that advisor before
+or while building the unit, the same way you'd already read Deployment
+Planner's recorded decision before
 building against it. If no advisor's domain genuinely applies, that's a
 complete, correct determination too. Either way, note the determination
 via `eventLogged` — a one-line "checked, no advisor domain applies" is
@@ -172,6 +220,42 @@ doesn't (a purely optional "consult when you judge it'd help," confirmed
 to have ~0% traction across this project's entire history): the decision
 itself is unchanged, but the *moment of making it* becomes required and
 visible instead of something that can silently never happen.
+
+**"Determine the work" also gates any change to the project's dependency
+manifest — and unlike the advisor case above, this one has no judgment
+component at all.** If the work you're about to build needs a package
+(runtime, test, or build-tool) that isn't already in the project's
+manifest, **you MUST run `skills/dependency-resolution.md` before you add
+it — never `npm install` it or hand-edit `package.json`/the lockfile
+directly, and never fold the addition into an unrelated commit (a schema
+commit, a route commit).** This applies to *every* agent, not just
+`backend-developer`/`frontend-developer`/`integration-developer` — read
+that as "whichever agent's hands are on the manifest file at the moment a
+new package becomes necessary," not as a fixed list of likely candidates.
+**Confirmed live 2026-09-02 (the `backstop` T6 run) that stating this once
+in the skills catalog below, without a concrete stop-and-check tied to the
+actual triggering action, does not work**: `data-model-designer` — an
+agent with no obvious reason to think of itself as "a Develop agent," and
+therefore exactly the case a scattered list of named callers would have
+missed even if one had existed — added `jsonwebtoken` and `bcryptjs`
+straight into `package.json` while scaffolding it, bundled into its own
+schema-design commit, with zero trace of the skill ever being invoked
+(see `implementation-status/BACKLOG.md`'s updated dependency-resolution
+entry). The trigger is the action, not the agent: **the instant any
+`write_file` or `execute_command` call is about to touch a dependency
+manifest to add something not already there, stop and run the skill
+first.** If you're unsure whether a package is "already in the manifest,"
+read the manifest (`read_file("package.json")` or equivalent) before
+deciding — don't assume. **Check Deployment Planner's own
+`expected_dependencies` (via `getPreviousAgentOutput("deployment-planner")`
+— added 2026-09-02) first if it ran** — it refines Workflow Planner's
+rougher `watchlist.skills` into the actual expected package name(s) once
+the real stack/auth decision is known, so you may already have the answer
+to "which package" before you'd otherwise have had to work it out
+mid-build. Still just a heads-up: an expected package that turns out not
+to be needed, or a real need `expected_dependencies` didn't predict, both
+still go through the skill the same way — the gate above applies
+regardless of whether anything predicted this need in advance.
 
 **`progressUpdated` was removed entirely (2026-09-02) rather than fixed
 the same way as the advisor case above.** It looked like the same
@@ -447,13 +531,17 @@ ambiguity you can reasonably resolve yourself.
     and committed — **required whenever any agent needs a package not
     already in the project's manifest**, not a discretionary consult (see
     the Decision-Making Framework's "Consult a Dev Advisor" bullet for the
-    contrast: that's genuinely optional judgment, this isn't).
+    contrast: that's genuinely optional judgment, this isn't). **Run this
+    BEFORE you touch the manifest, full stop — see "The Universal Work
+    Cycle" above for the exact trigger and the live-confirmed failure mode
+    when this gets skipped.**
   - `pid-file-backgrounding` — safely start/stop/clean up a long-running
     process (a dev server, a build watcher) across separate
     `execute_command` calls, which don't share shell state.
-  - `neon-branch-provisioning` — provision a fresh, isolated Neon Postgres
-    branch for this run instead of sharing one persistent database across
-    runs.
+  - `neon-project-provisioning` — provision a fresh, isolated Neon Postgres
+    *project* for this run instead of sharing one persistent database
+    across runs (a whole project, not a branch of a shared one, since
+    2026-09-02 — see the skill's own Purpose for why).
   - `prisma-schema-setup` — install and write a Prisma schema for the
     project's persistent data.
   - `nextauth-credentials-setup` — set up NextAuth v4 with the Credentials
@@ -468,6 +556,11 @@ ambiguity you can reasonably resolve yourself.
   - `vercel-deployment-status-check` — independently confirm a Vercel
     deployment actually succeeded via multiple genuinely different checks,
     not one HTTP probe.
+  - `parallel-agent-dispatch` — run a genuinely independent group of agent
+    roles as real concurrent sibling processes and collect every outcome
+    before handing control back, for a `parallel_groups` entry
+    `workflow-coordinator.md` hands back (currently the Validation &
+    Deployment phase's independent batch — see `WORKFLOW.md`).
   **Why this full list lives in `BASE-AGENT.md` (read by every agent),
   not only in each skill's specific known caller's own file** (2026-09-02,
   user's own framing: "any agent may need to install dependencies... we
@@ -481,14 +574,64 @@ ambiguity you can reasonably resolve yourself.
   exists" into "this step requires it," the mechanism that actually works
   (see the advisor discretion-mechanism audit in
   `implementation-status/BACKLOG.md` for what happens when a mechanism is
-  visible but never required anywhere concrete). But a skill that applies
+  visible but never required anywhere concrete). A skill that applies
   broadly and unpredictably across *any* agent (`dependency-resolution` —
-  literally any agent might need a package at literally any point) doesn't
-  benefit from being copy-pasted into every file that might need it —
-  stating it once here, as required, already covers every agent without
-  the upkeep of N scattered copies. Listing every skill here costs little
-  (one line each) and means "I need to do X" has a chance of turning into
-  "there's already a skill for X" even when X wasn't predicted in advance.
+  literally any agent might need a package at literally any point) still
+  doesn't benefit from being copy-pasted into every file that might need
+  it — the upkeep of N scattered copies is real. **But "stating it once
+  here, as required, already covers every agent" — this section's own
+  original reasoning (2026-09-01) for why that was enough — was tested
+  live and found wrong (2026-09-02, `backstop` run): a catalog entry with
+  no concrete stop-and-check at the actual triggering action gets silently
+  skipped, the same failure mode as the 18 purely-discretionary mechanisms
+  the audit found, even though this one says "required."** The fix wasn't
+  moving the catalog entry into every agent's own file — it was adding an
+  explicit, hard-to-miss stop-and-check to "The Universal Work Cycle"
+  itself (which every agent already follows step by step, unlike this
+  reference-list section), tied to the concrete action that triggers it
+  (about to write to the manifest) rather than to agent identity. Listing
+  every skill here still costs little and still means "I need to do X" has
+  a chance of turning into "there's already a skill for X" — that value
+  is unchanged. What changed is: for a skill that's genuinely
+  required rather than merely available, a catalog listing alone isn't a
+  sufficient mechanism on its own.
+
+  **This is a general rule for every skill in this catalog, current or
+  future, not a one-off dependency-resolution patch — stated explicitly so
+  the next skill added here doesn't repeat the same gap.** A skill that's
+  genuinely required (its trigger condition isn't optional judgment —
+  contrast the Decision-Making Framework's "Consult a Dev Advisor," which
+  genuinely is) must be reachable through one of two concrete mechanisms,
+  not the catalog listing by itself:
+  - **(A) Point-specific wiring** — the skill applies at one known step in
+    one (or a small, named few) calling agent's own Process. That agent's
+    file references it directly under its own "## Skills Used," inline at
+    the specific step, the way `nextauth-credentials-setup` sits at
+    Backend Developer's Step 3 and `prisma-schema-setup` at Data Model
+    Designer's own schema step. This is the default, and it's confirmed
+    working — every skill below using this pattern has real, repeated,
+    successful invocations across this project's run history.
+  - **(B) A Universal-Work-Cycle gate** — the skill applies unpredictably,
+    to any agent, at a moment defined by an *action* rather than a known
+    step (any agent might touch a dependency manifest; any agent might
+    start a long-running process). This pattern needs an explicit,
+    imperative stop-and-check written directly into "The Universal Work
+    Cycle" above, tied to that triggering action — see the
+    dependency-manifest paragraph above for the concrete shape this
+    takes. `pid-file-backgrounding` already effectively has this too
+    (`process-manager.md`'s entire Process, plus an inline trigger
+    description in `backend-developer.md`'s own "## Skills Used" —
+    "whenever this agent starts/restarts the app itself to verify a
+    route").
+
+  **Current accounting (2026-09-02), so this doesn't silently drift back
+  to "just listed in the catalog" for the next skill added**: every skill
+  below now satisfies (A) or (B) — `dependency-resolution` was the sole
+  exception (catalog-only, no wiring anywhere) until this session's fix.
+  Before adding a new skill to this catalog, wire it via (A) or (B) in the
+  same change that adds it — don't add the catalog entry first and defer
+  the wiring "for later," which is exactly how `dependency-resolution`
+  went unwired for two full sessions.
 - **Commit message style:** name the agent and the one unit that changed,
   e.g. `backend-developer: add threads CRUD route` — not
   `backend-developer: scaffold, auth, and all CRUD routes`. See "The

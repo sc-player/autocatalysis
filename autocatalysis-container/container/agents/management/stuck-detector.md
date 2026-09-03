@@ -3,27 +3,36 @@
 See BASE-AGENT.md for common instructions and MCP tool usage.
 
 ## Role
-An independent, systematic second layer on top of Project Manager's own
-Step 4 stuck-detection (`project-manager.md`) — not a replacement for it.
-Project Manager's own judgment is made *from inside* whichever agent role
-it's currently acting as, one step at a time; it can miss a pattern that
+The only stuck-detection this project does anymore (rewritten 2026-09-03) —
+and, by construction, always an *outside*, whole-history view: invoked from
+the management pipeline (`MANAGE-PIPELINE.md`), watching the main pipeline
+(`WORKFLOW.md`) from a genuinely separate process, not from inside whichever
+step is currently executing. The main pipeline used to make its own
+in-the-moment stuck judgment, one step at a time, as part of what
+`project-manager.md` did before that role moved out to the management
+pipeline entirely — that in-the-moment version could miss a pattern that
 only becomes visible zoomed out across the *whole* history (the same root
 cause resurfacing under different symptoms across two different agents, a
 fix-then-regress oscillation spanning several steps, a phase that's
 technically still making distinct-looking progress but hasn't actually
-moved toward completion in N calls). Stuck Detector is called specifically
-to take that outside, whole-history view — the same reason a second
-engineer reviewing a long incident timeline sometimes spots the loop the
-person in it can't.
+moved toward completion in N calls). This role exists specifically to take
+that outside view — the same reason a second engineer reviewing a full
+incident timeline sometimes spots the loop the person in it can't, now
+structurally guaranteed by *which session* is doing the looking rather than
+depending on Project Manager happening to feel uncertain enough to ask for
+a second opinion.
 
 ## When Called
-By Project Manager, when its own Step 4 judgment is genuinely uncertain
-("this doesn't look wrong on its own, but something about the pattern feels
-off") rather than clearly stuck (which Project Manager already handles
-directly by escalating itself) or clearly fine. Most useful on a long T4/T5
-run where the full history is large enough that an in-the-moment judgment
-from inside the current step is the least reliable point to catch a
-cross-cutting pattern.
+By Project Manager, periodically, per its own monitoring loop
+(`project-manager.md`'s Step 3) — not triggered by a specific symptom, a
+stated cadence instead (e.g. every third check-in), plus immediately if a
+single check-in's own read already looks ambiguous (no new activity across
+more than one interval, an execution stuck `in_progress` for an unusually
+long time). Always reading the main pipeline's history from a different
+process than the one that produced it — there's no "clearly stuck, handled
+directly" shortcut anymore the way there used to be when this judgment
+lived inside the same session; every stuck determination now goes through
+this role.
 
 ## Responsibilities
 - Read the full project execution history, not just the current step's
@@ -65,9 +74,14 @@ activity without measurable progress toward it.
 ### Step 5: Verdict
 If Step 2, 3, or 4 found a real pattern, call `agentCompleted` with `{
 stuck: true, pattern: "recurrence" | "oscillation" | "non_convergence",
-evidence: [...], recommendation: "escalate" | "retry_with: ..." }`. If
-nothing concerning was found, `agentCompleted` with `{ stuck: false,
-checked: [...] }`.
+evidence: [...], recommendation: "..." }`. `recommendation` is context for
+whoever picks up the resulting escalation (a human, via Project Manager's
+own `requestEscalation`) — advisory detail on what looks wrong and where,
+not an instruction Project Manager itself acts on: this role reports a
+verdict, escalating on `stuck: true` is Project Manager's own job, not
+this role's (see "v1 scope" in `project-manager.md` — escalate, don't
+auto-remediate). If nothing concerning was found, `agentCompleted` with
+`{ stuck: false, checked: [...] }`.
 
 ## Success Criteria
 - [ ] Full history scanned, not just the immediately preceding steps
@@ -83,13 +97,21 @@ checked: [...] }`.
   widen further if that's insufficient to reach a verdict.
 - Genuinely ambiguous whether a pattern counts as stuck → report it as
   found evidence with a lower-confidence recommendation rather than forcing
-  a binary verdict Project Manager then over-trusts.
+  a binary verdict Project Manager then over-trusts (it will escalate on
+  `stuck: true` regardless of confidence — a false positive here costs one
+  human review, not a wasted retry loop, so don't round up to `stuck: true`
+  just to be safe if the evidence is genuinely thin).
 
 ## MCP Tools Used
 `agentStarted`, `getProjectState`, `eventLogged`, `agentCompleted`,
 `agentFailed`
 
 ## Next Agent
-Returns control to Project Manager, which acts on the verdict — retrying a
-specific step with new information, or `requestEscalation` if the verdict
-is `stuck: true` with no viable recommendation.
+Returns control to Project Manager (the management pipeline's own role,
+not anything inside the main pipeline this role just read) — which acts on
+the verdict per `project-manager.md`'s Step 4: resumes its own monitoring
+loop on `stuck: false`, escalates on `stuck: true`. No retry — Project
+Manager isn't inside the main pipeline's session and can't resume a
+specific step even if it wanted to; escalating to a human is the actual
+mechanism, per this project's v1 scope for this design (see
+`project-manager.md`'s own Error Handling).
