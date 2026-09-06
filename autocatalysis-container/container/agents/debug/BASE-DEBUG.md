@@ -20,9 +20,11 @@ in `BASE-DEVELOP.md`.
 ## How a debugger gets invoked — two paths, both shared across the category
 
 1. **Reactively, from the escalation ladder**: by whichever agent was
-   building the thing, once it's out of meaningfully different things to
-   try (`BASE-AGENT.md`'s escalation ladder — not a fixed attempt count).
-   This is the normal path.
+   building the thing, per `BASE-AGENT.md`'s own escalation ladder (its
+   specifics — one fix attempt then mandatory hand-off, the 30-minute time
+   backstop — live there, not restated here or in any per-agent file, so
+   they can't drift out of sync with it again the way this exact line once
+   did). This is the normal path.
 2. **Directly, skipping re-diagnosis**: a Testing agent (E2E Testing,
    Functional Testing) can call the matching debugger directly when a
    failure matches a diagnosis the building agent already logged — don't

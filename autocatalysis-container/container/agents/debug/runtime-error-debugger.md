@@ -11,10 +11,10 @@ compile/type error that never gets to running at all): this is specifically
 about code that runs and then breaks on some input or state.
 
 ## When Called
-- By Frontend Developer, once it's out of meaningfully different things to
-  try on a specific runtime crash (see BASE-AGENT.md's escalation ladder —
-  not a fixed attempt count). Frontend Developer's own Error Handling
-  section already names this agent directly for "app crashes at runtime."
+- By Frontend Developer, per `BASE-AGENT.md`'s own escalation ladder (one
+  fix attempt, then hand off — its specifics live there, not restated
+  here). Frontend Developer's own Error Handling section already names
+  this agent directly for "app crashes at runtime."
 - Directly by E2E Testing, when its console/pageerror check (Step 4) turns
   up an uncaught exception that Frontend Developer already logged a
   diagnosis for — skip re-routing through Frontend Developer a second time

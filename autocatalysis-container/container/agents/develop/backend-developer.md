@@ -119,11 +119,12 @@ Call `agentCompleted` with
   hard blocker, `agentFailed` then `requestEscalation` immediately (same
   precedent as Image Curator's missing-API-key case) — there's no honest
   log-fallback for "the CRUD interface has nowhere to persist to."
-- A specific test fails → same escalation ladder as Frontend Developer:
-  fix, rerun; once out of meaningfully different ideas, call
-  `logic-debugger` for a business-logic-shaped failure (wrong validation,
-  wrong authorization result), `build-error-debugger` for a compile/type
-  error, or `runtime-error-debugger` for a crash.
+- A specific test fails → same escalation ladder as Frontend Developer (per
+  `BASE-AGENT.md`, not restated here): one fix attempt, one retest, then
+  call `logic-debugger` for a business-logic-shaped failure (wrong
+  validation, wrong authorization result), `build-error-debugger` for a
+  compile/type error, or `runtime-error-debugger` for a crash — don't try a
+  second, different hypothesis yourself first.
 - A requirement seems logically inconsistent (e.g. conflicting validation
   rules in the spec) → call `logic-debugger` or, if genuinely blocking,
   `requestEscalation`.

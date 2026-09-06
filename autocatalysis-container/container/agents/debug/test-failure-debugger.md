@@ -8,10 +8,10 @@ whether the real bug is in the app or in the test itself, and fix
 whichever one is actually wrong.
 
 ## When Called
-- By Frontend Developer, once it's out of meaningfully different things to
-  try on a specific failing test (see BASE-AGENT.md's escalation ladder —
-  not a fixed attempt count), or immediately if it's proven via an isolated
-  repro that the assertion can't pass regardless of implementation.
+- By Frontend Developer, per `BASE-AGENT.md`'s own escalation ladder (one
+  fix attempt, then hand off — its specifics live there, not restated
+  here), or immediately if it's proven via an isolated repro that the
+  assertion can't pass regardless of implementation.
 - Directly by E2E Testing, when a failure matches a diagnosis Frontend
   Developer already logged for this test — skip re-routing through Frontend
   Developer a second time for the same already-diagnosed issue.

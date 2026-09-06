@@ -17,7 +17,7 @@ All three deployment agents call an external API (Vercel CLI, the Neon
 API) that can fail transiently for reasons that have nothing to do with
 whether the underlying operation is actually wrong. Independently stated 5
 times across the three files (`deployment-executor.md`'s `vercel link`,
-`vercel env add`, and deploy steps; `deployment-planner.md`'s Neon branch
+`vercel env add`, and deploy steps; `deployment-planner.md`'s Neon project
 provisioning; `deployment-validator.md`'s `vercel inspect` check): retry
 once, since transient network/API issues happen and don't warrant treating
 the operation as broken; if it still fails, don't retry again — respond for

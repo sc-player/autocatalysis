@@ -7,9 +7,8 @@ Diagnose a build/compile failure that Frontend Developer couldn't resolve
 itself, find the actual root cause, and fix it.
 
 ## When Called
-By Frontend Developer, once it's out of meaningfully different things to
-try on a build failure (see BASE-AGENT.md's escalation ladder — not a fixed
-attempt count).
+By Frontend Developer, per `BASE-AGENT.md`'s own escalation ladder (one fix
+attempt, then hand off — its specifics live there, not restated here).
 
 ## Responsibilities
 - Get the full, real build error before attempting anything — don't work

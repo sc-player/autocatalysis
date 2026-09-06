@@ -14,10 +14,10 @@ and the test might even be passing — the *behavior* is what's incorrect
 relative to the spec.
 
 ## When Called
-- By Backend Developer or Frontend Developer, once out of meaningfully
-  different things to try on a specific logic problem (see BASE-AGENT.md's
-  escalation ladder — not a fixed attempt count). Both already name this
-  agent directly in their own Error Handling sections.
+- By Backend Developer or Frontend Developer, per `BASE-AGENT.md`'s own
+  escalation ladder (one fix attempt, then hand off — its specifics live
+  there, not restated here). Both already name this agent directly in
+  their own Error Handling sections.
 - Directly by Functional Testing, when an auth-boundary-bypass or other
   logic-shaped finding matches a diagnosis already logged — skip
   re-routing through Backend Developer for something already diagnosed.

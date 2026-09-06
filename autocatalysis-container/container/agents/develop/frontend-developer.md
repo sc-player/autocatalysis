@@ -81,11 +81,14 @@ Call `agentCompleted` with
 
 ## Error Handling
 - A specific test fails → don't guess randomly. Read the assertion, check the
-  rendered output/console, fix, rerun that one test. Once you've run out of
-  meaningfully different things to try — not a fixed attempt count, see
-  BASE-AGENT.md's escalation ladder — call `test-failure-debugger`. If you
-  can prove via an isolated repro that the assertion can't pass regardless
-  of implementation (e.g. a matcher that structurally can't match the value
+  rendered output/console, fix, rerun that one test. Per `BASE-AGENT.md`'s
+  own escalation ladder — one fix attempt, one retest, then call
+  `test-failure-debugger` if it still fails, rather than trying a second,
+  different hypothesis yourself (its specifics, including the 30-minute
+  time backstop, live there — not restated here, so this section can't
+  drift out of sync with that rule again the way it once did). If you can
+  prove via an isolated repro that the assertion can't pass regardless of
+  implementation (e.g. a matcher that structurally can't match the value
   it's checking), that's grounds to call `test-failure-debugger` immediately
   — don't keep "fixing" working code to satisfy a broken assertion.
 - Build fails (compile/type error) → after your own attempt, call

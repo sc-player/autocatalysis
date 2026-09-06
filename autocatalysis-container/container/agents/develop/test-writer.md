@@ -59,9 +59,10 @@ test('homepage renders hero, features, and CTA', async ({ page }) => {
   // ...
 });
 ```
-Commit each spec file immediately after writing it, before starting the
-next one — don't batch the whole set into one commit at the end (see
-BASE-AGENT.md's Universal Work Cycle).
+Each spec file is its own unit under `BASE-AGENT.md`'s Universal Work
+Cycle — commit accordingly (not restated here, so this can't drift out of
+sync with that rule the way it already has once before, in
+`backend-developer.md`/`frontend-developer.md`/`BASE-DEVELOP.md`).
 
 For a backend-only spec: for each resource/endpoint, write a
 `tests/api/{name}.spec.ts` file making real HTTP requests against the
