@@ -17,8 +17,8 @@ become real, actionable failures instead of notes.
 ## When Called
 After E2E Testing passes, as part of the parallel validation batch
 (`code-review`/`visual-validation`/`performance-testing`/`accessibility-
-testing`/`security-audit` — see `WORKFLOW.md`'s Validation & Deployment
-phase and `skills/parallel-agent-dispatch.md`) — alongside the other four,
+testing`/`security-audit` — see `WORKFLOW.md`'s Validate phase and
+`skills/parallel-agent-dispatch.md`) — alongside the other four,
 not before or after them (2026-09-03: none of the five reads another's own
 output, so they run as real concurrent sibling processes once E2E Testing
 passes). Trigger condition:

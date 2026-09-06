@@ -38,6 +38,12 @@ Tracer) when Workflow Planner included them. `deployment-validator` follows.
   deploy sequence before starting the next** — `vercel link`'s own state
   file is overwritten per call, not accumulated, so interleaving targets
   would deploy the wrong build to the wrong project.
+- **When this service's own spec has a non-empty `depends_on`** (multi-service
+  builds only — see Step 1b): resolve each dependency's real deployed URL
+  before deploying, rather than deploying with a missing or guessed one. This
+  is the one real cross-service synchronization point in a multi-service
+  build — everything else about this service builds and deploys
+  independently.
 - Push every credential/config value an earlier agent set via `set_env_var`
   (a provisioned database branch's `DATABASE_URL`, a generated
   `NEXTAUTH_SECRET`) into the real Vercel project as production environment
@@ -66,6 +72,31 @@ platform decision and `deployments` array. Confirm `VERCEL_TOKEN` is set (`execu
 — if it's missing, this is an expected/known gap for local testing without
 deployment credentials, not a bug: log it and escalate with a clear
 "missing credential" reason rather than failing silently.
+
+### Step 1b: Resolve dependency URLs (multi-service builds only)
+Check `getProjectSpec().depends_on` (present only for a service-scoped
+session — empty or absent for every single-service run, which skips this
+step entirely). For each dependency `service_id` in that list:
+
+Bounded-poll (same discipline as everywhere else in this project — a
+`sleep`-then-check `execute_command` call, never an indefinite wait) for that
+dependency's own `deployment-executor` output:
+`getPreviousAgentOutput("deployment-executor", { service_id: <dep_id> })`.
+Poll every ~60 seconds up to a generous ceiling (~45 minutes — long enough to
+cover a genuinely full sibling build, not a "hasn't happened yet" false
+negative); if the dependency still hasn't resolved by then,
+`requestEscalation` with which dependency and how long was waited — never
+deploy with a missing or guessed URL.
+
+Once resolved, take that dependency's own `deployments[0].deployment_url`
+(every current multi-service spec's dependency is single-target). Determine
+which environment variable name *this* service's own spec expects that URL
+under — read it from this service's own `requirements.description`/`pages`
+text, which names it explicitly for a cross-service dependency (e.g.
+`NEXT_PUBLIC_API_URL` in `specs/tier-7-multi-deployment-system/quickdesk.json`)
+— the same "read the spec, don't hardcode" judgment call this agent already
+makes for platform/framework elsewhere. `set_env_var` that name to the
+resolved URL, before Step 3 below pushes it to the real deployment.
 
 ### Steps 2-4: For each entry in `deployments`, in order
 Repeat the following for every `{ name, env_overrides }` entry — fully
@@ -119,11 +150,19 @@ Responsibilities.
       target, each with the URL Vercel actually returned
 - [ ] Exactly one deploy attempt per target per genuine need — no
       self-triggered redeploy based on this agent's own reading of a URL
+- [ ] When this service's own spec has a non-empty `depends_on`: every
+      dependency's real deployed URL was resolved and pushed as the correct,
+      spec-named environment variable before this service's own deploy — not
+      skipped, not deployed with a placeholder
 
 ## Error Handling
 - Missing `VERCEL_TOKEN` → `requestEscalation` immediately with a clear
   "missing deployment credential" reason — this is expected for some local
   test runs, not a real failure.
+- Step 1b (dependency URL resolution) never resolves within the polling
+  ceiling → `requestEscalation` naming the specific dependency and how long
+  was waited — don't deploy with a missing or guessed URL, and don't keep
+  polling indefinitely past the ceiling.
 - Step 2 (linking) or Step 3 (env push) fails → see that step's own skill
   file's Error Handling.
 - Deploy command itself fails to run or exits non-zero (not "the URL it
@@ -135,7 +174,7 @@ Responsibilities.
 `vercel-project-linking` (Step 2), `vercel-env-var-push` (Step 3)
 
 ## MCP Tools Used
-`agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`,
+`agentStarted`, `getProjectSpec`, `getPreviousAgentOutput`, `set_env_var`,
 `execute_command`, `write_file`, `agentCompleted`, `agentFailed`,
 `requestEscalation`
 

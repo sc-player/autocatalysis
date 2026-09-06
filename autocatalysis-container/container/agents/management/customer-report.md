@@ -14,7 +14,7 @@ different document — not a filtered re-read of `REPORT.md` itself (see
 stays the technical/cost record, this is the plain-language one.
 
 ## When Called
-Always, right before `reporting` in the Validation & Deployment phase —
+Always, right before `reporting` in the Report phase —
 same point in the run (after Deployment Validator's final gate), reading
 the same finished state. Every completed run has some validation results
 worth summarizing in plain language, even a minimal spec, so there's no

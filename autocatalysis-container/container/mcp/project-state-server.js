@@ -21,6 +21,17 @@
  *   .project-state.json   - status and execution history
  *   .session-log.jsonl     - append-only event log, one JSON object per line
  *
+ * Multi-service builds (2026-09-03, see implementation-status/BACKLOG.md's
+ * "True concurrent multi-deployment/microservices support"): a per-service
+ * sibling `claude` session gets its own copy of this server launched with
+ * a SERVICE_ID env var (see the "Multi-service scoping" section below).
+ * State files above stay at the true WORKSPACE_DIR root, shared across
+ * every service's own server process; file/command operations and
+ * git_commit staging scope to that one service's own subtree instead. A
+ * session with no SERVICE_ID (every existing single-service run, plus the
+ * top-level management-pipeline session) sees byte-identical behavior to
+ * before this existed.
+ *
  * Runtime-verified against @modelcontextprotocol/sdk 1.30.0 — see
  * ../container-tests/mcp/smoke-test.mjs and ../implementation-status/CHANGELOG.md.
  */
@@ -39,6 +50,30 @@ const WORKSPACE_DIR = process.env.WORKSPACE_DIR || "/workspace";
 const SPEC_PATH = path.join(WORKSPACE_DIR, ".spec.json");
 const STATE_PATH = path.join(WORKSPACE_DIR, ".project-state.json");
 const LOG_PATH = path.join(WORKSPACE_DIR, ".session-log.jsonl");
+
+// ---------------------------------------------------------------------------
+// Multi-service scoping
+// ---------------------------------------------------------------------------
+//
+// SERVICE_ID is set (via a per-service temp mcp-config, see
+// skills/parallel-agent-dispatch.md's per-service-sequence member shape)
+// only for a sibling session that's building ONE service of a
+// multi-service spec.
+// WORKSPACE_DIR keeps meaning "the repo root" everywhere -- state files
+// above stay there, shared across every service's own server process (they
+// need to be: one unified .session-log.jsonl/.project-state.json for the
+// whole run, not N disconnected histories). BUILD_DIR is what actually
+// changes per service: the base directory file/command operations resolve
+// against, so an existing agent file's own `write_file("app/...")` or
+// `execute_command("npm install")` call lands inside that service's own
+// `services/<id>/` subtree of the one shared git repo, without that agent
+// file ever needing to know `services/` prefixing exists. Unset SERVICE_ID
+// (every single-service run, and the top-level management-pipeline
+// session, which is never itself service-scoped) makes BUILD_DIR ===
+// WORKSPACE_DIR -- identical to this file's behavior before SERVICE_ID
+// existed.
+const SERVICE_ID = process.env.SERVICE_ID || null;
+const BUILD_DIR = SERVICE_ID ? path.join(WORKSPACE_DIR, "services", SERVICE_ID) : WORKSPACE_DIR;
 
 // ---------------------------------------------------------------------------
 // Cross-process lock
@@ -207,13 +242,21 @@ async function saveState(state) {
 
 async function appendLog(entry) {
   await fs.mkdir(path.dirname(LOG_PATH), { recursive: true });
-  const line = JSON.stringify({ timestamp: new Date().toISOString(), ...entry });
+  // service_id stamped centrally here (not at each call site) so every
+  // log-producing tool -- eventLogged, agentStarted/agentCompleted/
+  // agentFailed's own log lines, requestEscalation, set_env_var, git_commit
+  // -- gets it for free. Useful for a human tailing .session-log.jsonl on a
+  // multi-service run: the same agent_slug (e.g. "backend-developer") now
+  // runs concurrently under different services, and this is what tells
+  // those lines apart. null on every line for a single-service run, same
+  // as before this field existed.
+  const line = JSON.stringify({ timestamp: new Date().toISOString(), service_id: SERVICE_ID, ...entry });
   await retryTransientFsOp(() => fs.appendFile(LOG_PATH, line + "\n", "utf8"));
 }
 
 function resolveWorkspacePath(inputPath) {
-  if (!inputPath) return WORKSPACE_DIR;
-  return path.isAbsolute(inputPath) ? inputPath : path.join(WORKSPACE_DIR, inputPath);
+  if (!inputPath) return BUILD_DIR;
+  return path.isAbsolute(inputPath) ? inputPath : path.join(BUILD_DIR, inputPath);
 }
 
 function textResult(value) {
@@ -255,6 +298,31 @@ server.tool(
   async () => {
     const spec = await readJson(SPEC_PATH, null);
     if (!spec) return errorResult(`No project spec found at ${SPEC_PATH}`);
+    // Multi-service scoping: a service-scoped session (SERVICE_ID set)
+    // against a multi-service spec sees its own service's slice reshaped
+    // into the same top-level shape every single-service spec already has
+    // (requirements/acceptance_criteria at the top level) -- so no agent
+    // file needs to learn a new schema, it just reads a scoped view of the
+    // familiar one. project_id is suffixed per service so every existing
+    // skill keyed only off getProjectSpec().project_id (vercel-project-
+    // linking, neon-project-provisioning) gets per-service isolation for
+    // free. Any other session (SERVICE_ID unset, or a non-multi-service
+    // spec) sees the raw spec unchanged.
+    if (SERVICE_ID && spec.project_type === "multi-service") {
+      const service = (spec.services || []).find((s) => s.id === SERVICE_ID);
+      if (!service) {
+        return errorResult(`Service '${SERVICE_ID}' not found in this project's spec`);
+      }
+      return textResult({
+        project_id: `${spec.project_id}-${SERVICE_ID}`,
+        project_type: service.service_type,
+        service_id: SERVICE_ID,
+        depends_on: service.depends_on ?? [],
+        requirements: service.requirements,
+        acceptance_criteria: service.acceptance_criteria,
+        customer_info: spec.customer_info ?? null,
+      });
+    }
     return textResult(spec);
   }
 );
@@ -263,21 +331,39 @@ server.tool(
   "getProjectState",
   "Returns current workflow state: status and execution history.",
   {},
-  async () => textResult(await loadState())
+  async () => {
+    const state = await loadState();
+    // Scope executions to this session's own service, same reasoning as
+    // getPreviousAgentOutput below -- two services running the same
+    // agent_slug (e.g. both frontends' own "frontend-developer") shouldn't
+    // shadow each other in a shared read. No-op filter when SERVICE_ID is
+    // unset (every execution's own service_id is also null in that case).
+    const executions = SERVICE_ID ? state.executions.filter((e) => e.service_id === SERVICE_ID) : state.executions;
+    return textResult({ ...state, executions });
+  }
 );
 
 server.tool(
   "getPreviousAgentOutput",
-  "Get the most recent completed result for a given agent slug.",
+  "Get the most recent completed result for a given agent slug. In a multi-service build, defaults to this session's own service; pass service_id explicitly to read a DIFFERENT service's output (the one real cross-service rejoin point -- see deployment-executor.md).",
   // Named agent_slug, not agentName, to match every other tool that
   // identifies an agent (agentStarted, progressUpdated, eventLogged,
   // set_env_var, requestEscalation, git_commit) -- this was the one
   // outlier, fixed 2026-08-31 as part of a tool-surface consistency pass.
-  { agent_slug: z.string().describe("Agent slug, e.g. 'visual-designer'") },
-  async ({ agent_slug }) => {
+  {
+    agent_slug: z.string().describe("Agent slug, e.g. 'visual-designer'"),
+    service_id: z
+      .string()
+      .optional()
+      .describe(
+        "Read a specific service's own output instead of this session's own service. Omit to default to this session's own SERVICE_ID (or unscoped, for a single-service run)."
+      ),
+  },
+  async ({ agent_slug, service_id }) => {
     const state = await loadState();
+    const scopeTo = service_id !== undefined ? service_id : SERVICE_ID;
     const matches = state.executions
-      .filter((e) => e.agent_slug === agent_slug && e.status === "complete")
+      .filter((e) => e.agent_slug === agent_slug && e.status === "complete" && e.service_id === scopeTo)
       .sort((a, b) => (a.completed_at < b.completed_at ? 1 : -1));
     if (matches.length === 0) {
       return errorResult(`No completed execution found for agent '${agent_slug}'`);
@@ -303,6 +389,7 @@ server.tool(
       state.executions.push({
         id,
         agent_slug,
+        service_id: SERVICE_ID,
         workflow_step_id: workflow_step_id ?? null,
         called_by_execution_id: called_by_execution_id ?? null,
         status: "in_progress",
@@ -492,7 +579,7 @@ server.tool(
   async ({ command }) => {
     try {
       const { stdout, stderr } = await execAsync(command, {
-        cwd: WORKSPACE_DIR,
+        cwd: BUILD_DIR,
         maxBuffer: 10 * 1024 * 1024,
         timeout: COMMAND_TIMEOUT_MS,
       });
@@ -610,7 +697,16 @@ server.tool(
     // operation itself is serialized.
     withLock(async () => {
       try {
-        const addTargets = files.map((f) => JSON.stringify(f)).join(" ");
+        // Resolve each name against BUILD_DIR (this session's own service
+        // subtree in a multi-service build, else WORKSPACE_DIR unchanged)
+        // into an absolute path before `git add` -- git accepts absolute
+        // paths regardless of cwd, so a caller's existing
+        // git_commit(files: ["app/api/tickets/route.ts"])-style call lands
+        // in services/<id>/app/api/tickets/route.ts inside the one shared
+        // repo without ever needing to know that prefix exists.
+        const addTargets = files
+          .map((f) => JSON.stringify(path.isAbsolute(f) ? f : path.join(BUILD_DIR, f)))
+          .join(" ");
         await execAsync(`git add -- ${addTargets}`, { cwd: WORKSPACE_DIR });
         const { stdout } = await execAsync(`git commit -m ${JSON.stringify(message)}`, {
           cwd: WORKSPACE_DIR,
@@ -653,6 +749,7 @@ server.tool(
 
 async function main() {
   await fs.mkdir(WORKSPACE_DIR, { recursive: true });
+  await fs.mkdir(BUILD_DIR, { recursive: true });
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

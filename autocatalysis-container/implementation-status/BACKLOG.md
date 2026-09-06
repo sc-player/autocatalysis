@@ -573,6 +573,105 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   every other "wait for the real case" item in this file; work it out
   against a real multi-service spec once it's time to build it.
 
+  **Design worked out in conversation, 2026-09-03, same session as the
+  management-pipeline/parallel-batch work above — genuinely unblocked by
+  it, not just adjacent to it.** The exact thing this item was waiting on
+  ("Workflow Planner opened up to compose multiple agent-execution
+  instances") is precisely what got proven live twice that same night:
+  Project Manager backgrounding one real sibling process, then
+  `skills/parallel-agent-dispatch.md` backgrounding five. **Still not
+  built** — this is the design, not the implementation — but every open
+  question above now has a concrete answer:
+
+  - **Spec schema**: `.spec.json` gains `project_type: "multi-service"` and
+    a top-level `services: [{ id, service_type, depends_on: [ids],
+    requirements, acceptance_criteria }]` array — each entry shaped exactly
+    like today's single-service spec (same `requirements`/
+    `acceptance_criteria` nesting), so no existing agent needs to learn a
+    new schema, just read a scoped slice of it. A real example now exists:
+    `specs/tier-7-multi-deployment-system/quickdesk.json` (3 services — see
+    its own entry below).
+  - **Workspace/tool scoping — one shared git repo, not one per service**,
+    decided deliberately after considering both: each service builds under
+    `services/{id}/` within the *same* `/workspace` git repo, isolation
+    enforced entirely by `git_commit`'s already-required `files` param
+    (exactly the mechanism that fix was built for, just applied at the
+    service level instead of the per-agent level — no new `git_commit`
+    signature change needed at all). One shared repo also means one
+    unified `git log`/`.session-log.jsonl` for the whole run instead of N
+    disconnected histories, and — the user's own reasoning — meaningfully
+    better for eventual customer handoff (see `project_customer_handoff_gap`
+    memory note) than juggling separate repos "until we get to really
+    insane levels of complexity, if we get there." One real wrinkle this
+    surfaces: two services' `environment-validator` steps could race to
+    `git init` the one shared repo — resolved by having Project Manager do
+    that once, itself, before dispatching any service siblings, rather than
+    each service's own `environment-validator` independently checking/
+    creating it.
+  - **State tagging**: `agentStarted`/`getPreviousAgentOutput` gain an
+    optional `service_id` — so two services' own executions (each has its
+    own `deployment-executor`, say) don't collide or shadow each other in
+    the one shared `.project-state.json`, and a dependent service can
+    specifically ask for *another* service's result
+    (`getPreviousAgentOutput("deployment-executor", service_id: "backend")`)
+    rather than "whichever ran most recently."
+  - **Orchestration**: Project Manager's kickoff generalizes from "one
+    main-pipeline sibling" to "one sibling per service" — same
+    backgrounding/PID-tracking/bounded-polling mechanism already live-
+    verified twice, one level up. Needs a new skill (parallel to
+    `parallel-agent-dispatch.md`, but dispatching whole scoped `WORKFLOW.md`
+    sub-builds instead of single agent roles — different enough prompt
+    construction that it's a new skill, not an overload of the existing
+    one, matching this project's own point-specific-extraction precedent).
+  - **Cross-service dependency — one real rejoin point, not a whole-build
+    dependency.** The key simplification: a dependent service's own *code*
+    only needs an environment variable (e.g. `NEXT_PUBLIC_API_URL`), not
+    the other service's literal URL, until the moment it's actually
+    deployed — so Setup & Design/Development/most of Validation &
+    Deployment proceed fully in parallel and independently. The one real
+    synchronization point is a service's own Deployment Executor step:
+    before deploying, it checks its own `depends_on`, reads the depended-on
+    service's real URL via the `service_id`-scoped
+    `getPreviousAgentOutput` above, and *waits* (bounded poll, same
+    discipline as everywhere else this project backgrounds/monitors
+    something) if that service hasn't deployed yet, rather than deploying
+    with a missing or guessed URL. `quickdesk.json` deliberately pins the
+    backend's own route paths in its spec (rather than leaving route
+    organization a build-time decision, the way some other backend-only
+    specs do) specifically so this stays a true single rejoin point at
+    deploy time — a dependent frontend can be built against a *known* API
+    shape from the start and only needs the real deployed URL at the end,
+    not an intermediate cross-service read of the backend's own
+    architecture decision mid-build. That's a real, deliberate scope
+    narrowing for this first attempt, not an oversight — a frontend needing
+    to read a dependency's *architecture* decision mid-build (not just its
+    final URL) is a harder, genuinely different question, worth its own
+    later attempt once this simpler shape is proven.
+
+  **Not yet built or exercised** — this is a design to build from next,
+  not a shipped mechanism. See the `quickdesk.json` entry immediately
+  below for the actual test spec this should be built against.
+
+- **`specs/tier-7-multi-deployment-system/quickdesk.json` — written
+  2026-09-03, same session, not yet buildable (the mechanism above doesn't
+  exist yet).** A minimal support-ticket system as 3 real services: `backend`
+  (pure JSON API, no UI — staff JWT auth, `Agent`/`Ticket` CRUD, pinned
+  routes, one real concurrency requirement — two agents racing to claim the
+  same unassigned ticket, exactly one wins), `staff-frontend` (the internal
+  dashboard, `depends_on: ["backend"]`), `customer-frontend` (the public
+  side — submit a ticket or check status, deliberately no login anywhere,
+  `depends_on: ["backend"]`). The two frontends don't depend on each other
+  at all — genuine fan-out (two independent siblings both depending on one
+  shared backend), not just a single pairwise dependency, deliberately
+  chosen to exercise more of the real shape than the minimal 2-service case
+  would. Every frontend acceptance criterion explicitly requires the *real*
+  backend URL (`NEXT_PUBLIC_API_URL`), not a mock or same-origin call, and
+  each service has its own spec-verification surface (`GET /api/spec` for
+  the backend, `/spec-input` for each frontend) rendering the complete
+  3-service spec. This is the spec the multi-service mechanism design above
+  should be built and verified against, per this project's own "don't
+  design in the abstract, work it out against a real spec" discipline.
+
 ## Near-term (surfaced by live T2/T3 testing)
 
 - **Standardize and simplify the MCP server (`project-state-server.js`) —

@@ -11,10 +11,13 @@ operational reminders, now folded in here since that file no longer
 exists). The template to match is `../autocatalysis-runs/run-*-aldercrest*/REPORT.md`.
 
 ## When Called
-By Project Manager, as the last step before workflow completion, once
-Deployment Validator (or the workflow's equivalent final gate) has reported
-success. Every T3+ run gets one; earlier tiers may skip it if the workflow
-doesn't call for a durable per-run record.
+Last step of the Report phase, once Deployment Validator and Customer
+Report have both resolved. Every T3+ run gets one; earlier tiers may skip
+it if the workflow doesn't call for a durable per-run record.
+**Multi-service**: always one unified report for the whole project — this
+agent's own mechanics (`getProjectState()`/`getProjectSpec()`) already span
+every service without modification, since neither call is `SERVICE_ID`-
+scoped from this unified session.
 
 ## Responsibilities
 - Pull the full run history from `getProjectState()` and turn it into the

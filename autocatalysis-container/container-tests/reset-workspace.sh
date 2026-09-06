@@ -43,6 +43,33 @@ if [ -n "$(ls -A workspace 2>/dev/null)" ]; then
     base=$(basename "$item")
     case "$base" in
       node_modules|.next) continue ;;
+      services)
+        # Multi-service builds (2026-09-03) put node_modules/.next under
+        # workspace/services/<id>/ instead of workspace/'s own top level, so
+        # the skip-list above needs applying one level deeper too. This used
+        # to be handled by copying `services` wholesale (cp -r) and pruning
+        # node_modules/.next out of the archive afterward -- doesn't work on
+        # Windows: `cp -r` aborts outright (exit 1 under `set -e`, "cannot
+        # create symbolic link") the instant it hits an npm-created
+        # node_modules/.bin symlink, before the prune pass ever runs.
+        # Confirmed for real 2026-09-04 (quickdesk T7 run). Excluding during
+        # the copy itself, not after, is the same fix the sibling .next case
+        # already needed above (2026-08-24) -- applying it one level deeper
+        # here instead of inventing a different (weaker) pattern.
+        mkdir -p "$ARCHIVE_DIR/services"
+        for svc_dir in workspace/services/*/; do
+          svc_id=$(basename "$svc_dir")
+          mkdir -p "$ARCHIVE_DIR/services/$svc_id"
+          for svc_item in "$svc_dir"*; do
+            svc_base=$(basename "$svc_item")
+            case "$svc_base" in
+              node_modules|.next) continue ;;
+            esac
+            cp -r "$svc_item" "$ARCHIVE_DIR/services/$svc_id"/
+          done
+        done
+        continue
+        ;;
     esac
     cp -r "$item" "$ARCHIVE_DIR"/
   done
@@ -50,6 +77,11 @@ if [ -n "$(ls -A workspace 2>/dev/null)" ]; then
 else
   echo "    workspace/ already empty, nothing to archive"
 fi
+
+# Backstop for any node_modules/.next that still slips through (e.g. a
+# service directory layout not anticipated above) -- the copy loop's own
+# exclusions are the real fix; this just catches what they'd miss.
+find "$ARCHIVE_DIR" -type d \( -name node_modules -o -name .next \) -prune -exec rm -rf {} + 2>/dev/null || true
 
 purge_dir() {
   local target="$1"

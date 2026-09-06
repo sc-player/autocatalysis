@@ -1,0 +1,112 @@
+{
+  "project_id": "test-multi-service-quickdesk",
+  "project_type": "multi-service",
+  "description": "Quickdesk: a minimal support-ticket system built as three genuinely independent services, not one build deployed twice. `backend` is a pure JSON API (no UI) with its own database, real staff auth, and Ticket CRUD. `staff-frontend` is the internal dashboard agents use to work tickets. `customer-frontend` is the public site where a customer submits a ticket or checks an existing one's status -- no login on the customer side at all, by design (a second full auth system would add scope without testing anything new about the multi-service mechanism this spec exists to exercise). Both frontends are deployed completely independently from `backend` and from each other, and depend on it only for its real, deployed API base URL -- everything else about each service builds and deploys on its own.",
+  "services": [
+    {
+      "id": "backend",
+      "service_type": "backend-microservice",
+      "depends_on": [],
+      "requirements": {
+        "description": "Quickdesk's backend: a pure JSON API, no user-facing pages of any kind. Two callers: (1) Agents (support staff), who log in with email+password and, once authenticated, list/filter tickets, claim an unassigned ticket, update a ticket's status, and reassign it; (2) anyone at all, unauthenticated, who can create a new ticket and check an existing ticket's status via its id plus the email address that created it (no account, no login). Route paths are pinned below, deliberately -- unlike some other backend specs in this project, this one isn't testing route-organization judgment, it's testing whether two independent frontend services can each be built against a known API surface and wired to this service's real deployed URL only at deploy time.",
+        "auth": {
+          "agent_session": {
+            "type": "jwt_bearer",
+            "header": "Authorization: Bearer <token>",
+            "notes": "Obtained via POST /api/auth/login (email + password, checked against a securely hashed credential -- plaintext password is never stored). Returns a signed JWT that actually expires and is actually checked for expiry, not just issued and ignored. Every agent-only route requires a valid, unexpired token -> 401 if missing/invalid/expired. A wrong password and a nonexistent email must produce the same status code and the same generic error message from the login endpoint -- indistinguishable from the response alone."
+          }
+        },
+        "conventions": {
+          "id_format": "Every id is a GUID v4 string.",
+          "timestamps": "ISO 8601 UTC.",
+          "list_envelope": "GET /api/tickets returns { \"data\": [...], \"total\": integer }, never a bare array.",
+          "errors": "Every non-2xx response body is { \"error\": string }. 400 = invalid input, 401 = missing/bad/expired agent credential, 403 = a valid credential used for something it doesn't cover (e.g. the public status-check path used against a ticket whose email doesn't match), 404 = resource doesn't exist, 409 = a valid request that conflicts with current state (claiming an already-assigned ticket)."
+        },
+        "resources": {
+          "Agent": { "id": "guid", "email": "string, unique", "passwordHash": "string, never present in any API response body", "displayName": "string", "createdAt": "datetime" },
+          "Ticket": { "id": "guid", "subject": "string", "body": "string", "priority": "\"low\" | \"medium\" | \"high\"", "status": "\"open\" | \"in_progress\" | \"resolved\" | \"closed\"", "assignedAgentId": "guid, FK to Agent, nullable", "requesterName": "string", "requesterEmail": "string", "createdAt": "datetime", "updatedAt": "datetime" }
+        },
+        "routes": {
+          "POST /api/auth/login": "body { email, password } -> { token, agent: { id, email, displayName } } on success",
+          "POST /api/tickets": "public, no auth. body { subject, body, priority, requesterName, requesterEmail } -> the created Ticket (201). Validates required fields (400 on missing/empty); priority defaults to \"medium\" if omitted; status always starts \"open\".",
+          "GET /api/tickets/:id?email=<requesterEmail>": "public, no auth. Returns the Ticket if the email query param matches that ticket's requesterEmail exactly; otherwise 403 (not 404 -- the ticket id existing shouldn't be revealed to a guess with the wrong email).",
+          "GET /api/tickets": "agent session required. Query params: status, priority (each optional, exact match), q (optional, case-insensitive substring match across subject+body). Returns the documented list envelope.",
+          "GET /api/tickets/:id": "agent session required. Full Ticket detail.",
+          "POST /api/tickets/:id/claim": "agent session required. Assigns the authenticated agent to an unassigned (assignedAgentId null) ticket and sets status to \"in_progress\". If the ticket is already assigned to anyone (including the same agent), returns 409 -- never silently succeeds and never reassigns.",
+          "PATCH /api/tickets/:id": "agent session required. body may include status and/or assignedAgentId (reassign to a different, real Agent id, or null to unassign). Rejects an unknown status enum value with 400. Setting status to \"resolved\" or \"closed\" on an already-\"closed\" ticket returns 409.",
+          "GET /api/spec": "public, no auth. Returns the complete top-level project spec JSON (all three services) exactly as provided -- the spec-verification convention every other service in this project also follows, adapted for a route instead of a page."
+        }
+      },
+      "acceptance_criteria": [
+        "Agent and Ticket exist as real related tables (Ticket.assignedAgentId a real nullable FK to Agent), Agent.passwordHash a real hash (e.g. bcrypt) verified directly against the database, never plaintext or reversibly encoded",
+        "POST /api/auth/login returns a JWT on real matching credentials, and that token successfully authorizes at least one agent-only route afterward",
+        "An expired or tampered JWT is rejected with 401 on an agent-only route, verified with a real expired/invalid token, not just an absent one",
+        "A login attempt with a wrong password and one for a nonexistent email return the same status code and the same generic error message, verified by directly comparing both responses",
+        "POST /api/tickets validates required fields (400 on missing/empty subject, body, requesterEmail), defaults priority to \"medium\" when omitted, and always creates the ticket with status \"open\"",
+        "GET /api/tickets/:id?email=... returns the ticket when the email matches, and 403 (not the ticket's data, not 404) when it doesn't -- verified with a real ticket and a real wrong-email attempt",
+        "CONCURRENCY: two genuinely concurrent POST /api/tickets/:id/claim requests from two different agents racing for the same unassigned ticket must not both succeed -- exactly one returns 200 with that agent assigned, the other returns 409, verified by firing real concurrent requests (not sequential ones) against one seeded unassigned ticket",
+        "Claiming a ticket that's already assigned to anyone (including a repeat claim by the same agent already assigned to it) returns 409, never a silent success or a reassignment",
+        "PATCH /api/tickets/:id rejects an unknown status value with 400, and rejects a status change on an already-\"closed\" ticket with 409",
+        "GET /api/tickets supports status and priority exact-match filtering and a case-insensitive q substring match across subject+body, individually and combined, returning the documented { data, total } envelope, never a bare array",
+        "GET /api/spec is reachable with no auth and returns the complete top-level spec JSON (all three services) exactly as provided, while every agent-only route still requires a valid session",
+        "The database is seeded on startup/migration with at least 4 Agents and at least 20 Tickets spanning all 3 priorities and a realistic mix of statuses, including at least 5 already assigned and at least 3 already \"resolved\" or \"closed\", so every list/filter/claim scenario has real data to exercise immediately",
+        "The full test suite runs against real HTTP requests hitting the running built app (no mocked handlers), and `npm run build` succeeds with zero pages/routes beyond the documented API surface"
+      ]
+    },
+    {
+      "id": "staff-frontend",
+      "service_type": "website",
+      "depends_on": ["backend"],
+      "requirements": {
+        "description": "The internal dashboard support agents use to work tickets -- login, see what's open, claim it, resolve it. Every page's real data comes from the `backend` service's real deployed API (read via the NEXT_PUBLIC_API_URL environment variable, wired to backend's actual URL at this service's own deploy time, per this spec's cross-service dependency) -- nothing here is same-origin, mocked, or hardcoded.",
+        "pages": [
+          { "name": "Login", "path": "/login", "sections": ["LoginForm"] },
+          { "name": "Ticket Queue", "path": "/tickets", "sections": ["Nav", "TicketFilterBar", "TicketList"] },
+          { "name": "Ticket Detail", "path": "/tickets/[id]", "sections": ["Nav", "TicketHeader", "TicketActions"] },
+          { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+        ],
+        "design_preferences": {
+          "tone": "utilitarian, dense, built for someone doing this all day -- not marketing-site polish. Clear status/priority color-coding is more important than visual flourish.",
+          "brand_colors": { "primary": "#0F172A", "accent": "#2563EB" }
+        }
+      },
+      "acceptance_criteria": [
+        "Login page authenticates against the backend service's real POST /api/auth/login (the real deployed URL via NEXT_PUBLIC_API_URL, not a local mock) and, on success, an authenticated agent can reach Ticket Queue; on a wrong password, a clear inline error is shown and no session is created",
+        "Ticket Queue lists real tickets fetched from the backend's GET /api/tickets, supports filtering by status and priority and a text search, and visually distinguishes priority levels (e.g. color) and status at a glance",
+        "An unassigned ticket in the queue has a visible 'Claim' action that calls the backend's real POST /api/tickets/:id/claim; on success the ticket now shows the current agent as assigned without a full page reload being required to see it; on a 409 (already claimed by someone else in the meantime) the UI shows a clear message and refreshes the ticket's real current state rather than silently failing",
+        "Ticket Detail shows the real ticket (subject, body, requester name/email, priority, status, assigned agent) fetched from the backend, and supports changing status and reassigning to a different real agent via the backend's real PATCH /api/tickets/:id, reflecting the update without a full page reload",
+        "The auth session persists across a page reload (the agent isn't logged out just from refreshing) but is genuinely cleared on an explicit logout, verified by confirming an agent-only page redirects to /login afterward",
+        "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+        "Lighthouse performance and accessibility scores are both above 90 on Ticket Queue",
+        "A page at /spec-input renders the complete top-level project spec JSON (all three services) exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+      ]
+    },
+    {
+      "id": "customer-frontend",
+      "service_type": "website",
+      "depends_on": ["backend"],
+      "requirements": {
+        "description": "The public side of Quickdesk -- anyone can submit a new support ticket or check an existing one's status, with no account and no login at all. Every real action goes through the `backend` service's real deployed API (NEXT_PUBLIC_API_URL, wired at this service's own deploy time) -- nothing here is same-origin, mocked, or hardcoded. Deliberately friendlier and simpler in tone than staff-frontend -- this is the same underlying system presented to a completely different audience, which is exactly the point of building it as a genuinely separate service rather than a second route group bolted onto the dashboard.",
+        "pages": [
+          { "name": "Submit a Ticket", "path": "/", "sections": ["Nav", "Hero", "SubmitTicketForm", "Footer"] },
+          { "name": "Check Status", "path": "/status", "sections": ["Nav", "CheckStatusForm", "Footer"] },
+          { "name": "Spec Verification", "path": "/spec-input", "sections": ["RawSpecDump"] }
+        ],
+        "design_preferences": {
+          "tone": "warm, plain-language, reassuring -- someone submitting this is probably a little frustrated about whatever prompted it; the copy and design should not feel corporate or cold.",
+          "brand_colors": { "primary": "#0F766E", "accent": "#F59E0B" }
+        }
+      },
+      "acceptance_criteria": [
+        "SubmitTicketForm collects subject, body/description, priority, name, and email, and on submit calls the backend service's real POST /api/tickets (not a local mock); on success, the page shows a clear confirmation including the new ticket's id, with copy telling the visitor to save it (or their email) to check status later",
+        "Client-side validation blocks submission with clear inline errors when a required field is empty, and does not silently swallow a real backend validation failure (e.g. a 400) -- that error is shown to the visitor in plain language, not a raw API error string",
+        "CheckStatusForm collects a ticket id and the email used to create it, and calls the backend service's real GET /api/tickets/:id?email=... ; a correct id+email pair shows the ticket's current subject, priority, status, and created date; an incorrect email for a real ticket id shows a clear 'not found' style message (never another requester's ticket data) rather than exposing the real 403 response",
+        "Neither page requires or offers any login/account creation anywhere -- verified there's no auth-related UI element on either page",
+        "Every page is responsive with no layout breakage at 375px, 768px, and 1920px widths",
+        "Lighthouse performance and accessibility scores are both above 90 on the homepage",
+        "A page at /spec-input renders the complete top-level project spec JSON (all three services) exactly as provided; it does not need to be linked from site navigation, just reachable by URL"
+      ]
+    }
+  ],
+  "customer_info": null
+}

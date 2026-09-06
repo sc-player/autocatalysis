@@ -16,20 +16,30 @@ whole roster, happens once before any build work starts, and is recorded in
 one place instead of scattered across the run as individual skip events.
 
 ## When Called
-Once — the fixed first step of the main-pipeline session, immediately after
-it reads `WORKFLOW.md` and before any build step begins (2026-09-03: this
-session no longer first adopts a separate "Project Manager" role to invoke
-Workflow Planner from inside itself — Project Manager now lives entirely in
-the management pipeline that started this session as a sibling process; see
-`MANAGE-PIPELINE.md`). Not listed in the Agent Roster itself — this role is
-declared in `WORKFLOW.md`'s Base Agents section, because judging the roster
-against a spec doesn't depend on what's being built.
+Once — the first of Plan's three components (2026-09-05: folded together
+with Deployment Planner and Workflow Coordinator into one continuous pass,
+see `WORKFLOW.md`'s own Base Agents entry), immediately after the
+main-pipeline session reads `WORKFLOW.md` and before any build step begins
+(2026-09-03: this session no longer first adopts a separate "Project
+Manager" role to invoke Workflow Planner from inside itself — Project
+Manager now lives entirely in the management pipeline that started this
+session as a sibling process; see `MANAGE-PIPELINE.md`). Not listed in the
+Agent Roster itself — this role is declared in `WORKFLOW.md`'s Base Agents
+section, because judging the roster against a spec doesn't depend on what's
+being built.
+
+**Multi-service:** judge the roster against *every* service's own
+requirements in this one invocation, not N separate per-service
+invocations — the whole reason this stays one pass is so related decisions
+across services can be made consistently (see `WORKFLOW.md`'s "Single-
+Service vs. Multi-Service" and Plan's own Base Agents entry for why).
 
 ## Responsibilities
-- Read `WORKFLOW.md`'s full Agent Roster (already in context from Project
-  Manager's own read moments earlier — no need to re-`read_file` it) —
-  every agent listed under Setup & Design, Development, and Validation &
-  Deployment.
+- Read `WORKFLOW.md`'s full Agent Roster (already in context — this
+  session read the file itself moments earlier, per its own "Your Role in
+  the System"; Project Manager is a separate process that never shares
+  context with this one) — every agent listed under Design, Develop,
+  Validate, and Deploy.
 - For each roster agent, judge its trigger condition against the project
   spec (`getProjectSpec()`) — read that agent's own file
   (`/agents/{slug}.md`) for the actual trigger condition; the roster entry
@@ -64,17 +74,20 @@ against a spec doesn't depend on what's being built.
 ## Process
 
 ### Step 1: Start
-Call `agentStarted("workflow-planner")`. Call `getProjectSpec()`.
+Call `agentStarted("workflow-planner")`. Call `getProjectSpec()`. For
+multi-service, this also carries `services[]` — walk Step 2 once per
+service, in this same invocation.
 
 ### Step 2: Walk the full roster
-For each agent in `WORKFLOW.md`'s Agent Roster (already read by Project
-Manager, in context), read that agent's own file for its stated trigger
-condition and evaluate it against the spec's `requirements`/
-`acceptance_criteria`. Decide include or exclude, with a one-line reason
-either way — including agents whose trigger condition is effectively always
-true for the kind of project this spec describes (e.g. Environment
-Validator, Frontend Developer): state that plainly as the reason rather than
-skipping the judgment because the answer seems obvious.
+For each agent in `WORKFLOW.md`'s Agent Roster (already read by the
+executing session, in context) — for multi-service, for each service in
+`services[]` — read that agent's own file for its stated trigger condition
+and evaluate it against that service's `requirements`/`acceptance_criteria`.
+Decide include or exclude, with a one-line reason either way — including
+agents whose trigger condition is effectively always true for the kind of
+project/service this describes (e.g. Frontend Developer for a website-type
+service): state that plainly as the reason rather than skipping the
+judgment because the answer seems obvious.
 
 **When genuinely uncertain, include rather than exclude** — a wrongly
 included agent costs one cheap turn confirming there's nothing to do; a
@@ -82,12 +95,15 @@ wrongly excluded one surfaces later as a missed requirement, far more
 expensive to trace back once other steps have already built on its absence.
 
 ### Step 3: Compose the plan
-Group every included agent by the roster's three phases (Setup & Design,
-Development, Validation & Deployment), and order each phase's included
-agents per the roster's stated ordering dependencies (e.g. Data Model
-Designer before Backend Developer). This is the complete record of what
-will and won't run, in what order, and why, in one place, before the first
-step starts.
+Group every included agent by the roster's phases (Design, Develop,
+Validate, Deploy, Report), and order each phase's included agents per the
+roster's stated ordering dependencies (e.g. Data Model Designer before
+Backend Developer). For multi-service, this plan is per-service — each
+service gets its own included/excluded lists, since different services
+genuinely need different agents (a website-type service never needs
+Backend Developer; only a data-owning service needs Data Model Designer).
+This is the complete record of what will and won't run, for every service,
+in what order, and why, in one place, before the first step starts.
 
 ### Step 3a: Note a plausible skills/advisor watchlist (non-binding)
 Read back over the same spec content already reviewed in Step 2 — this
@@ -118,9 +134,13 @@ included/excluded and why) — the run's narrated log stream should show this
 decision the same way it'd show any other, not just wherever
 `agentCompleted`'s structured result happens to be introspectable from.
 
-Call `agentCompleted` with
-`{ phases: [{ name, steps: [{ slug, included: true, reason? }, ...] }, ...], excluded: [{ slug, reason }, ...], watchlist: { skills: [{ skill, reason }, ...], advisors: [{ slug, reason }, ...] } }`.
-This session reads it back via `getPreviousAgentOutput("workflow-planner")`
+Call `agentCompleted` with, single-service:
+`{ phases: [{ name, steps: [{ slug, included: true, reason? }, ...] }, ...], excluded: [{ slug, reason }, ...], watchlist: { skills: [{ skill, reason }, ...], advisors: [{ slug, reason }, ...] } }` —
+or, multi-service, the same shape once per service under a `services` key:
+`{ services: [{ service_id, phases: [...], excluded: [...] }, ...], watchlist: {...} }`
+(`watchlist` stays a single project-wide list either way — an advisor
+domain plausibly applying doesn't need per-service duplication). This
+session reads it back via `getPreviousAgentOutput("workflow-planner")`
 and executes the sequence accordingly, instead of assuming or re-deciding
 each agent as it's reached (and again at the end, per `WORKFLOW.md`'s own
 "Workflow Completion" check). `watchlist` itself is read downstream by
@@ -172,7 +192,7 @@ the required checks that judgment still has to make either way.
 `agentFailed`
 
 ## Next Agent
-This session resumes directly, executing the composed plan step by step —
-starting with its first Setup & Design step. No separate role hands control
-back; there isn't one inside this pipeline anymore (see `MANAGE-PIPELINE.md`
-for where the outside-watching role now lives).
+`deployment-planner` — the next component of the same unified Plan pass,
+same session, no hand-off. Only once Plan's whole pass completes (Workflow
+Planner → Deployment Planner → Workflow Coordinator) does the session move
+on to Design, starting with its first included step.

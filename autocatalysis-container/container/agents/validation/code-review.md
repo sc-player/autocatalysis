@@ -25,7 +25,7 @@ unconditional near-always-relevant set (see BASE-VALIDATION.md's "you are a
 standard gate, not an organic consult"). After E2E Testing passes, as part
 of the parallel validation batch (`code-review`/`visual-validation`/
 `performance-testing`/`accessibility-testing`/`security-audit` — see
-`WORKFLOW.md`'s Validation & Deployment phase and `skills/parallel-agent-
+`WORKFLOW.md`'s Validate phase and `skills/parallel-agent-
 dispatch.md`) — alongside the other four, not before them (2026-09-03:
 none of the five reads another's own output, so they run as real
 concurrent sibling processes once E2E Testing passes): needs code that's

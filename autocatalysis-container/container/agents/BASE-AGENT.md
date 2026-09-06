@@ -501,6 +501,19 @@ ambiguity you can reasonably resolve yourself.
 
 - **Workspace root:** `/workspace`. Project spec at `/workspace/.spec.json`
   (read via `getProjectSpec`, not directly — the tool is the source of truth).
+  **Multi-service builds (2026-09-03, dispatch mechanism generalized
+  2026-09-05):** if this session is one service of a `project_type:
+  "multi-service"` spec (a per-service-sequence member dispatched via
+  `skills/parallel-agent-dispatch.md`, called from `WORKFLOW.md`'s own
+  executing session — not a separate whole-pipeline dispatcher anymore,
+  see that skill's own Purpose), every workspace-scoped tool —
+  `getProjectSpec`, `getProjectState`, `getPreviousAgentOutput`,
+  `execute_command`, `read_file`/`write_file`/`list_files`, `git_commit` —
+  is already transparently scoped to this one service's own subtree by the
+  MCP server itself (`SERVICE_ID`, see `project-state-server.js`'s own
+  "Multi-service scoping" section). No agent needs to know `services/{id}/`
+  prefixing exists or special-case this — call every tool exactly as you
+  always would.
 - **Agent lookup:** `/agents/{slug}.md`.
 - **Workflow lookup:** `/workflows/WORKFLOW.md` (a single file — see
   `WORKFLOW.md`'s own Agent Roster, not a per-project-type filename).
@@ -557,10 +570,14 @@ ambiguity you can reasonably resolve yourself.
     deployment actually succeeded via multiple genuinely different checks,
     not one HTTP probe.
   - `parallel-agent-dispatch` — run a genuinely independent group of agent
-    roles as real concurrent sibling processes and collect every outcome
-    before handing control back, for a `parallel_groups` entry
-    `workflow-coordinator.md` hands back (currently the Validation &
-    Deployment phase's independent batch — see `WORKFLOW.md`).
+    roles *or* per-service step sequences as real concurrent sibling
+    processes and collect every outcome before handing control back —
+    agent-role members for a `parallel_groups` entry Plan's own Workflow
+    Coordinator component hands back (the Validate phase's independent
+    batch), per-service-sequence members for Develop, Deploy, and
+    per-service Design on a `project_type: "multi-service"` spec (2026-09-05:
+    absorbed what `multi-service-dispatch` used to do as a separate
+    mechanism — see `WORKFLOW.md`).
   **Why this full list lives in `BASE-AGENT.md` (read by every agent),
   not only in each skill's specific known caller's own file** (2026-09-02,
   user's own framing: "any agent may need to install dependencies... we
@@ -624,14 +641,16 @@ ambiguity you can reasonably resolve yourself.
     "whenever this agent starts/restarts the app itself to verify a
     route").
 
-  **Current accounting (2026-09-02), so this doesn't silently drift back
+  **Current accounting (2026-09-05), so this doesn't silently drift back
   to "just listed in the catalog" for the next skill added**: every skill
   below now satisfies (A) or (B) — `dependency-resolution` was the sole
-  exception (catalog-only, no wiring anywhere) until this session's fix.
-  Before adding a new skill to this catalog, wire it via (A) or (B) in the
-  same change that adds it — don't add the catalog entry first and defer
-  the wiring "for later," which is exactly how `dependency-resolution`
-  went unwired for two full sessions.
+  exception (catalog-only, no wiring anywhere) until a 2026-09-02 fix.
+  `parallel-agent-dispatch` (added 2026-09-03, generalized 2026-09-05 to
+  absorb `multi-service-dispatch`'s own job) is pattern A — one named
+  caller, any session executing `WORKFLOW.md`. Before adding a new skill
+  to this catalog, wire it via (A) or (B) in the same change that adds it —
+  don't add the catalog entry first and defer the wiring "for later," which
+  is exactly how `dependency-resolution` went unwired for two full sessions.
 - **Commit message style:** name the agent and the one unit that changed,
   e.g. `backend-developer: add threads CRUD route` — not
   `backend-developer: scaffold, auth, and all CRUD routes`. See "The

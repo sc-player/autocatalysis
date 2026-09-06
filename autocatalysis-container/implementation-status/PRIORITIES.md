@@ -64,10 +64,23 @@ than letting it go stale the way `BACKLOG.md` itself warns against.
    gap is now a real next candidate for this backlog, not just a
    documented risk.
 
-**Not included**: the T7/multi-deployment `workflow-coordinator` item from
-earlier this same session (`BACKLOG.md`'s "Surfaced by the T7/roundhouse
-work" section) — deliberately not ranked here since it's blocked on a real
-multi-service spec existing to design against, not on priority.
+5. **True multi-service/microservices support** (`BACKLOG.md`, "Surfaced by
+   the T7/roundhouse work") — **design done, 2026-09-03, not yet built.**
+   No longer blocked on a real multi-service spec to design against — that
+   spec now exists (`specs/tier-7-multi-deployment-system/quickdesk.json`,
+   3 real services: `backend` + `staff-frontend` + `customer-frontend`, a
+   real concurrency requirement, real cross-service dependency on the
+   backend's real deployed URL). The design itself directly reuses
+   everything proven earlier in this same list — item 4's sibling-process
+   dispatch, generalized from "one sibling" and "N agent-role siblings" to
+   "N whole-service-build siblings" — plus a few narrow, well-reasoned
+   additions (a `services[]` spec schema, `service_id`-tagged shared
+   state, one shared git repo with isolation via `git_commit`'s existing
+   `files` scoping, one real cross-service rejoin point at deploy time).
+   Full design in `BACKLOG.md`'s own entry. This is the natural next thing
+   to build — the top of this list, now that items 1-4 are all done and
+   live-verified.
+
 `BACKLOG.md`'s pre-existing items (everything dated before 2026-09-03)
 aren't re-ranked here at all — this file starts from tonight and grows
 forward, it isn't a retroactive audit of everything already there.

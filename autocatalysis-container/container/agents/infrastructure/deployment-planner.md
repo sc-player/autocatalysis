@@ -8,11 +8,23 @@ or implementation work starts, so later agents build toward a real target
 instead of a default nobody actually chose.
 
 ## When Called
-Early — right after Environment Validator, before Visual Designer. This is
-a design/planning input, not a final step: getting the platform and
-framework decision made and recorded up front is the entire point, so
-Visual Designer and Frontend Developer can build toward it rather than
-Frontend Developer silently assuming a default deep into the workflow.
+The second of Plan's three components (2026-09-05: folded together with
+Workflow Planner and Workflow Coordinator into one continuous pass, see
+`WORKFLOW.md`'s own Base Agents entry), right after Workflow Planner,
+before Design begins. This is a design/planning input, not a final step:
+getting the platform and framework decision made and recorded up front is
+the entire point, so Visual Designer and Frontend Developer can build
+toward it rather than Frontend Developer silently assuming a default deep
+into the workflow.
+
+**Multi-service:** decide this once per service, in this same invocation,
+with every service's own decision visible to every other — not N separate
+per-service invocations. This matters beyond consistency of *style*: a
+dependent service's own assumptions have to actually match what its
+dependency chose (a frontend's auth expectations have to match the auth
+strategy its backend actually picked), which independent per-service
+judgment structurally can't guarantee, the same reason `architecture-
+designer`/`data-model-designer` are always unified rather than spec-driven.
 
 ## Responsibilities
 - Read the project spec and decide: deployment platform (Vercel by default
@@ -54,7 +66,14 @@ Frontend Developer silently assuming a default deep into the workflow.
 ## Process
 
 ### Step 1: Start
-Call `agentStarted("deployment-planner")`. Call `getProjectSpec()`.
+Call `agentStarted("deployment-planner")`. Call `getProjectSpec()`. For
+multi-service, this also carries `services[]` and each service's own
+`getPreviousAgentOutput("workflow-planner")` entry — walk Steps 2-4c once
+per service, in this same invocation, checking each new decision against
+every other service's already-made decision for consistency (same auth
+strategy across services that need to interoperate, compatible
+platform/framework choices) rather than deciding each service in
+isolation.
 
 ### Step 2: Decide the platform
 Default: **Vercel**, for any spec describing a browser-facing app — proven
@@ -178,16 +197,21 @@ and `deployment-validator.md`'s Step 2, both of which now loop over this
 array instead of assuming one target.
 
 ### Step 5: Report
-Call `agentCompleted` with `{ platform: "vercel", framework: "nextjs",
+Call `agentCompleted` with, single-service: `{ platform: "vercel",
+framework: "nextjs",
 database: { provider: "postgres", connection_env_var: "DATABASE_URL" } | null,
 auth: { library: "next-auth", version: "^4", provider: "credentials" } | null,
 expected_dependencies: [{ package, need }, ...],
 advisor_watchlist: [{ slug, reason }, ...],
-deployments: [{ name, env_overrides }, ...], reasoning: "..." }`.
-`expected_dependencies`/`advisor_watchlist` are `[]` when Step 4b found
-nothing to refine or relay; `deployments` is always at least
-`[{ name: "app", env_overrides: {} }]`, never empty — every spec deploys
-*something*.
+deployments: [{ name, env_overrides }, ...], reasoning: "..." }` — or,
+multi-service, the same shape once per service under a `services` key:
+`{ services: [{ service_id, platform, framework, database, auth,
+expected_dependencies, deployments, reasoning }, ...],
+advisor_watchlist: [...] }` (`advisor_watchlist` stays project-wide, same
+reasoning as Workflow Planner's own `watchlist`). `expected_dependencies`/
+`advisor_watchlist` are `[]` when Step 4b found nothing to refine or
+relay; `deployments` is always at least `[{ name: "app", env_overrides: {}
+}]` per service, never empty — every service deploys *something*.
 Frontend Developer, Backend Developer, Architecture Designer, and Data
 Model Designer all read this via
 `getPreviousAgentOutput("deployment-planner")` instead of deciding the
@@ -235,4 +259,6 @@ stack on their own.
 `requestEscalation`, `eventLogged`
 
 ## Next Agent
-Typically followed by: `visual-designer`
+`workflow-coordinator` — the last component of the same unified Plan pass,
+same session, no hand-off. Only once Plan's whole pass completes does the
+session move on to Design, typically starting with `visual-designer`.

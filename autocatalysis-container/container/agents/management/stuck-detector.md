@@ -51,7 +51,18 @@ this role.
 
 ### Step 1: Start
 Call `agentStarted("stuck-detector")`. Call `getProjectState()` for the full
-execution history.
+execution history. **Multi-service builds**: this session is always invoked
+from `project-manager.md`'s own Step 4, watching the one main-pipeline
+process — but for a multi-service project, that process's own history
+carries more than one distinct `service_id` once it reaches a per-service
+parallel phase (Develop, Deploy, or per-service Design — see `WORKFLOW.md`'s
+own phase entries and `skills/parallel-agent-dispatch.md`), since those
+dispatch real concurrent sibling processes internally. When more than one
+`service_id` appears, group by it before applying Steps 2-4 below, and
+reason about each service's own history independently: one service
+progressing healthily shouldn't mask another's real stall, and a
+`stuck: true` verdict should name which service(s) it actually applies to,
+not the run as a whole.
 
 ### Step 2: Scan for recurrence
 Group failures/retries by root cause (not by surface error message — a

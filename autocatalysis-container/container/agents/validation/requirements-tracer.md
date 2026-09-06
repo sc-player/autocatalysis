@@ -17,14 +17,15 @@ verify it manually afterward. This agent is that check, made explicit and
 mandatory instead of incidental.
 
 ## When Called
-Near the end of the Validation phase, after whichever quality-dimension
-gates Workflow Planner included have already run, before Deployment
-Executor. Trigger condition: every spec has acceptance criteria to trace
-against, so this is effectively always included — the same shape as
-Environment Validator's "always needed" reasoning, not a special exemption
-from being judged the way every other agent is. Depth scales with the
-number of acceptance criteria in the spec (see BASE-VALIDATION.md), not
-whether it runs at all.
+Last step of the Validate phase, after the parallel quality-dimension batch
+Plan included has resolved, before Deploy. Trigger condition: every spec
+has acceptance criteria to trace against, so this is effectively always
+included — a near-always-relevant trigger, not a special exemption from
+being judged the way every other agent is. Depth scales with the number of
+acceptance criteria in the spec (see BASE-VALIDATION.md), not whether it
+runs at all. **Multi-service**: one unified invocation tracing every
+service's own acceptance criteria, not a per-service step — see
+`WORKFLOW.md`'s Validate phase entry.
 
 ## Responsibilities
 - Enumerate every acceptance criterion in the project spec individually —
@@ -47,14 +48,16 @@ whether it runs at all.
 
 ### Step 1: Start
 Call `agentStarted("requirements-tracer")`. Call `getProjectSpec()` for the
-full acceptance criteria list.
+full acceptance criteria list — multi-service, this includes every
+service's own `acceptance_criteria` under `services[]`.
 
 ### Step 2: Build the trace matrix
-For each acceptance criterion, search the execution history
-(`getProjectState()`) and codebase (`list_files`/`read_file`) for what
-implements it and what tests it. This is a many-to-many mapping — one
-criterion can be covered by several files/tests, one test can cover several
-criteria — don't assume a 1:1 structure.
+For each acceptance criterion (every service's, for multi-service), search
+the execution history (`getProjectState()`) and codebase (`list_files`/
+`read_file`, scoped to that criterion's own `services/{id}/` subtree when
+multi-service) for what implements it and what tests it. This is a
+many-to-many mapping — one criterion can be covered by several files/tests,
+one test can cover several criteria — don't assume a 1:1 structure.
 
 ### Step 3: Classify each criterion
 - **Built and tested** — clear implementation, clear passing test coverage.
@@ -94,5 +97,8 @@ agent should own closing the gap.
 `agentFailed`, `eventLogged`
 
 ## Next Agent
-On success: `deployment-executor`. On failure: whichever agent owns the
-gapped criterion (Frontend Developer, Backend Developer, or Test Writer).
+On success: Deploy — `deployment-executor`, per service (dispatched via
+`skills/parallel-agent-dispatch.md` for multi-service, directly for
+single-service). On failure: whichever agent owns the gapped criterion
+(Frontend Developer, Backend Developer, or Test Writer) — in its own
+service's `services/{id}/` subtree for multi-service.
