@@ -78,13 +78,16 @@ direct read here is a structural bug, not just a fallback worth avoiding.
 Run `execute_command("node /usr/local/bin/compute-agent-report.js")` (reads
 `/workspace/.project-state.json` and `/workspace/.claude-usage.json` by
 default — no arguments needed from inside the workspace, single-service or
-multi-service alike). **2026-09-06**: for a multi-service/dispatched run,
-this now also correctly folds in every dispatched sibling's own separate
-usage file (`/workspace/.usage-logs/*.json` — main-pipeline, per-service
-Develop/Deploy sequences, validation-batch agent-role members), rather than
-only ever seeing the top-level session's own stream and silently
-misattributing every other process's real turns to whichever execution's
-window happened to overlap. Nothing about this call's own invocation
+multi-service alike). **2026-09-06**: this now also correctly folds in
+every dispatched sibling's own separate usage file
+(`/workspace/.usage-logs/*.json`) rather than only ever seeing the
+top-level session's own stream and silently misattributing every other
+process's real turns to whichever execution's window happened to overlap.
+On this branch (t7-multi-service-singular-pipeline) the only siblings that
+ever exist are the Validate phase's own agent-role batch members — no
+main-pipeline or per-service Develop/Deploy dispatch, since those are
+sequential in this same session here (branch t7-multi-service-dual-pipeline
+has the full set). Nothing about this call's own invocation
 changes — the grouping is automatic, based on each execution's own
 `usage_log_path`. It prints one JSON object: `rows` (one entry per agent —
 `agent_slug`, `cost_usd`,

@@ -1,5 +1,16 @@
 # Skill: Parallel Agent Dispatch
 
+**Branch note (t7-multi-service-singular-pipeline, 2026-09-07)**: this
+branch's own `WORKFLOW.md` only ever produces the agent-role-member shape
+below (the Validate phase's 5-agent batch) — Develop, Deploy, and
+per-service Design are sequential on this branch, not dispatched, so the
+per-service-sequence member shape described throughout this file is never
+actually invoked here. Left fully documented anyway (not stripped down)
+so this file stays identical to the `t7-multi-service-dual-pipeline`
+branch's own copy wherever the underlying mechanism doesn't differ, and so
+a future run on this branch that *does* need real per-service concurrency
+for some other reason has a proven mechanism already written down.
+
 ## Purpose
 Run a genuinely independent group of work as real concurrent sibling
 processes — not same-session interleaving — and collect every outcome

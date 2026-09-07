@@ -3,22 +3,29 @@
 See BASE-AGENT.md for common instructions and MCP tool usage.
 
 ## Role
-Handle dependency coordination the main-pipeline session's own linear
+Handle dependency coordination the executing session's own linear
 step-selection isn't built for. That session reads `WORKFLOW.md`'s Agent
 Roster and moves through it step by step, checking each step's
 prerequisites before starting it — that's sufficient for a mostly-linear
-sequence with occasional skippable candidates. Real non-linear structure
-shows up two ways: several build tracks that can proceed independently up
-to a point and then must rejoin, or a set of steps that are simply
-independent of each other with no rejoin needed until a later step — the
-shape the Validate phase's `code-review`/`visual-validation`/`performance-
-testing`/`accessibility-testing`/`security-audit` batch turned out to be
-(none reads another's own output), and, for a multi-service project, the
-shape Develop and Deploy are by construction (N independent per-service
-tracks, Deploy's `depends_on` edges being the one place they're not fully
-independent). Workflow Coordinator is where that graph — not list — gets
-reasoned about explicitly, instead of the executing session silently
-guessing at an ordering `WORKFLOW.md` doesn't actually specify.
+sequence with occasional skippable candidates, including this branch's own
+sequential (not parallel) per-service Design/Develop/Deploy. Real
+non-linear structure shows up specifically as a set of steps that are
+simply independent of each other with no rejoin needed until a later
+step — the shape the Validate phase's `code-review`/`visual-validation`/
+`performance-testing`/`accessibility-testing`/`security-audit` batch
+turned out to be (none reads another's own output) — the one genuine
+dispatch decision left on this branch (singular-pipeline). Workflow
+Coordinator is where that graph — not list — gets reasoned about
+explicitly, instead of the executing session silently guessing at an
+ordering `WORKFLOW.md` doesn't actually specify.
+
+**Branch note (t7-multi-service-singular-pipeline)**: on the
+`t7-multi-service-dual-pipeline` branch, this role also decides real
+concurrent per-service dispatch for Develop/Deploy. On this branch, Develop
+and Deploy are always sequential (see `WORKFLOW.md`'s own "Single-Service
+vs. Multi-Service"), so this role's only remaining decisions are the
+Design per-service-vs-unified split and the Validate batch's
+`parallel_groups` — both below.
 
 **Folded into Plan, one invocation covering the whole rest of the run
 (2026-09-05)** — this used to be invoked separately, a second time, right
@@ -48,14 +55,14 @@ decision, unchanged from before this role's scope expanded.
   wait on which, where parallel tracks rejoin.
 - For a multi-service project: read `services[]` and decide whether
   `visual-designer`/`ux-designer`/`image-curator` unify (one pass, all
-  services) or run per-service — spec-driven, per `WORKFLOW.md`'s own
-  Design phase entry (unify by default when services share
-  `customer_info`/branding intent; split when a service's own spec
-  explicitly differentiates its audience or experience). Note the
-  `depends_on` graph for Deploy (already in the spec — this role doesn't
-  invent it, just carries it forward alongside everything else this pass
-  decides, so the executing session doesn't need a second read of
-  `services[]` later purely to reconstruct it).
+  services) or run per-service (still sequential either way on this
+  branch — this decides what gets *produced*, shared vs. differentiated,
+  not how it's dispatched) — spec-driven, per `WORKFLOW.md`'s own Design
+  phase entry (unify by default when services share `customer_info`/
+  branding intent; split when a service's own spec explicitly
+  differentiates its audience or experience). Note the `depends_on` graph
+  for Deploy's own sequencing order (already in the spec — this role
+  doesn't invent it, just carries it forward).
 - Decide the Validate phase's `parallel_groups` for its 5-agent batch —
   which of `code-review`/`visual-validation`/`performance-testing`/
   `accessibility-testing`/`security-audit` Workflow Planner included, fully
@@ -83,12 +90,11 @@ each service's `customer_info`/differentiation signals, if multi-service.
 For the Validate phase's 5-agent batch: note which members Workflow
 Planner included — 2 or more means a `parallel_groups` entry: none of them
 reads another's own output, confirmed structurally true regardless of
-project shape. For multi-service, also note Develop's and Deploy's
-per-service independence (always parallel, per `WORKFLOW.md`'s own phase
-entries) and Deploy's `depends_on` edges (a dependent service's own
-`deployment-executor` waits on its dependency's real URL — not something
-this role resolves itself, just carries forward for
-`deployment-executor.md`'s own Step 1b to act on).
+project shape. For multi-service, also note Deploy's `depends_on` edges
+(a dependent service's own `deployment-executor` waits on its
+dependency's real URL — not something this role resolves itself, just
+carries forward for `deployment-executor.md`'s own Step 1b and for the
+executing session's own sequencing order, deploying dependencies first).
 
 ### Step 3: Decide Design's split (multi-service only)
 For each of `visual-designer`/`ux-designer`/`image-curator`, if Workflow
@@ -111,13 +117,14 @@ around by picking an order anyway.
 
 ### Step 5: Produce the ordering
 Return the full downstream execution plan: Design's per-service-vs-unified
-decision (multi-service only), Develop's and Deploy's per-service dispatch
-lists (just `services[]`, carried forward — multi-service only), the
-`depends_on` graph (multi-service only), and Validate's `parallel_groups`
+decision (multi-service only), the `depends_on` graph for Deploy's own
+sequencing order (multi-service only), and Validate's `parallel_groups`
 entry for its own batch. **A `parallel_groups` entry means real concurrent
-dispatch** via `skills/parallel-agent-dispatch.md` — either shape it
-supports (single-agent-role members for the Validate batch; per-service-
-sequence members for Develop/Deploy) — not same-session interleaving.
+dispatch** via `skills/parallel-agent-dispatch.md`'s agent-role-member
+shape — the only dispatch this branch ever produces — not same-session
+interleaving. Everything else in the returned plan (Design when
+per-service, Develop, Deploy) is executed directly, sequentially, by the
+session that called this role — not dispatched.
 
 ### Step 6: Report
 On success, `agentCompleted` with `{ design_mode: "unified" | "per-service"
@@ -153,5 +160,7 @@ something to route to a debugger.
 
 ## Next Agent
 Returns control to the executing session, which follows the returned plan
-directly — a plain sequence step by step for anything not called out
-above, `skills/parallel-agent-dispatch.md` for any `parallel_groups` entry.
+directly — a plain sequence step by step (including per-service
+Design/Develop/Deploy work, sequentially) for anything not called out
+above, `skills/parallel-agent-dispatch.md` for the Validate batch's
+`parallel_groups` entry.

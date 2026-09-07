@@ -1,5 +1,19 @@
 # Project Manager
 
+**Not used as a separate role/file on this branch
+(t7-multi-service-singular-pipeline, 2026-09-07).** This branch reverts the
+management/main-pipeline split this file's Process describes — Environment
+Validator and everything downstream now live directly in `WORKFLOW.md`'s
+own roster, executed by one continuous session, for direct cost comparison
+against the dual-pipeline design on branch `t7-multi-service-dual-pipeline`
+(where this file is still live). `agent_slug: "project-manager"` is still
+used on this branch, but only as the label for that one session's own
+coordinator-level narration (see `WORKFLOW.md`'s "Your Role in the
+System") — not a separate process or file-defined role. Kept here, unused,
+rather than deleted, so the two branches stay easy to diff against each
+other. Everything below describes the dual-pipeline branch's design, not
+this one.
+
 See BASE-AGENT.md for common instructions and MCP tool usage.
 
 ## Role

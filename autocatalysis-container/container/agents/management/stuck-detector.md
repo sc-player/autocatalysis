@@ -1,5 +1,20 @@
 # Stuck Detector
 
+**Self-invoked on this branch (t7-multi-service-singular-pipeline,
+2026-09-07)**, not externally, unlike branch `t7-multi-service-dual-pipeline`
+(where a separate management-pipeline session invokes this periodically
+from outside). This role's own history predates that split — it already
+existed as "the same 'adopt a role for a turn' pattern debuggers/advisors
+already use inside one session, just periodic here instead of triggered by
+a specific event... it just used to be invoked from inside the same
+session" (see the dual-pipeline branch's own `project-manager.md` for that
+exact framing). This branch reverts to that original shape: the one
+session executing `WORKFLOW.md` periodically adopts this role on itself —
+see that file's own Base Agents entry for the trigger cadence. The
+methodology below (recurrence/oscillation scanning against the full
+execution history) is unchanged either way; what differs is only who's
+asking and how often, not what the check actually does.
+
 See BASE-AGENT.md for common instructions and MCP tool usage.
 
 ## Role
@@ -23,16 +38,22 @@ depending on Project Manager happening to feel uncertain enough to ask for
 a second opinion.
 
 ## When Called
-By Project Manager, periodically, per its own monitoring loop
-(`project-manager.md`'s Step 3) — not triggered by a specific symptom, a
-stated cadence instead (e.g. every third check-in), plus immediately if a
-single check-in's own read already looks ambiguous (no new activity across
-more than one interval, an execution stuck `in_progress` for an unusually
-long time). Always reading the main pipeline's history from a different
-process than the one that produced it — there's no "clearly stuck, handled
-directly" shortcut anymore the way there used to be when this judgment
-lived inside the same session; every stuck determination now goes through
-this role.
+Self-invoked by the one session executing `WORKFLOW.md`, at a stated
+cadence — since this branch has no separate, otherwise-idle supervisory
+process to hang a time-based poll off of (the session is always doing real
+work), the cadence is checkpoint-based instead: **at every phase
+transition** (Plan complete, each service's own Design/Develop/Deploy
+phase complete, Validate's `e2e-testing` resolved, Validate's 5-agent
+batch resolved) **and every 5 completed steps within a longer phase**,
+plus immediately if a single in-progress step is approaching
+`BASE-AGENT.md`'s own 30-minute escalation-ladder backstop without
+resolving — that per-step backstop catches a single step's own runaway
+attempt; this role catches a *pattern* across multiple steps that no
+single step's own escalation ladder would see (the same complementary
+relationship this role has always had to that ladder, just self-triggered
+here instead of externally). Read the full execution history the exact
+same way regardless of who's asking — this role's own methodology below
+doesn't change.
 
 ## Responsibilities
 - Read the full project execution history, not just the current step's

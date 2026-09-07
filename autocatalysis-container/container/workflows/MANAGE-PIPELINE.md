@@ -1,5 +1,15 @@
 # Manage Pipeline
 
+**Not used on this branch (t7-multi-service-singular-pipeline, 2026-09-07).**
+This branch reverts the management/main-pipeline split this file
+describes, for direct cost comparison against the dual-pipeline design on
+branch `t7-multi-service-dual-pipeline` (where this file is still live —
+see its own copy there). `container-tests/run-full-workflow.sh` on this
+branch points directly at `/workflows/WORKFLOW.md` instead. Kept here,
+unused, rather than deleted, so the two branches stay easy to diff against
+each other. Everything below describes the dual-pipeline branch's design,
+not this one.
+
 The entry point for the **management pipeline** — a structural peer to
 `WORKFLOW.md`, not a replacement for it. `WORKFLOW.md` is still the whole
 build/validate/deploy roster and still runs exactly as it always has;
