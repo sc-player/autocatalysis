@@ -43,6 +43,14 @@ Announce which agent role you're acting as (e.g. via `eventLogged`)
 before starting its steps, so the log reads as a clear sequence of
 specialist hand-offs even though it's one continuous session.
 
+**Your own coordinator-level narration (dispatch decisions, phase
+transitions, anything before you've adopted your first named role) uses
+`agent_slug: "main-pipeline"`** — see `BASE-AGENT.md`'s note on this.
+Never `"project-manager"`: that's the management-pipeline session that
+started you, a genuinely different, concurrently-running process, and
+logging under its name makes the two indistinguishable in
+`.session-log.jsonl`.
+
 **Two real exceptions: a `parallel_groups` entry Plan's own Workflow
 Coordinator component hands back is a subprocess, genuinely** — not a role
 you adopt yourself. Follow `skills/parallel-agent-dispatch.md` instead of

@@ -77,8 +77,17 @@ direct read here is a structural bug, not just a fallback worth avoiding.
 ### Step 2b: Per-agent cost/time table and timeline
 Run `execute_command("node /usr/local/bin/compute-agent-report.js")` (reads
 `/workspace/.project-state.json` and `/workspace/.claude-usage.json` by
-default — no arguments needed from inside the workspace). It prints one
-JSON object: `rows` (one entry per agent — `agent_slug`, `cost_usd`,
+default — no arguments needed from inside the workspace, single-service or
+multi-service alike). **2026-09-06**: for a multi-service/dispatched run,
+this now also correctly folds in every dispatched sibling's own separate
+usage file (`/workspace/.usage-logs/*.json` — main-pipeline, per-service
+Develop/Deploy sequences, validation-batch agent-role members), rather than
+only ever seeing the top-level session's own stream and silently
+misattributing every other process's real turns to whichever execution's
+window happened to overlap. Nothing about this call's own invocation
+changes — the grouping is automatic, based on each execution's own
+`usage_log_path`. It prints one JSON object: `rows` (one entry per agent —
+`agent_slug`, `cost_usd`,
 `duration_ms`, `executions`, `turns`, plus the token breakdown), `timeline`
 (one entry per *execution*, chronologically sorted — `execution_id`,
 `agent_slug`, `status`, `started_at`/`completed_at`, `turns`, `duration_ms`,
@@ -152,6 +161,13 @@ N, acceptance_criteria_total: M, per_agent_table_included: true|false }`.
   line not being written yet, because Reporting runs inside the still-live
   process, is expected and handled by reading `totals` instead; this bullet
   is about the file being genuinely missing/corrupted.)
+- The report's own `missing_usage_files` field is present and non-empty →
+  a dispatched sibling's own usage file genuinely doesn't exist (a
+  container torn down before it was ever flushed, or a run predating the
+  2026-09-06 per-sibling usage-log fix) — its real cost isn't in
+  `totals.cost_usd` at all, not just estimated. Name exactly which
+  agent(s)/file(s) in the report rather than silently presenting the total
+  as complete.
 - `compute-agent-report.js` isn't found (an image built before it existed —
   `container/bin/` is baked in at build time, not bind-mounted, so it needs
   an image rebuild to appear) → note this plainly in the report instead of

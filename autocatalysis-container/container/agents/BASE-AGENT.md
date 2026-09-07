@@ -67,11 +67,23 @@ to say who's speaking, and you're the only one who reliably knows
 earlier design tried inferring "the current agent" server-side from
 `execution_id`, but that breaks the moment a debugger is called mid-workflow
 or a session resumes after an interruption — see "If This Conversation Was
-Resumed" below). Use `agent_slug: "project-manager"` for coordinator-level
-narration (step selection, phase transitions) that isn't inside any single
-agent's own execution. `agentStarted`/`agentCompleted`/`agentFailed` don't
-need this — the server already knows your `agent_slug` from `agentStarted`
-and stamps it automatically.
+Resumed" below). For coordinator-level narration (step selection, phase
+transitions) that isn't inside any single agent's own execution, use
+whichever slug actually identifies *this session* — never a borrowed one.
+Project Manager's own management-pipeline session uses `"project-manager"`
+(that's genuinely its own identity); the session executing `WORKFLOW.md`
+uses `"main-pipeline"` for its own coordinator-level narration (dispatch
+decisions, phase transitions, anything before it's adopted its first named
+role) — these are two different, concurrently-running processes since the
+2026-09-03 management/pipeline split, and telling both to log under the
+same name (as this section used to, before 2026-09-06) makes it impossible
+to tell which one actually produced a given line, confirmed live
+(quickdesk v2 run, 2026-09-05) when the main-pipeline session's own
+pre-Plan environment note logged as `"project-manager"` and looked
+indistinguishable from Project Manager's own, separate session.
+`agentStarted`/`agentCompleted`/`agentFailed` don't need this — the server
+already knows your `agent_slug` from `agentStarted` and stamps it
+automatically.
 
 ### File operations (operate directly on the workspace filesystem)
 
@@ -423,6 +435,48 @@ Before running any command, ask: **could this fail to return on its own?**
   `execute_command`'s backstop, which is generous by design and exists for
   the cases you didn't anticipate, not as your primary safety net for ones
   you did.
+
+---
+
+## Don't Check `ps aux` For "Other Claude Processes"
+
+**You have no reliable way to tell your own process apart from a genuinely
+separate one this way — don't run this check at all, on your own
+initiative, to see whether a sibling is "already running."** Nothing in
+`WORKFLOW.md` or any skill ever requires it; Project Manager's and
+`parallel-agent-dispatch.md`'s own dispatch discipline (one
+`execute_command` call, PID captured in that same call) already guarantees
+you're the only process doing your specific job — you can trust that
+without checking.
+
+This already happened for real: on 2026-09-06, a freshly-dispatched
+main-pipeline session, before starting Plan, ran `ps aux | grep -i claude`
+unprompted, saw its own process entry (its own PID, running its own exact
+prompt verbatim — because it genuinely was itself, still alive and waiting
+on the very `execute_command` call that produced this output) alongside
+the container's own wrapper process and the management-pipeline session
+that dispatched it, and misread its own entry as a *separate* sibling
+already doing the same work. It then set up a wait loop watching that
+"other" process's PID for completion — which could never resolve, since
+the PID it was watching was its own, and it never proceeded to do any real
+work. Stuck Detector caught this correctly (`non_convergence`, ~3.5
+minutes, zero build-agent activity) and Project Manager escalated with a
+full, accurate diagnosis — the *response* to this failure worked exactly
+as designed; the failure itself is what this section exists to prevent
+happening again.
+
+The underlying problem isn't fixable by "being more careful reading `ps`
+output" — a `claude -p` session has no built-in notion of its own OS-level
+PID to compare against (each `execute_command` call is a fresh, disposable
+subshell; nothing exposes "you are PID N" to the model directly), so any
+process-listing self-check is structurally unreliable, not just
+error-prone. The fix is not doing the check: if you ever find yourself
+wanting to confirm "is anything else already doing this," that's a sign to
+stop and rely on the existing PID-file/dispatch discipline instead (see
+`project-manager.md`'s and `skills/parallel-agent-dispatch.md`'s own notes
+on why PID files never live under `/workspace`) — never a general `ps
+aux`/process-listing scan for "other claude processes" as a way to decide
+whether to proceed.
 
 ---
 

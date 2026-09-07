@@ -103,16 +103,43 @@ single-service or multi-service alike — `WORKFLOW.md`'s own session
 decides internally how to handle whichever the spec turns out to be (see
 its own "Single-Service vs. Multi-Service" section).
 
-`execute_command` a backgrounded `claude-run` invocation mirroring
-`run_claude()`'s own flags in `container-tests/lib/common.sh`:
+Before launching, `mkdir -p /workspace/.usage-logs` and write a temp
+mcp-config to `/tmp/.mcp-config-main-pipeline.json`, mirroring
+`/mcp/mcp-config.json` but with `USAGE_LOG_PATH` added to `env` (no
+`SERVICE_ID` — this session stays unscoped):
+```json
+{
+  "mcpServers": {
+    "project-state": {
+      "command": "node",
+      "args": ["/mcp/project-state-server.js"],
+      "env": { "WORKSPACE_DIR": "/workspace", "USAGE_LOG_PATH": "/workspace/.usage-logs/main-pipeline-<timestamp>.json" }
+    }
+  }
+}
 ```
-claude-run -p "<main-pipeline prompt>" --mcp-config /mcp/mcp-config.json \
+This is what lets the main pipeline's own real token usage survive
+container teardown and be correctly attributed later (2026-09-06 — see
+`project-state-server.js`'s own "Usage-log attribution" section and
+`container/bin/compute-agent-report.js`): every `agentStarted` call this
+session's own MCP server records gets tagged with exactly which file its
+real usage data lives in, instead of that data only ever existing in a
+`/tmp` file lost the moment the container tears down. Use a fresh
+timestamp per dispatch attempt (including a recovery re-dispatch after an
+interruption) — never overwrite a prior attempt's file.
+
+`execute_command` a backgrounded `claude-run` invocation mirroring
+`run_claude()`'s own flags in `container-tests/lib/common.sh`, using the
+temp config just written and redirecting its own stream to the *same* path
+named in that config's `USAGE_LOG_PATH`:
+```
+claude-run -p "<main-pipeline prompt>" --mcp-config /tmp/.mcp-config-main-pipeline.json \
   --add-dir /workspace --add-dir /agents --add-dir /skills --add-dir /workflows \
   --allowedTools "<same ALLOWED_TOOLS list>" --output-format stream-json --verbose \
-  > /tmp/.claude-usage-main.json 2>&1 &
+  > /workspace/.usage-logs/main-pipeline-<timestamp>.json 2>&1 &
 echo $! > /tmp/.main-pipeline.pid
 ```
-**Track the PID/usage files under `/tmp`, never under `/workspace`** —
+**Track the PID file under `/tmp`, never under `/workspace`** —
 `pid-file-backgrounding.md`'s own example already uses `/tmp`; this isn't
 optional hygiene here. Confirmed live, 2026-09-03: an earlier version of
 this step wrote `/workspace/.main-pipeline.pid`, and the main pipeline
@@ -125,7 +152,12 @@ parallel validation batch, its own dispatched siblings) has every reason
 to explore — any inter-process bookkeeping artifact left there risks this
 exact self-referential misread. `/tmp` isn't part of any `--add-dir` grant
 those sessions receive, so it's structurally outside what they'd ever
-legitimately encounter, not just a filename convention.
+legitimately encounter, not just a filename convention. **This risk is
+specific to PID files, not the usage-log file above** — a
+`.usage-logs/main-pipeline-*.json` telemetry dump carries no PID for
+anything to misread as "a sibling is already running," so it's safe (and
+necessary, for durability) to put it under `/workspace` even though the
+PID file itself must stay under `/tmp`.
 
 Follow `skills/pid-file-backgrounding.md` for the capture discipline (PID
 in the *same* call that starts the process, never a shell variable across

@@ -76,6 +76,35 @@ const SERVICE_ID = process.env.SERVICE_ID || null;
 const BUILD_DIR = SERVICE_ID ? path.join(WORKSPACE_DIR, "services", SERVICE_ID) : WORKSPACE_DIR;
 
 // ---------------------------------------------------------------------------
+// Usage-log attribution (2026-09-06)
+// ---------------------------------------------------------------------------
+//
+// Every dispatched sibling process (main-pipeline, each parallel-agent-
+// dispatch.md instance) writes its own raw --output-format stream-json
+// output to its own file, per skills/parallel-agent-dispatch.md's Step 1 --
+// but nothing previously recorded WHICH file a given execution's real usage
+// data actually lives in, so compute-agent-report.js could only ever see
+// whichever ONE file it was pointed at (in practice, the top-level session's
+// own /workspace/.claude-usage.json) and had no way to know that most
+// executions' real turns lived in a completely different, separate
+// process's own stream. Confirmed live 2026-09-05 (quickdesk v2 run): every
+// dispatched sibling's own tokens were unrecoverable, and the top-level
+// session's own unrelated coordination turns got misattributed to whichever
+// sibling execution happened to be open at the time -- see
+// implementation-status/BACKLOG.md.
+//
+// USAGE_LOG_PATH, set via the same per-dispatch temp mcp-config mechanism as
+// SERVICE_ID, is stamped onto every execution this server process ever
+// records -- so compute-agent-report.js can group executions by which
+// physical file their real turns are actually in, and run its existing
+// per-stream attribution algorithm once per group instead of once globally
+// across processes that never shared a stream. Unset (every non-dispatched
+// session, and any session predating this) means "no separate file was
+// created for this process" -- compute-agent-report.js falls back to its
+// prior single-file behavior in that case, unchanged.
+const USAGE_LOG_PATH = process.env.USAGE_LOG_PATH || null;
+
+// ---------------------------------------------------------------------------
 // Cross-process lock
 // ---------------------------------------------------------------------------
 //
@@ -345,7 +374,7 @@ server.tool(
 
 server.tool(
   "getPreviousAgentOutput",
-  "Get the most recent completed result for a given agent slug. In a multi-service build, defaults to this session's own service; pass service_id explicitly to read a DIFFERENT service's output (the one real cross-service rejoin point -- see deployment-executor.md).",
+  "Get the most recent completed result for a given agent slug. In a multi-service build, defaults to this session's own service; pass service_id explicitly to read a DIFFERENT service's output (the one real cross-service rejoin point -- see deployment-executor.md). Falls back to a unified (whole-project) execution when nothing matches the requested service -- Plan and part of Design run unified even on a multi-service spec, so a per-service caller asking for e.g. deployment-planner's output should still get it.",
   // Named agent_slug, not agentName, to match every other tool that
   // identifies an agent (agentStarted, progressUpdated, eventLogged,
   // set_env_var, requestEscalation, git_commit) -- this was the one
@@ -362,9 +391,24 @@ server.tool(
   async ({ agent_slug, service_id }) => {
     const state = await loadState();
     const scopeTo = service_id !== undefined ? service_id : SERVICE_ID;
-    const matches = state.executions
-      .filter((e) => e.agent_slug === agent_slug && e.status === "complete" && e.service_id === scopeTo)
-      .sort((a, b) => (a.completed_at < b.completed_at ? 1 : -1));
+    const findMatches = (forService) =>
+      state.executions
+        .filter((e) => e.agent_slug === agent_slug && e.status === "complete" && e.service_id === forService)
+        .sort((a, b) => (a.completed_at < b.completed_at ? 1 : -1));
+    let matches = findMatches(scopeTo);
+    // Fall back to a unified (service_id: null) execution when a
+    // service-scoped lookup finds nothing. Added 2026-09-06 after the
+    // T7/quickdesk-v2 redesign made Plan (workflow-planner/deployment-
+    // planner) and part of Design (architecture-designer/data-model-
+    // designer) run unified even on a multi-service spec -- before that,
+    // "unified" and "per-service" were never mixed on the same project, so
+    // this gap never mattered. Confirmed live 2026-09-05: every per-service
+    // Develop sibling asking for deployment-planner's own output got
+    // nothing back and had to fall back to context/read_file workarounds
+    // instead of this tool.
+    if (matches.length === 0 && scopeTo !== null) {
+      matches = findMatches(null);
+    }
     if (matches.length === 0) {
       return errorResult(`No completed execution found for agent '${agent_slug}'`);
     }
@@ -390,6 +434,7 @@ server.tool(
         id,
         agent_slug,
         service_id: SERVICE_ID,
+        usage_log_path: USAGE_LOG_PATH,
         workflow_step_id: workflow_step_id ?? null,
         called_by_execution_id: called_by_execution_id ?? null,
         status: "in_progress",
@@ -419,6 +464,22 @@ server.tool(
       execution.status = "complete";
       execution.completed_at = new Date().toISOString();
       execution.result = result ?? null;
+      // `state.status` otherwise only ever moves to "escalated" (via
+      // requestEscalation below) -- nothing previously ever set it to
+      // anything indicating success, so it stayed "running" forever even
+      // after a genuinely, fully successful run. Confirmed live 2026-09-07:
+      // a run that completed Plan/Design/Develop/Validate/Deploy/Report in
+      // full, with a verified real production deployment and a written
+      // REPORT.md, still showed status: "running", completedAt: null --
+      // directly contradicting project-manager.md's own Step 5, which reads
+      // "status shows the run completed" as its own signal to trust a clean
+      // resolution. `reporting` is WORKFLOW.md's own documented last step
+      // ("project is complete once this succeeds"), so its own
+      // agentCompleted is the correct, single place to flip this.
+      if (execution.agent_slug === "reporting" && state.status === "running") {
+        state.status = "completed";
+        state.completedAt = execution.completed_at;
+      }
       await saveState(state);
       await appendLog({
         execution_id,

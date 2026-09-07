@@ -75,8 +75,21 @@ the `{slug}` agent ONLY. Read `/agents/BASE-AGENT.md` and `/agents/{path}.md`
 and follow their instructions exactly, including calling the MCP tools
 they specify. Do not proceed to any other agent, and do not read the
 workflow file. Stop after this agent's final report step and summarize
-what you found." Use the default `/mcp/mcp-config.json` unchanged — this
-shape always runs unscoped.
+what you found." Write a temp mcp-config to
+`/tmp/.mcp-config-agent-{slug}.json`, mirroring `/mcp/mcp-config.json` but
+with `USAGE_LOG_PATH` added to `env` (no `SERVICE_ID` — this shape always
+runs unscoped):
+```json
+{
+  "mcpServers": {
+    "project-state": {
+      "command": "node",
+      "args": ["/mcp/project-state-server.js"],
+      "env": { "WORKSPACE_DIR": "/workspace", "USAGE_LOG_PATH": "/workspace/.usage-logs/agent-{slug}-<timestamp>.json" }
+    }
+  }
+}
+```
 
 **Per-service-sequence member**: construct a scoped prompt: "You are
 building the `{service_id}` service (`depends_on`: `{depends_on}`). Read
@@ -87,15 +100,15 @@ step's own prerequisites before starting it, track progress via
 `eventLogged`, and stop once the last step in this list resolves — or call
 `requestEscalation` if a genuine problem needs one before that." Write a
 temp mcp-config to `/tmp/.mcp-config-{service_id}.json`, mirroring
-`/mcp/mcp-config.json` but with `SERVICE_ID` set to that service's id in
-`env`:
+`/mcp/mcp-config.json` but with `SERVICE_ID` *and* `USAGE_LOG_PATH` added
+to `env`:
 ```json
 {
   "mcpServers": {
     "project-state": {
       "command": "node",
       "args": ["/mcp/project-state-server.js"],
-      "env": { "WORKSPACE_DIR": "/workspace", "SERVICE_ID": "{service_id}" }
+      "env": { "WORKSPACE_DIR": "/workspace", "SERVICE_ID": "{service_id}", "USAGE_LOG_PATH": "/workspace/.usage-logs/service-{service_id}-<timestamp>.json" }
     }
   }
 }
@@ -105,31 +118,43 @@ This is what makes every downstream `getProjectSpec`/`getProjectState`/
 `list_files`/`git_commit` call inside that sibling's session transparently
 scope to this one service — see `project-state-server.js`'s own
 multi-service scoping. No agent file this sibling reads needs to know
-`services/` prefixing or `SERVICE_ID` exist.
+`services/` prefixing or `SERVICE_ID` exist. `USAGE_LOG_PATH` (2026-09-06)
+is the same idea applied to usage attribution instead of file scoping — see
+its own "Usage-log attribution" section — and applies identically to the
+agent-role shape above, just without `SERVICE_ID` alongside it.
 
-Either shape: `execute_command` a backgrounded `claude-run` invocation per
-instance, mirroring `run_claude()`'s own flags in
+Either shape: `mkdir -p /workspace/.usage-logs` (once, before the first
+dispatch in this group), then `execute_command` a backgrounded `claude-run`
+invocation per instance, mirroring `run_claude()`'s own flags in
 `container-tests/lib/common.sh` (`--mcp-config <the config chosen above>
 --add-dir /agents --add-dir /skills --allowedTools "<same ALLOWED_TOOLS
 list>"` — per-service-sequence members also need `--add-dir /workflows`,
 since their prompt references how `WORKFLOW.md`'s own session adopts a
-role, even though they don't read that file directly), PID captured in the
-*same* call per `skills/pid-file-backgrounding.md`'s discipline, to its own
-PID file **under `/tmp`** — `/tmp/.parallel-{slug}.pid` for an agent-role
-member, `/tmp/.parallel-service-{service_id}.pid` for a per-service-
-sequence member, one per instance, never a shared file, and never under
-`/workspace`. **Never track these under `/workspace`** — confirmed live,
-2026-09-03: `project-manager.md`'s own equivalent single-sibling dispatch
-originally used a `/workspace`-relative PID file, and the dispatched
-process, exploring its own workspace (entirely legitimate — that's the one
-directory it has every reason to look at), found that file, saw the PID it
-named was alive via `ps`, and concluded a sibling process must already be
-running its work, so it deferred and exited having done nothing. Every
-instance in a parallel group carries the exact same risk against its
-*siblings'* PID files, not just its own — `/tmp` isn't part of any
-`--add-dir` grant a dispatched instance receives, so it's structurally
-outside what any of them would ever legitimately encounter. **One
-`execute_command` call per instance, not one call chaining all N with a
+role, even though they don't read that file directly), redirecting its own
+`--output-format stream-json --verbose` output to the *same* path named in
+that instance's own `USAGE_LOG_PATH` above (`/workspace/.usage-logs/
+agent-{slug}-<timestamp>.json` or `.../service-{service_id}-<timestamp>.json`)
+— durable, so this instance's real token usage survives container teardown
+instead of vanishing with it. PID captured in the *same* call per
+`skills/pid-file-backgrounding.md`'s discipline, to its own PID file
+**under `/tmp`** — `/tmp/.parallel-{slug}.pid` for an agent-role member,
+`/tmp/.parallel-service-{service_id}.pid` for a per-service-sequence
+member, one per instance, never a shared file, and never under
+`/workspace`. **Never track the PID file under `/workspace`** — confirmed
+live, 2026-09-03: `project-manager.md`'s own equivalent single-sibling
+dispatch originally used a `/workspace`-relative PID file, and the
+dispatched process, exploring its own workspace (entirely legitimate —
+that's the one directory it has every reason to look at), found that file,
+saw the PID it named was alive via `ps`, and concluded a sibling process
+must already be running its work, so it deferred and exited having done
+nothing. Every instance in a parallel group carries the exact same risk
+against its *siblings'* PID files, not just its own — `/tmp` isn't part of
+any `--add-dir` grant a dispatched instance receives, so it's structurally
+outside what any of them would ever legitimately encounter. **This risk is
+specific to PID files, not the usage-log file above** — a telemetry dump
+carries no PID for anything to misread as "a sibling is already running,"
+so putting it under `/workspace` is safe, and necessary for durability.
+**One `execute_command` call per instance, not one call chaining all N with a
 shell `wait`** — a single call blocking for the whole group's duration
 risks approaching `execute_command`'s own timeout on a slow group; N short,
 immediately-returning calls don't.
@@ -166,6 +191,26 @@ failure with a concrete fix suggestion — but the dispatching process had
 already exited, so nothing routed that finding anywhere; only the
 management pipeline's own, separate periodic check-in eventually noticed
 the main pipeline had died and escalated.
+
+**If a background-task/monitor-style tool is available to you in this
+session, do not use it for this, even though it looks like exactly the
+right tool for "wait and notify me when these finish."** Confirmed live
+2026-09-06 (a second, differently-shaped instance of the same underlying
+mistake): a main-pipeline session used exactly such a tool to watch two
+dispatched siblings' PIDs, reported "I've dispatched the two sibling
+processes and am now waiting for both to complete via a background
+monitor. I'll resume once notified," and ended its turn — exactly the
+prohibited pattern above, just backed by a real tool call instead of an
+unfounded sentence, which makes it feel more legitimate, not less
+dangerous. That tool's "notify me later" model only works for an
+interactive session with a human or harness on the other end to deliver
+the notification to; a headless `claude -p` process has nobody there once
+its own turn ends, so the notification has nothing left to reach — the
+process has already exited by the time it would fire, same as the plain
+prose version of this mistake. **The only correct mechanism is the bounded
+`execute_command` polling loop below** — it works specifically because it
+keeps you making tool calls, and therefore keeps your own turn (and your
+whole process) alive, for the entire wait.
 
 The actual loop: a single bounded `execute_command` per check
 (`sleep "${PARALLEL_DISPATCH_POLL_INTERVAL_SECONDS:-45}" && ps -p

@@ -13,13 +13,48 @@
 //
 // Inputs:
 //   - .project-state.json: has `executions[]`, each with
-//     { id, agent_slug, started_at, completed_at, called_by_execution_id }
-//     -- see project-state-server.js's agentStarted/agentCompleted/agentFailed.
-//   - .claude-usage.json: the full raw --output-format stream-json output
-//     (NOT just the final `result` line) -- every `assistant`-type line
-//     carries `timestamp` and `message.usage`.
+//     { id, agent_slug, started_at, completed_at, called_by_execution_id,
+//       usage_log_path } -- see project-state-server.js's agentStarted.
+//   - the DEFAULT usage file (the top-level session's own
+//     .claude-usage.json), plus, per `usage_log_path`, every OTHER file a
+//     dispatched sibling process wrote its own raw
+//     --output-format stream-json output to (see
+//     skills/parallel-agent-dispatch.md's Step 1 and
+//     project-manager.md's Step 3) -- every `assistant`-type line in any
+//     of these carries `timestamp` and `message.usage`.
 //
-// Method:
+// Multi-process attribution (2026-09-06, replaces the single-file version):
+// a multi-service/dispatched run has SEVERAL genuinely separate `claude -p`
+// processes running concurrently (the top-level session, a dispatched
+// main-pipeline, N per-service Develop/Deploy siblings, M validation-batch
+// agent-role siblings) -- each with its OWN separate token stream. The
+// original version of this script only ever read ONE usage file and matched
+// EVERY execution in .project-state.json against it, which is silently
+// wrong the instant more than one process is actually running: turns from
+// whichever process the file *actually* belongs to get misattributed to
+// any OTHER execution (a different process entirely) whose time window
+// happens to overlap. Confirmed live 2026-09-05 (quickdesk v2 run): every
+// dispatched sibling's own real usage was unrecoverable (written to /tmp,
+// lost on container teardown), and the top-level session's own substantive
+// investigative turns (e.g. a multi-command process/log inspection during
+// a check-in) got attributed to whichever sibling execution happened to be
+// open at that moment, producing numbers that looked like real per-agent
+// costs but were actually measuring the top-level session's own
+// coordination overhead.
+//
+// The fix: `usage_log_path` on each execution says exactly which physical
+// file that execution's real turns live in (set once, automatically, via
+// the `USAGE_LOG_PATH` env var on that process's own MCP server -- see
+// project-state-server.js's "Usage-log attribution" section). This script
+// groups executions by `usage_log_path` (falling back to the DEFAULT usage
+// file for any execution with none set -- every non-dispatched run, and
+// any execution recorded before this feature existed), then runs the
+// original, already-correct single-stream algorithm once per group,
+// against ONLY that group's own file and ONLY that group's own executions,
+// and merges the results. Within one group, the original method's
+// correctness is unchanged -- this only fixes the boundary between groups.
+//
+// Method (per group, unchanged from the original single-file version):
 //   1. The stream re-emits the same logical turn multiple times as content
 //      blocks arrive (thinking/text/tool_use deltas each carry a full copy
 //      of the message). Dedupe by `message.id`, keeping the last copy.
@@ -30,53 +65,57 @@
 //      the token. These are fixed at request start and don't change as
 //      generation streams, so they attribute cleanly per turn.
 //   3. **`usage.output_tokens` per line is NOT reliable** -- confirmed on
-//      the same real run that every single `assistant` line has
-//      `stop_reason: null` (none is a genuinely final snapshot) and the
-//      max `output_tokens` seen on any individual line was 33, while the
-//      run's real total was 161,692. Summing the per-line field
-//      undercounts output by roughly two orders of magnitude. Instead:
-//      compute exact prompt-side cost (input + cache read + cache write)
-//      per execution from the reliable fields, take the true total output
-//      tokens/cost from the authoritative `result` line, and allocate that
-//      *only* proportionally to each execution's share of turns. This is
-//      the one estimated component in an otherwise exact attribution --
-//      flagged in the output so it's never mistaken for measured.
+//      a real run that every single `assistant` line has `stop_reason:
+//      null` (none is a genuinely final snapshot) and the max
+//      `output_tokens` seen on any individual line was 33, while the run's
+//      real total was 161,692. Summing the per-line field undercounts
+//      output by roughly two orders of magnitude. Instead: compute exact
+//      prompt-side cost (input + cache read + cache write) per execution
+//      from the reliable fields, take the true total output tokens/cost
+//      from the group's own authoritative `result` line(s), and allocate
+//      that *only* proportionally to each execution's share of turns
+//      within that same group. This is the one estimated component in an
+//      otherwise exact attribution -- flagged in the output so it's never
+//      mistaken for measured.
 //   4. For each turn, attribution goes to the *innermost* execution window
-//      (latest started_at among windows containing the turn's timestamp)
-//      -- a turn inside a debugger's window attributes to the debugger,
-//      not the step that called it, so nothing is double-counted between
-//      a parent and its nested child.
-//   5. A turn outside every execution's window (Project Manager's own
-//      narration between steps) is bucketed as "project-manager
-//      (coordination)".
+//      within the SAME group (latest started_at among that group's own
+//      windows containing the turn's timestamp) -- a turn inside a
+//      debugger's window attributes to the debugger, not the step that
+//      called it, so nothing is double-counted between a parent and its
+//      nested child. A turn matching no window in its own group is that
+//      group's own coordination bucket.
+//   5. **A group's own authoritative cost/output-tokens sums EVERY
+//      `result`-type line found in its file, not just the last one**
+//      (2026-09-06 fix) -- a resumed session appends each retry attempt's
+//      own final `result` line to the same file (see
+//      `run_full_workflow_resumable` in container-tests/lib/common.sh),
+//      and taking only the last one silently drops every earlier attempt's
+//      real, already-spent cost. Confirmed live 2026-09-05: a 3-attempt
+//      run's own top-level file had 3 `result` lines; the pre-fix version
+//      of this script reported only the final attempt's ~$4.26 as the
+//      run's total, silently dropping the ~$4.60 spent across the first
+//      two attempts before their own rate-limit kills.
 //
-// Usage: node compute-agent-report.js [project-state.json] [claude-usage.json]
+// Usage: node compute-agent-report.js [project-state.json] [default-usage.json]
 // Defaults: /workspace/.project-state.json, /workspace/.claude-usage.json
 // Output: a single JSON object on stdout (see buildReport's return shape).
-// By construction, sum(rows[].cost_usd) === totals.cost_usd exactly (no
-// rescale hack needed) -- the exact and estimated components are additive.
 //
-// KNOWN LIMITATION -- a resumed session (`run_full_workflow_resumable` in
-// container-tests/lib/common.sh, after a rate-limit kill) can make
-// `reconciliation.difference_usd` real and non-trivial (confirmed 2026-08-25
-// on a real resumed run: computed exceeded authoritative by ~9%), while a
-// non-resumed run's difference is negligible (~$0.001, an unattributed
-// Haiku sliver -- confirmed on two other real runs). Deduping by
-// `message.id` (see point 1) isn't enough to prevent over-counting across
-// a resume boundary -- `request_id` was checked too and maps 1:1 with
-// `message.id`, so it doesn't help distinguish a genuinely new turn from
-// whatever the resumed process re-emits for the pre-kill portion of the
-// conversation. Root cause not established (would need visibility into
-// Claude Code's own resume/replay internals this script doesn't have) --
-// documented here rather than guessed at. The `reconciliation` field exists
-// specifically to surface this rather than hide it; Reporting's own
-// instructions are to include the table with the discrepancy noted plainly
-// when this happens, not to suppress or silently trust it.
+// KNOWN LIMITATION, narrower than before this fix but not eliminated --
+// WITHIN one group (one real process, possibly resumed via `--resume`
+// several times into the SAME file), a resumed session's own re-emitted
+// pre-kill turns can still inflate that group's own computed total by a
+// small amount (confirmed 2026-08-25 on a real single-resume run: ~9% over
+// the authoritative figure for that one file). Root cause not established
+// (would need visibility into Claude Code's own resume/replay internals
+// this script doesn't have). Each group's own `reconciliation`-relevant
+// discrepancy is folded into the overall `reconciliation` field rather than
+// hidden -- trust `totals.cost_usd` (summed from every group's own
+// authoritative result lines) over the computed total when they disagree.
 
 const fs = require("fs");
 
 const STATE_PATH = process.argv[2] || "/workspace/.project-state.json";
-const USAGE_PATH = process.argv[3] || "/workspace/.claude-usage.json";
+const DEFAULT_USAGE_PATH = process.argv[3] || "/workspace/.claude-usage.json";
 
 // $ per million tokens, prompt-side only (output handled separately -- see
 // module docstring point 3). Cache-write/cache-read multipliers (2x base
@@ -95,6 +134,7 @@ const MODEL_RATES = {
 const DEFAULT_RATE = MODEL_RATES["claude-sonnet-5"];
 
 function readJsonl(filePath) {
+  if (!fs.existsSync(filePath)) return [];
   const lines = fs.readFileSync(filePath, "utf8").split("\n").filter((l) => l.trim());
   const out = [];
   for (const line of lines) {
@@ -146,12 +186,18 @@ function dedupeAssistantTurns(lines) {
   return order.map((id) => lastById.get(id));
 }
 
-function buildReport() {
-  const state = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
-  const usageLines = readJsonl(USAGE_PATH);
+// Process ONE group: a single physical usage file plus exactly the
+// executions known (via usage_log_path) to have actually run inside it.
+// Identical method to the original single-file script -- see module
+// docstring. Returns null if the file doesn't exist (caller decides
+// whether that's worth flagging).
+function processGroup(usagePath, groupExecutions) {
+  if (!fs.existsSync(usagePath)) return null;
+
+  const usageLines = readJsonl(usagePath);
   const assistantTurns = dedupeAssistantTurns(usageLines);
 
-  const executions = (state.executions || []).map((e) => ({
+  const executions = groupExecutions.map((e) => ({
     ...e,
     started_ms: Date.parse(e.started_at),
     // An execution never marked complete/failed (a run killed mid-step)
@@ -160,9 +206,14 @@ function buildReport() {
     completed_ms: e.completed_at ? Date.parse(e.completed_at) : Date.now(),
   }));
 
-  const resultLine = usageLines.filter((l) => l.type === "result").pop();
-  const authoritativeCost = resultLine ? resultLine.total_cost_usd : null;
-  const authoritativeOutputTokens = resultLine ? resultLine.usage.output_tokens || 0 : 0;
+  // Sum EVERY result line in this file, not just the last -- see module
+  // docstring point 5.
+  const resultLines = usageLines.filter((l) => l.type === "result");
+  const authoritativeCost = resultLines.length
+    ? resultLines.reduce((s, l) => s + (l.total_cost_usd || 0), 0)
+    : null;
+  const authoritativeOutputTokens = resultLines.reduce((s, l) => s + ((l.usage && l.usage.output_tokens) || 0), 0);
+  const totalNumTurns = resultLines.reduce((s, l) => s + (l.num_turns || 0), 0);
   const primaryModel =
     (assistantTurns.length && assistantTurns[assistantTurns.length - 1].message.model) || "claude-sonnet-5";
 
@@ -180,8 +231,8 @@ function buildReport() {
     const usage = line.message.usage;
     const model = line.message.model;
 
-    // Innermost matching window: among executions whose span contains ts,
-    // the one with the latest started_at -- see module docstring point 4.
+    // Innermost matching window, within THIS group only -- see module
+    // docstring point 4.
     let owner = null;
     for (const e of executions) {
       if (ts >= e.started_ms && ts <= e.completed_ms) {
@@ -215,9 +266,6 @@ function buildReport() {
     }
   }
 
-  // Per-execution cost/time metrics, shared by both the aggregated `rows`
-  // below and the chronological `timeline` -- computed once per execution so
-  // the two outputs can't drift against each other.
   function execMetrics(e, b) {
     const turnShare = b.turns / totalTurns;
     const outputTokensEst = authoritativeOutputTokens * turnShare;
@@ -238,8 +286,6 @@ function buildReport() {
     };
   }
 
-  // Group by agent_slug (an agent retried/consulted more than once in this
-  // run collapses into one row).
   const rows = new Map();
   function addRow(agentSlug, e, b) {
     if (!rows.has(agentSlug)) {
@@ -276,11 +322,6 @@ function buildReport() {
     r.cost_usd += m.cost_usd;
   }
 
-  // One entry per *execution* (not collapsed by agent_slug the way `rows`
-  // is above -- an agent retried/consulted more than once in this run gets
-  // one timeline row each time), sorted chronologically. Reuses the same
-  // per-execution metrics computed for `rows`, adds no new attribution
-  // logic of its own.
   const timeline = [];
   for (const e of executions) {
     const b = buckets.get(e.id) || { input_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, prompt_cost_usd: 0, turns: 0 };
@@ -296,47 +337,141 @@ function buildReport() {
       turns: m.turns,
       duration_ms: m.duration_ms,
       cost_usd: m.cost_usd,
+      usage_log_path: usagePath,
     });
   }
-  timeline.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
 
   const coord = buckets.get(COORD_KEY);
   if (coord && coord.turns > 0) {
-    addRow("project-manager (coordination)", null, coord);
+    // Labeled by file, not a hardcoded agent name -- a coordination bucket
+    // can belong to Project Manager's own session, a dispatched
+    // main-pipeline, or any other coordinator-shaped process, and the
+    // filename already says which (see project-state-server.js's own
+    // agent_slug convention note in BASE-AGENT.md).
+    addRow(`(coordination: ${usagePath})`, null, coord);
   }
 
-  const rowList = Array.from(rows.values()).sort((a, b) => b.cost_usd - a.cost_usd);
+  const rowList = Array.from(rows.values());
   const computedTotalCost = rowList.reduce((s, r) => s + r.cost_usd, 0);
-
-  const totals = {
-    cost_usd: authoritativeCost ?? computedTotalCost,
-    duration_ms: rowList.reduce((s, r) => s + r.duration_ms, 0),
-    input_tokens: rowList.reduce((s, r) => s + r.input_tokens, 0),
-    output_tokens: authoritativeOutputTokens,
-    cache_read_tokens: rowList.reduce((s, r) => s + r.cache_read_tokens, 0),
-    cache_write_tokens: rowList.reduce((s, r) => s + r.cache_write_tokens, 0),
-    num_turns: resultLine ? resultLine.num_turns : null,
-  };
 
   return {
     rows: rowList,
     timeline,
+    authoritativeCost,
+    computedTotalCost,
+    authoritativeOutputTokens,
+    totalNumTurns,
+    resultLineCount: resultLines.length,
+  };
+}
+
+function buildReport() {
+  const state = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
+  const allExecutions = state.executions || [];
+
+  // Group by usage_log_path -- falls back to DEFAULT_USAGE_PATH for any
+  // execution with none set (every non-dispatched run, and any execution
+  // recorded before this feature existed). See module docstring for why
+  // this grouping is the actual fix.
+  const groups = new Map();
+  for (const e of allExecutions) {
+    const key = e.usage_log_path || DEFAULT_USAGE_PATH;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(e);
+  }
+  // Always process the default path even if no execution explicitly named
+  // it -- a non-dispatched single-session run's own coordination turns
+  // (no matching execution at all) still need a group to bucket into.
+  if (!groups.has(DEFAULT_USAGE_PATH)) groups.set(DEFAULT_USAGE_PATH, []);
+
+  const mergedRows = new Map();
+  function mergeRow(row) {
+    if (!mergedRows.has(row.agent_slug)) {
+      mergedRows.set(row.agent_slug, { ...row, statuses: [...row.statuses] });
+      return;
+    }
+    const m = mergedRows.get(row.agent_slug);
+    m.executions += row.executions;
+    m.turns += row.turns;
+    m.duration_ms += row.duration_ms;
+    m.input_tokens += row.input_tokens;
+    m.output_tokens_est += row.output_tokens_est;
+    m.cache_read_tokens += row.cache_read_tokens;
+    m.cache_write_tokens += row.cache_write_tokens;
+    m.prompt_cost_usd += row.prompt_cost_usd;
+    m.output_cost_usd_est += row.output_cost_usd_est;
+    m.cost_usd += row.cost_usd;
+    m.statuses.push(...row.statuses);
+  }
+
+  const mergedTimeline = [];
+  let totalAuthoritativeCost = 0;
+  let totalComputedCost = 0;
+  let totalAuthoritativeOutputTokens = 0;
+  let totalNumTurns = 0;
+  const missingUsageFiles = [];
+  const groupsProcessed = [];
+
+  for (const [usagePath, execs] of groups) {
+    const g = processGroup(usagePath, execs);
+    if (!g) {
+      if (execs.length > 0) {
+        missingUsageFiles.push({
+          usage_log_path: usagePath,
+          affected_executions: execs.length,
+          agent_slugs: [...new Set(execs.map((e) => e.agent_slug))],
+        });
+      }
+      continue;
+    }
+    for (const row of g.rows) mergeRow(row);
+    mergedTimeline.push(...g.timeline);
+    totalAuthoritativeCost += g.authoritativeCost ?? g.computedTotalCost;
+    totalComputedCost += g.computedTotalCost;
+    totalAuthoritativeOutputTokens += g.authoritativeOutputTokens;
+    totalNumTurns += g.totalNumTurns;
+    groupsProcessed.push({ usage_log_path: usagePath, executions: execs.length, result_lines: g.resultLineCount });
+  }
+
+  mergedTimeline.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+  const rowList = Array.from(mergedRows.values()).sort((a, b) => b.cost_usd - a.cost_usd);
+
+  const totals = {
+    cost_usd: totalAuthoritativeCost || totalComputedCost,
+    duration_ms: rowList.reduce((s, r) => s + r.duration_ms, 0),
+    input_tokens: rowList.reduce((s, r) => s + r.input_tokens, 0),
+    output_tokens: totalAuthoritativeOutputTokens,
+    cache_read_tokens: rowList.reduce((s, r) => s + r.cache_read_tokens, 0),
+    cache_write_tokens: rowList.reduce((s, r) => s + r.cache_write_tokens, 0),
+    num_turns: totalNumTurns || null,
+  };
+
+  return {
+    rows: rowList,
+    timeline: mergedTimeline,
     totals,
+    groups_processed: groupsProcessed,
+    missing_usage_files: missingUsageFiles.length
+      ? missingUsageFiles
+      : undefined,
     reconciliation: (() => {
-      const diff = authoritativeCost != null ? computedTotalCost - authoritativeCost : null;
-      const pctOff = diff != null && authoritativeCost ? Math.abs(diff) / authoritativeCost : null;
+      const diff = totalAuthoritativeCost ? totalComputedCost - totalAuthoritativeCost : null;
+      const pctOff = diff != null && totalAuthoritativeCost ? Math.abs(diff) / totalAuthoritativeCost : null;
       const base =
-        "cost_usd per row = exact prompt-side cost (input + cache read + cache write, reconciles to the token against result.usage on a non-resumed run) + an ESTIMATED output-side cost (authoritative total output tokens allocated proportionally by each row's share of turns, since per-turn output_tokens in the stream is not reliably final -- see script header). Only the output component is an estimate.";
+        "cost_usd per row = exact prompt-side cost (input + cache read + cache write) + an ESTIMATED output-side cost (each group's own authoritative output tokens allocated proportionally by turn share within that group, since per-turn output_tokens in the stream is not reliably final -- see script header). totals.cost_usd sums every processed group's own authoritative result line(s). Only the output component is an estimate.";
       const flag =
         pctOff != null && pctOff > 0.02
-          ? ` FLAGGED: computed total is off by ${(pctOff * 100).toFixed(1)}% -- if this run was resumed (--resume after a rate-limit kill), this matches a known, undiagnosed limitation (see script header's "KNOWN LIMITATION"); trust totals.cost_usd (the authoritative figure) over any individual row on this run, and say so in the report.`
+          ? ` FLAGGED: computed total is off by ${(pctOff * 100).toFixed(1)}% -- if any group's own file reflects a resumed session (--resume after a rate-limit kill), this matches a known, narrower-than-before limitation (see script header's "KNOWN LIMITATION"); trust totals.cost_usd over any individual row when this happens, and say so in the report.`
           : "";
+      const missingNote = missingUsageFiles.length
+        ? ` ${missingUsageFiles.reduce((s, m) => s + m.affected_executions, 0)} execution(s) across ${missingUsageFiles.length} file(s) have no recoverable usage data at all (their usage_log_path's own file doesn't exist) -- their real cost is NOT included in totals.cost_usd. See missing_usage_files for exactly which agents/files.`
+        : "";
       return {
-        authoritative_total_cost_usd: authoritativeCost,
-        computed_total_cost_usd: computedTotalCost,
+        authoritative_total_cost_usd: totalAuthoritativeCost || null,
+        computed_total_cost_usd: totalComputedCost,
         difference_usd: diff,
         pct_off: pctOff,
-        note: base + flag,
+        note: base + flag + missingNote,
       };
     })(),
   };
