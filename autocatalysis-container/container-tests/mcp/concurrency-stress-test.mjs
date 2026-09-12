@@ -6,7 +6,7 @@
 // concurrent, unawaited tool calls to see whether .project-state.json /
 // .session-log.jsonl survive concurrent read-modify-write from two
 // processes with no coordination. Exists to answer a concrete backlog
-// question (implementation-status/BACKLOG.md, "Management thread/session
+// question (plans/phase-1/BACKLOG.md, "Management thread/session
 // separation") with real evidence instead of designing in the abstract.
 //
 // Run with `node concurrency-stress-test.mjs` (uses this directory's

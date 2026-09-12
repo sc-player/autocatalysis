@@ -97,7 +97,7 @@ automatically.
   confirming (again) that a prose-only version of this rule is exactly
   the mechanism this project has repeatedly found doesn't hold up (see
   "The Universal Work Cycle"'s own git_commit paragraph and
-  `implementation-status/BACKLOG.md`'s "Pure-discretion mechanisms don't
+  `plans/phase-1/BACKLOG.md`'s "Pure-discretion mechanisms don't
   work"). There is deliberately no `git add -A` path left in this tool at
   all — see the paragraph below for why. Logs a `git_commit` event
   (message + short hash) to `.session-log.jsonl` automatically, the same
@@ -181,7 +181,7 @@ judgment stops being optional (added 2026-09-02, after auditing this
 project's entire run history: 0 of 9 Dev Advisors were ever consulted,
 even once, despite every T1-T6 run involving React components, forms,
 auth, or performance-sensitive code that plausibly warranted it — see
-`implementation-status/BACKLOG.md`'s discretion-mechanism audit).** For
+`plans/phase-1/BACKLOG.md`'s discretion-mechanism audit).** For
 each meaningfully distinct unit of work about to be built — not every
 trivial loop iteration once a pattern's already established, but each
 genuinely new shape decision (the first route of a new resource, a new
@@ -240,7 +240,7 @@ therefore exactly the case a scattered list of named callers would have
 missed even if one had existed — added `jsonwebtoken` and `bcryptjs`
 straight into `package.json` while scaffolding it, bundled into its own
 schema-design commit, with zero trace of the skill ever being invoked
-(see `implementation-status/BACKLOG.md`'s updated dependency-resolution
+(see `plans/phase-1/BACKLOG.md`'s updated dependency-resolution
 entry). The trigger is the action, not the agent: **the instant any
 `write_file` or `execute_command` call is about to touch a dependency
 manifest to add something not already there, stop and run the skill
@@ -273,7 +273,7 @@ building required-consultation machinery for a tool nothing downstream
 reads would have been solving a problem that doesn't exist yet, at real
 cost (an extra tool call per unit) for zero current benefit. Revisit if
 Phase 3 actually builds a customer-facing progress display — see
-`implementation-status/BACKLOG.md` for the full reasoning.
+`plans/phase-1/BACKLOG.md` for the full reasoning.
 
 ## Advisor catalog
 
@@ -369,7 +369,7 @@ For every agent, the same escalation ladder applies unless the agent's own
    "distinct" attempt can itself sprawl long enough to blow through any
    reasonable budget without ever technically repeating itself. 30 minutes
    is a starting number, not a tuned one (same honest caveat as
-   `execute_command`'s own timeout in `implementation-status/BACKLOG.md`) — revisit once there's
+   `execute_command`'s own timeout in `plans/phase-1/BACKLOG.md`) — revisit once there's
    real data on how often it actually fires.
 3. **The debugger gets the same budget, one level up**: one fix attempt and
    retest against the failure it was handed; if that doesn't resolve it
@@ -613,7 +613,7 @@ ambiguity you can reasonably resolve yourself.
   "## Skills Used" and inline at that step — that's what turns "a skill
   exists" into "this step requires it," the mechanism that actually works
   (see the advisor discretion-mechanism audit in
-  `implementation-status/BACKLOG.md` for what happens when a mechanism is
+  `plans/phase-1/BACKLOG.md` for what happens when a mechanism is
   visible but never required anywhere concrete). A skill that applies
   broadly and unpredictably across *any* agent (`dependency-resolution` —
   literally any agent might need a package at literally any point) still

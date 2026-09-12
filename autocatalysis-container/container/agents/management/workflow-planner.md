@@ -59,11 +59,11 @@ Service vs. Multi-Service" and Plan's own Base Agents entry for why).
   later agent actually notices relevance in the moment, the same reason
   this agent's own upfront roster judgment already outperforms pure
   in-the-moment discretion elsewhere in this project (see
-  `implementation-status/BACKLOG.md`'s discretion-mechanism audit).
+  `plans/phase-1/BACKLOG.md`'s discretion-mechanism audit).
 - Record the plan via `agentCompleted`, not a side file — this is a
   decision, the same kind of project state Deployment Planner already
   records the same way, so it survives however project state is persisted
-  (`implementation-status/BACKLOG.md`'s Phase 2 notes on `MCP_MODE=local`/`external` — recording
+  (`plans/phase-1/BACKLOG.md`'s Phase 2 notes on `MCP_MODE=local`/`external` — recording
   it through the normal MCP call means it's already cloud-portable for
   free, whenever that matters, with no change needed here).
 

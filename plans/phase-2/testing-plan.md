@@ -4,20 +4,20 @@
 
 ---
 
-## From Step 1
+## From Phase 1
 
-Step 1 validated autonomous development works locally:
+Phase 1 validated autonomous development works locally:
 - 80%+ success rate achieved with 5 test projects
 - Agents, workflows, and container execution proven
 - Code quality, deployment, and error recovery confirmed
 
-**Reference:** See `step-1/testing-plan.md` for complete validation process and results
+**Reference:** See `phase-1/testing-plan.md` for complete validation process and results
 
-**Key takeaway:** Container autonomously builds working software. Step 2 validates this same capability works in cloud infrastructure.
+**Key takeaway:** Container autonomously builds working software. Phase 2 validates this same capability works in cloud infrastructure.
 
 ---
 
-## Step 2 Goals
+## Phase 2 Goals
 
 **Core Question:** Does the proven local system work reliably in AWS cloud infrastructure?
 
@@ -31,29 +31,29 @@ Step 1 validated autonomous development works locally:
 6. **Container lifecycle** - ECS spawns, executes, and terminates containers properly
 7. **Same success rate** - Cloud deployment doesn't degrade autonomous execution quality
 
-**Success Metric:** Same 80%+ success rate achieved in Step 1, now via cloud infrastructure
+**Success Metric:** Same 80%+ success rate achieved in Phase 1, now via cloud infrastructure
 
 **Not testing yet:**
-- Customer authentication (Step 3)
-- Payment integration (Step 3)
+- Customer authentication (Phase 3)
+- Payment integration (Phase 3)
 - Load testing or performance optimization
 - Multi-region deployment
 - Very long-running projects (context management, cost optimization)
 
 ---
 
-## What's Different in Step 2
+## What's Different in Phase 2
 
 ### Execution Model
 
-**Step 1:**
+**Phase 1:**
 - Manual: `docker run` command locally
 - Local MCP server (stdio)
 - Local file storage only
 - One project at a time
 - Human starts container directly
 
-**Step 2:**
+**Phase 2:**
 - API-driven: `POST /projects` via REST
 - External MCP Server (HTTP + SSE)
 - Database-backed state (PostgreSQL)
@@ -62,13 +62,13 @@ Step 1 validated autonomous development works locally:
 
 ### Infrastructure Changes
 
-**Step 1:**
+**Phase 1:**
 - Local Docker
 - Single machine
 - No networking complexity
 - Direct file access
 
-**Step 2:**
+**Phase 2:**
 - AWS ECS Fargate
 - Distributed services (Project Service, MCP Server, RDS)
 - VPC networking, security groups, Service Discovery
@@ -76,12 +76,12 @@ Step 1 validated autonomous development works locally:
 
 ### Observability
 
-**Step 1:**
+**Phase 1:**
 - Local files (.project-state.json, .session-log.jsonl)
 - Docker logs
 - Manual inspection
 
-**Step 2:**
+**Phase 2:**
 - Database queries (project_workflow_executions, project_logs)
 - CloudWatch logs
 - API status endpoints
@@ -101,10 +101,10 @@ Step 1 validated autonomous development works locally:
 
 ### Approach
 
-Use the **same 5 test projects from Step 1** to validate cloud deployment maintains success rate.
+Use the **same 5 test projects from Phase 1** to validate cloud deployment maintains success rate.
 
 **Rationale:**
-- These projects already validated in Step 1
+- These projects already validated in Phase 1
 - Known success criteria and expected behavior
 - Range of complexity (simple → complex)
 - Covers different technical requirements
@@ -225,7 +225,7 @@ curl https://api.autonomous-dev.com/projects/proj_abc123
 **3. Wait**
 - DO NOT INTERACT with container
 - Let it run completely autonomously
-- Same as Step 1 - hands off
+- Same as Phase 1 - hands off
 - Projects typically complete in 1-3 hours for current test scope
 
 **4. Validate Results (15 minutes)**
@@ -321,7 +321,7 @@ watch -n 30 'curl .../projects/proj_001 && curl .../projects/proj_002 && curl ..
 - Concurrent projects (2-3) complete without interference
 
 **Qualitative:**
-- Code quality matches Step 1 standards
+- Code quality matches Phase 1 standards
 - Database records complete and accurate
 - CloudWatch logs accessible and useful
 - No infrastructure-related failures
@@ -407,7 +407,7 @@ For each completed project, validate all aspects:
 - [ ] Code is clean and readable
 - [ ] All acceptance criteria met
 
-### Infrastructure Validation (Step 2 Specific)
+### Infrastructure Validation (Phase 2 Specific)
 
 **API & Execution:**
 - [ ] POST /projects accepted request successfully
@@ -461,11 +461,11 @@ When running multiple projects simultaneously:
 
 ---
 
-## What's NOT Tested in Step 2
+## What's NOT Tested in Phase 2
 
-Step 2 validates core cloud infrastructure. The following are deferred to later steps:
+Phase 2 validates core cloud infrastructure. The following are deferred to later steps:
 
-### Customer-Facing Features (Step 3)
+### Customer-Facing Features (Phase 3)
 - User authentication and authorization
 - Customer portal and dashboard
 - Payment processing
@@ -516,7 +516,7 @@ These are deferred to later steps after proving basic cloud execution works.
 - Database connection pool exhaustion
 
 ### Integration Testing
-- GitHub push integration (Step 3)
+- GitHub push integration (Phase 3)
 - External API failures (Vercel, npm registry down)
 - Anthropic API rate limiting behavior
 
@@ -524,24 +524,24 @@ These are deferred to later steps after proving basic cloud execution works.
 
 ## Exit Criteria
 
-**Step 2 is complete when:**
+**Phase 2 is complete when:**
 
 ✅ Infrastructure deployed and operational  
 ✅ 4+ out of 5 test projects succeed autonomously via API  
 ✅ Database tracks all state accurately  
 ✅ Service Discovery and networking work reliably  
 ✅ Concurrent projects (2-3) run without interference  
-✅ Code quality matches Step 1 standards  
+✅ Code quality matches Phase 1 standards  
 ✅ Confident system works reliably in cloud  
-✅ Ready to add customer-facing features (Step 3)
+✅ Ready to add customer-facing features (Phase 3)
 
-**Do not proceed to Step 3 until Step 2 validates cloud execution!**
+**Do not proceed to Phase 3 until Phase 2 validates cloud execution!**
 
 ---
 
 ## What We Learn
 
-By the end of Step 2 testing, we'll know:
+By the end of Phase 2 testing, we'll know:
 - Whether cloud infrastructure introduces new failure modes
 - How database state tracking works in practice
 - Whether Service Discovery is reliable
@@ -551,14 +551,14 @@ By the end of Step 2 testing, we'll know:
 - Where infrastructure needs hardening
 - Actual AWS costs per project
 
-These learnings directly inform Step 3 design (customer-facing portal and features).
+These learnings directly inform Phase 3 design (customer-facing portal and features).
 
 ---
 
 ## Summary
 
-**Step 2 Focus:** Prove autonomous execution works in cloud, not just locally.
+**Phase 2 Focus:** Prove autonomous execution works in cloud, not just locally.
 
-**Success = Same reliability as Step 1, now via AWS infrastructure.**
+**Success = Same reliability as Phase 1, now via AWS infrastructure.**
 
-Infrastructure is ready when the same projects that succeed in Step 1 succeed via API-triggered cloud deployment.
+Infrastructure is ready when the same projects that succeed in Phase 1 succeed via API-triggered cloud deployment.

@@ -5,7 +5,7 @@ Shared instructions for every agent in `/agents/debug/`. Every debugger says
 repeating this content. Parallel to `BASE-VALIDATION.md`/`BASE-DEVELOP.md`/
 `BASE-ADVISOR.md` — what's specifically shared within the Debug category.
 
-Swept 2026-08-31 (see `implementation-status/BACKLOG.md`), same discipline
+Swept 2026-08-31 (see `plans/phase-1/BACKLOG.md`), same discipline
 as the other three: confirmed by direct text comparison across
 `build-error-debugger.md`, `logic-debugger.md`, `runtime-error-debugger.md`,
 `test-failure-debugger.md`, not assumed. `build-error-debugger.md` shares

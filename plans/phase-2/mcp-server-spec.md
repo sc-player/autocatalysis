@@ -1,26 +1,26 @@
-# MCP Server Specification (Step 2 Additions)
+# MCP Server Specification (Phase 2 Additions)
 
 **Purpose:** External MCP service that provides tools to agents running in project containers
 
 ---
 
-## From Step 1
+## From Phase 1
 
-Step 1 has a local MCP server that runs **inside** each container:
+Phase 1 has a local MCP server that runs **inside** each container:
 - Serves one project at a time
 - Stores state in local files
 - Provides tools for file operations, git, project spec access
 - Communication via stdio (standard input/output)
 
-See `step-1/mcp-server-spec.md` for the complete Step 1 specification.
+See `phase-1/mcp-server-spec.md` for the complete Phase 1 specification.
 
 ---
 
-## Step 2: Changes and Additions
+## Phase 2: Changes and Additions
 
 ### Architecture Shift
 
-**Step 1 (Local):**
+**Phase 1 (Local):**
 ```
 Container
   ├─ Claude Code
@@ -29,7 +29,7 @@ Container
   └─ Workspace
 ```
 
-**Step 2 (External Service):**
+**Phase 2 (External Service):**
 ```
 Project Container (ECS Task)
   ├─ Claude Code
@@ -50,8 +50,8 @@ Project Service (.NET)
 
 ### 1. Deployment Model
 
-**Step 1:** Inside container, one per project  
-**Step 2:** ECS Service, shared by all projects
+**Phase 1:** Inside container, one per project  
+**Phase 2:** ECS Service, shared by all projects
 
 **Why:** 
 - Containers can be ephemeral (come and go)
@@ -62,8 +62,8 @@ Project Service (.NET)
 
 ### 2. Communication Protocol
 
-**Step 1:** stdio (standard input/output)  
-**Step 2:** HTTP + Server-Sent Events (SSE)
+**Phase 1:** stdio (standard input/output)  
+**Phase 2:** HTTP + Server-Sent Events (SSE)
 
 **Why:**
 - MCP protocol supports both transports
@@ -80,8 +80,8 @@ Project Service (.NET)
 
 ### 3. Authentication
 
-**Step 1:** None needed (local process)  
-**Step 2:** Project ID in every request
+**Phase 1:** None needed (local process)  
+**Phase 2:** Project ID in every request
 
 **How it works:**
 - Container Spawner passes `PROJECT_ID=proj_abc123` to container (env var)
@@ -93,8 +93,8 @@ Project Service (.NET)
 
 ### 4. Multi-Project Handling
 
-**Step 1:** One project at a time  
-**Step 2:** Many concurrent projects
+**Phase 1:** One project at a time  
+**Phase 2:** Many concurrent projects
 
 **How:**
 - MCP Server is stateless
@@ -106,50 +106,50 @@ Project Service (.NET)
 
 ## Tool Changes
 
-> **Note:** This section was written assuming Step 1 still used the original
+> **Note:** This section was written assuming Phase 1 still used the original
 > 7-tool surface (`reportSuccess`, `reportFailure`, `logEvent`, no `updateProgress`).
-> In practice, the Step 1 local server already implements the event-driven names
+> In practice, the Phase 1 local server already implements the event-driven names
 > below (`agentCompleted`, `agentFailed`, `eventLogged`, `progressUpdated`) —
-> see `step-2/container-spec.md` ("MCP Tools (Event-Driven Model)") for the
+> see `phase-2/container-spec.md` ("MCP Tools (Event-Driven Model)") for the
 > authoritative 13-tool list and `autocatalysis-container/README.md` for why.
 > The "old name → new name" framing below is historical context for that
 > decision, not a change still pending.
 
 ### Tools That Change Behavior
 
-These tools existed under different names in the original Step 1 design, and now share
-names with their Step 2 (database-backed) counterparts — see the note above:
+These tools existed under different names in the original Phase 1 design, and now share
+names with their Phase 2 (database-backed) counterparts — see the note above:
 
 **1. `getProjectSpec`**
-- **Step 1:** Reads from local `project.json` file
-- **Step 2:** Calls `GET /internal/projects/{id}/spec` on Project Service
+- **Phase 1:** Reads from local `project.json` file
+- **Phase 2:** Calls `GET /internal/projects/{id}/spec` on Project Service
 - **Why:** Spec stored in database, not local file
 
 **2. `reportSuccess`**
-- **Step 1:** Writes to local `result.json` file
-- **Step 2:** Calls `POST /internal/projects/{id}/complete` on Project Service
+- **Phase 1:** Writes to local `result.json` file
+- **Phase 2:** Calls `POST /internal/projects/{id}/complete` on Project Service
 - **Why:** Results stored in database
 
 **3. `reportFailure`**
-- **Step 1:** Writes to local `result.json` file
-- **Step 2:** Calls `POST /internal/projects/{id}/fail` on Project Service
+- **Phase 1:** Writes to local `result.json` file
+- **Phase 2:** Calls `POST /internal/projects/{id}/fail` on Project Service
 - **Why:** Failure info stored in database
 
-**4. `updateProgress` (new in Step 2)**
-- **Step 1:** Not needed (manual monitoring)
-- **Step 2:** Calls `POST /internal/projects/{id}/progress` on Project Service
+**4. `updateProgress` (new in Phase 2)**
+- **Phase 1:** Not needed (manual monitoring)
+- **Phase 2:** Calls `POST /internal/projects/{id}/progress` on Project Service
 - **Why:** Real-time progress tracking for customers
 
-**5. `log_event` (new in Step 2)**
-- **Step 1:** Writes to local session log
-- **Step 2:** Calls `POST /internal/projects/{id}/log` on Project Service
+**5. `log_event` (new in Phase 2)**
+- **Phase 1:** Writes to local session log
+- **Phase 2:** Calls `POST /internal/projects/{id}/log` on Project Service
 - **Why:** Centralized logging for observability (basic CloudWatch logging)
 
 ---
 
 ### Tools That Stay The Same
 
-These tools work identically in Step 1 and Step 2 (no changes needed):
+These tools work identically in Phase 1 and Phase 2 (no changes needed):
 
 - `execute_command` - Runs bash commands in container workspace
 - `read_file` - Reads files from container filesystem
@@ -163,7 +163,7 @@ These tools work identically in Step 1 and Step 2 (no changes needed):
 
 ## Technology Stack
 
-**Runtime:** Node.js 22 LTS (same as Step 1)
+**Runtime:** Node.js 22 LTS (same as Phase 1)
 
 **MCP SDK:** `@modelcontextprotocol/sdk` (official Node.js SDK)
 
@@ -171,7 +171,7 @@ These tools work identically in Step 1 and Step 2 (no changes needed):
 
 **Why Node.js:**
 - Best MCP SDK support (official Anthropic SDK)
-- Same as Step 1 (proven to work)
+- Same as Phase 1 (proven to work)
 - .NET MCP support is limited
 
 ---
@@ -275,14 +275,14 @@ MCP Server returns response to agent
 
 ## Implementation Note: Dual Mode Support
 
-**Preserve Step 1 local mode for testing:**
+**Preserve Phase 1 local mode for testing:**
 
-When implementing the external MCP server, keep the Step 1 local configuration working. This allows testing containers locally without deploying the full cloud infrastructure.
+When implementing the external MCP server, keep the Phase 1 local configuration working. This allows testing containers locally without deploying the full cloud infrastructure.
 
 **Suggested approach:**
 - Environment variable: `MCP_MODE=local` or `MCP_MODE=external`
-- `local` mode: MCP server runs inside container (stdio, local files) - Step 1 behavior
-- `external` mode: Container connects to external MCP server (HTTP) - Step 2 behavior
+- `local` mode: MCP server runs inside container (stdio, local files) - Phase 1 behavior
+- `external` mode: Container connects to external MCP server (HTTP) - Phase 2 behavior
 - Container detects mode on startup and configures accordingly
 
 **Why:**
@@ -295,7 +295,7 @@ When implementing the external MCP server, keep the Step 1 local configuration w
 
 ---
 
-## What's NOT in Step 2
+## What's NOT in Phase 2
 
 Deferred to later steps:
 - Tool usage analytics per project
@@ -304,7 +304,7 @@ Deferred to later steps:
 - Tool call rate limiting per project
 - Advanced caching strategies
 
-Keep it simple for Step 2: basic tool routing to Project Service API.
+Keep it simple for Phase 2: basic tool routing to Project Service API.
 
 ---
 
@@ -312,7 +312,7 @@ Keep it simple for Step 2: basic tool routing to Project Service API.
 
 **Purpose:** External MCP service for all project containers
 
-**Key Changes from Step 1:**
+**Key Changes from Phase 1:**
 - External service (not inside container)
 - HTTP + SSE (not stdio)
 - Calls Project Service API (not local files)

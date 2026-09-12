@@ -168,8 +168,8 @@ workflows/
 ```
 
 Workflows live in a **top-level `/workflows/` directory**, separate from `/agents/`
-(not nested under it). This matches `step-2/container-spec.md`'s layout, adopted from
-the start so the container's file-lookup logic doesn't change between Step 1 and Step 2.
+(not nested under it). This matches `phase-2/container-spec.md`'s layout, adopted from
+the start so the container's file-lookup logic doesn't change between Phase 1 and Phase 2.
 
 ---
 

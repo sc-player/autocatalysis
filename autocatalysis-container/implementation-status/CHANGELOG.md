@@ -1682,7 +1682,7 @@ and "object/file storage planning") both explicitly blocked on one
 decision: Phase 1 (local container) or inherently Phase 3 (customer-
 facing) scope. Decided Phase 1 — deliberately built as a genuine analog of
 Phase 2's eventual upload path rather than throwaway scaffolding.
-`plans/step-2/project-api-spec.md` has zero mentions of file/image/upload
+`plans/phase-2/project-api-spec.md` has zero mentions of file/image/upload
 today, so there's no existing Phase 2 design to mirror literally — but
 `mcp-server-spec.md`'s `MCP_MODE=local`/`external` dual-mode design already
 establishes the right shape: an agent shouldn't need to know whether an
@@ -1893,7 +1893,7 @@ locking, `git_commit` scoping) — the real architectural departure from
 "one continuous session" those existed to make safe, and the first
 concrete step on the "management thread/session separation" backlog item
 that had been sitting unfleshed-out. Design worked out over several turns
-of conversation; see `implementation-status/BACKLOG.md`'s entry for the
+of conversation; see `plans/phase-1/BACKLOG.md`'s entry for the
 full reasoning, including the three-way split of Project Manager's old
 bundled responsibilities.
 

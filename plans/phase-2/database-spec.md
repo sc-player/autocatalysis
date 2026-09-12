@@ -4,20 +4,20 @@
 
 ---
 
-## From Step 1
+## From Phase 1
 
-Step 1 uses local file storage:
+Phase 1 uses local file storage:
 - `project.json` - Project specification
 - `project-state.json` - Current state
 - Session logs as text files
 
-No database needed for Step 1 (single project, local execution).
+No database needed for Phase 1 (single project, local execution).
 
 ---
 
-## Step 2: PostgreSQL Schema
+## Phase 2: PostgreSQL Schema
 
-Step 2 introduces PostgreSQL to support:
+Phase 2 introduces PostgreSQL to support:
 - Multiple concurrent projects
 - Workflow and agent definitions
 - Execution history and progress tracking
@@ -34,7 +34,7 @@ Main project records tracking lifecycle from creation to completion.
 
 **Columns:**
 - `id` (PK, varchar) - Unique identifier (e.g., "proj_abc123")
-- `customer_id` (varchar, nullable) - Customer reference (used in Step 3)
+- `customer_id` (varchar, nullable) - Customer reference (used in Phase 3)
 - `project_type_framework_id` (FK to project_type_frameworks) - Project type and framework combination
 - `spec` (jsonb) - Complete project specification
 - `status_id` (FK to project_statuses) - Current status
@@ -330,7 +330,7 @@ Natural language markdown describing:
 - Decision points
 - Error handling guidance
 
-**Location:** TBD - will be specified in container-spec.md (Step 2 additions)
+**Location:** TBD - will be specified in container-spec.md (Phase 2 additions)
 
 **Options under consideration:**
 - S3 bucket (download on container start)

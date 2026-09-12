@@ -7,7 +7,7 @@ shared specifically within the Validation category — this is what's shared
 specifically within Develop, not something every agent in the project needs.
 
 Swept for actual duplication 2026-08-31 (see
-`implementation-status/BACKLOG.md`), the same discipline `BASE-VALIDATION.md`
+`plans/phase-1/BACKLOG.md`), the same discipline `BASE-VALIDATION.md`
 was built against: 3 patterns confirmed genuinely repeated — not assumed —
 across `frontend-developer.md`, `backend-developer.md`, and
 `integration-developer.md`. `test-writer.md` doesn't build the application

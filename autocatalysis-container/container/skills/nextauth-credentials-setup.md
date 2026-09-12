@@ -9,7 +9,7 @@ mechanism from scratch. `next-auth@^4` — not the v5/Auth.js beta.
 
 The NextAuth-specific implementation of a conceptual "set up
 authentication" operation — a future different auth choice (Neon Auth,
-Clerk, a different provider — see `implementation-status/BACKLOG.md`'s
+Clerk, a different provider — see `plans/phase-1/BACKLOG.md`'s
 "Neon Auth as an alternative") would get its own parallel skill rather
 than this one growing branches internally.
 

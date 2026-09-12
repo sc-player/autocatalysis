@@ -22,7 +22,7 @@ actually been exercised live). Don't confuse the two.
 ## What T1–T5 means
 
 Each agent below carries a tier tag: **T1–T5**, the tier
-(`plans/step-1/testing-plan.md`'s 5 test projects — T1 Simple Static Page,
+(`plans/phase-1/testing-plan.md`'s 5 test projects — T1 Simple Static Page,
 T2 Multi-Page Marketing Site, T3 Portfolio+Admin, T4 Simple SaaS App, T5
 Community/Forum) where that agent's role is genuinely likely to get
 *exercised*, not just where it's technically possible to build it. Not the
@@ -48,7 +48,7 @@ the reasoning behind adopting this.
 
 44, not the original 40 — `Deployment Validator`, `Workflow Planner`,
 `Code Review`, and `Customer Report` are additions beyond
-`plans/step-1/AGENT-LIST.md`'s original roster, built against real,
+`plans/phase-1/AGENT-LIST.md`'s original roster, built against real,
 encountered need (see `CHANGELOG.md`). ✅ = built
 (`container/agents/{path}.md` exists). Update this table whenever an agent
 is added.
@@ -110,7 +110,7 @@ increase the odds a relevant situation comes up.
   comprehensive final report matters most at max complexity. All four are
   genuinely arguable as tier-agnostic and buildable any time.
 - `Image Curator` → T2 (built and first exercised there), matching
-  `plans/step-1/testing-plan.md`'s explicit "Image galleries" requirement
+  `plans/phase-1/testing-plan.md`'s explicit "Image galleries" requirement
   for the Multi-Page Marketing Site test project. T1's own results were the
   clearest early signal it was needed soon: every T1 spec shipped with no
   real imagery, and `photography-studio` — an image-forward business by

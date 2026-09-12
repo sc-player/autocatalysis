@@ -34,7 +34,7 @@ ensure_mcp_deps() {
 # NEON_API_KEY/NEON_PROJECT_ID existed for the Aug 24 T3 runs but were gone
 # by the time T4 needed them, added to a since-cleaned-up worktree's own
 # copy and never propagated back to the main checkout (see
-# implementation-status/BACKLOG.md). This only closes the "fresh worktree
+# plans/phase-1/BACKLOG.md). This only closes the "fresh worktree
 # has no .env at all" half of that gap -- if current .env exists (even if
 # it's missing a key the main checkout's now has), it's left alone rather
 # than silently overwritten, since a worktree's .env may have been
@@ -92,7 +92,7 @@ ensure_env_file() {
 # Also copies .claude-usage.json to a timestamped, uniquely-named snapshot
 # immediately after the run completes, still inside this same container
 # session -- a real incident (marlowe-finch, 2026-08-24, see
-# implementation-status/BACKLOG.md) lost a completed run's cost/cache-ratio
+# plans/phase-1/BACKLOG.md) lost a completed run's cost/cache-ratio
 # data when an unrelated later `docker compose run` against the same
 # bind-mounted /workspace overwrote the fixed .claude-usage.json filename
 # before the run was archived via reset-workspace.sh. Reporting.md still

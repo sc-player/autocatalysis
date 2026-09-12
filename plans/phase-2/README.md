@@ -1,14 +1,14 @@
-# Autocatalysis — Step 2: Cloud Infrastructure
+# Autocatalysis — Phase 2: Cloud Infrastructure
 
-*Ready-to-build plan for the next phase, written before Step 1 (this repo's
+*Ready-to-build plan for the next phase, written before Phase 1 (this repo's
 `autocatalysis-container/`) was proven out — not yet started. See
-`autocatalysis-container/implementation-status/BACKLOG.md`'s "From original
+`plans/phase-1/BACKLOG.md`'s "From original
 planning docs" section for which decisions in this plan are still genuinely
-open vs. already settled by how Step 1 actually turned out.*
+open vs. already settled by how Phase 1 actually turned out.*
 
-**Goal:** Deploy infrastructure to run Step 1 containers in the cloud
+**Goal:** Deploy infrastructure to run Phase 1 containers in the cloud
 
-**Duration:** TBD after Step 1 completes
+**Duration:** TBD after Phase 1 completes
 
 **Success Criteria:** Can spawn containers via API, projects execute autonomously in cloud
 
@@ -16,7 +16,7 @@ open vs. already settled by how Step 1 actually turned out.*
 
 ## What We're Building
 
-The **minimal cloud infrastructure** to run the proven Step 1 container at scale:
+The **minimal cloud infrastructure** to run the proven Phase 1 container at scale:
 
 1. **Container hosting** - ECS Fargate to run containers
 2. **Storage** - PostgreSQL for state, S3 for project artifacts
@@ -40,7 +40,7 @@ The **minimal cloud infrastructure** to run the proven Step 1 container at scale
 - Spawn container per project
 - Auto-terminate when complete
 - Isolated execution (one container = one project)
-- Same container image from Step 1
+- Same container image from Phase 1
 
 ### 2. Project Service (.NET)
 **Purpose:** Project lifecycle and container management
@@ -54,7 +54,7 @@ The **minimal cloud infrastructure** to run the proven Step 1 container at scale
 ### 3. External MCP Server (Node.js)
 **Purpose:** Agents communicate back to system
 
-**Key difference from Step 1:** Runs as external ECS Service
+**Key difference from Phase 1:** Runs as external ECS Service
 - Provides MCP tools to all containers
 - Handles requests from multiple projects concurrently
 - Stateless proxy - calls Project Service API for database operations
@@ -103,7 +103,7 @@ Project Service (.NET)
 ECS Fargate Container
   ├─ Agents baked into image
   ├─ Connects to MCP Server (ECS Service Discovery)
-  ├─ Claude runs autonomously (same as Step 1)
+  ├─ Claude runs autonomously (same as Phase 1)
   └─ Calls MCP tools
        ↓
 MCP Server (Node.js, ECS Service)
@@ -119,9 +119,9 @@ Status available via GET /projects/{id}
 
 ---
 
-## Key Differences from Step 1
+## Key Differences from Phase 1
 
-| Aspect | Step 1 (Local) | Step 2 (Cloud) |
+| Aspect | Phase 1 (Local) | Phase 2 (Cloud) |
 |--------|----------------|----------------|
 | Container runtime | Docker locally | ECS Fargate in AWS |
 | MCP Server | Inside container | External service |
@@ -134,7 +134,7 @@ Status available via GET /projects/{id}
 
 ---
 
-## What Gets Decided in Step 2
+## What Gets Decided in Phase 2
 
 ### Must Decide:
 - ~~Project Service tech stack~~ → **Decided: .NET (ASP.NET Core)** - See project-api-spec.md
@@ -191,15 +191,15 @@ Status available via GET /projects/{id}
 - Test spawning containers
 
 ### Week 3: External MCP Server
-- Implement MCP tools (same as Step 1)
+- Implement MCP tools (same as Phase 1)
 - Connect to PostgreSQL
 - Deploy as ECS service
 - Test from container
 
 ### Week 4: Integration & Testing
-- Push Step 1 container to ECR
+- Push Phase 1 container to ECR
 - Test end-to-end: API → container → MCP → completion
-- Run same 5 test projects from Step 1
+- Run same 5 test projects from Phase 1
 - Validate 80% success rate in cloud
 
 **Total: 4 weeks**
@@ -208,20 +208,20 @@ Status available via GET /projects/{id}
 
 ## Success Criteria
 
-**Step 2 complete when:**
+**Phase 2 complete when:**
 - ✅ API endpoint accepts project requests
 - ✅ Containers spawn and execute autonomously
-- ✅ Same 80%+ success rate as Step 1
+- ✅ Same 80%+ success rate as Phase 1
 - ✅ 10+ projects can run concurrently
 - ✅ State tracking works (can query status)
 - ✅ Costs predictable and acceptable
-- ✅ Ready to add customer-facing layer (Step 3)
+- ✅ Ready to add customer-facing layer (Phase 3)
 
 ---
 
-## What's NOT in Step 2
+## What's NOT in Phase 2
 
-Deferred to Step 3 or later:
+Deferred to Phase 3 or later:
 - Customer web application
 - Payment processing (Stripe)
 - Email notifications
@@ -244,7 +244,7 @@ Deferred to Step 3 or later:
 - Essential networking only
 
 **Prove it works:**
-- Same success rate as Step 1
+- Same success rate as Phase 1
 - Validate cloud execution
 - Test concurrent projects
 - Measure actual costs

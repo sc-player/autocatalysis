@@ -6,7 +6,7 @@ Shared instructions for the deployment-pipeline trio in `/agents/infrastructure/
 `environment-validator.md`, `os-troubleshooter.md`, and `process-manager.md`
 don't share this pattern; naming it as if it covered the whole category
 would overstate what was actually found. Swept 2026-08-31 (see
-`implementation-status/BACKLOG.md`), narrower than the other four category
+`plans/phase-1/BACKLOG.md`), narrower than the other four category
 files: one real pattern, not several.
 
 ---

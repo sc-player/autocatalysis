@@ -237,7 +237,7 @@ agents/
 Skills are like functions that agents call. They're documented separately and agents reference them by name.
 
 *Built 2026-08-31 as `container/skills/` — see
-`autocatalysis-container/implementation-status/BACKLOG.md`'s "Skills vs
+`plans/phase-1/BACKLOG.md`'s "Skills vs
 Agents" entry for what actually shipped. The specific examples above
 (git/GitHub/npm operations) didn't end up being the real motivating
 cases — nothing in the codebase does GitHub repo management, and npm
@@ -249,7 +249,7 @@ duplicated or worth naming per-platform.*
 
 ## Writing Agents
 
-Agents will be written during Step 1b execution using this spec as guidance. Start with core agents (5-10) and expand as needed.
+Agents will be written during Phase 1b execution using this spec as guidance. Start with core agents (5-10) and expand as needed.
 
 **Priority agents for website projects:**
 1. Environment Validator

@@ -122,7 +122,7 @@ Works identically on local machine and in cloud (later phase).
 ## What's NOT Included
 
 - Cloud-specific configuration
-- Database connections (not needed for Step 1)
+- Database connections (not needed for Phase 1)
 - Multi-container orchestration
 - Production deployment configuration
 - Monitoring/observability agents

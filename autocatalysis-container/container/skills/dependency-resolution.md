@@ -41,7 +41,7 @@ project's `pyproject.toml`/`requirements.txt` + pip, a Go project's
 `go.mod`, a Rust project's `Cargo.toml` — not designed yet, since every
 real run so far has been Node-based. Extend this step with the real
 mapping when a genuinely non-Node spec exists; don't invent it
-speculatively now (see `implementation-status/BACKLOG.md`'s note on the
+speculatively now (see `plans/phase-1/BACKLOG.md`'s note on the
 same discipline applied to the container image itself).
 
 ### Step 2: Confirm the right package

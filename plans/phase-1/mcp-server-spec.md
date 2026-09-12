@@ -30,14 +30,14 @@ With MCP, agents have **structured tools** for all communication needs.
 
 ## MCP Tools for Agents
 
-> **Note:** This section describes the original Step 1 design (7 tools). The
+> **Note:** This section describes the original Phase 1 design (7 tools). The
 > actual local MCP server (`autocatalysis-container/container/mcp/project-state-server.js`)
 > implements a richer surface instead — the 13-tool event-driven model from
-> `step-2/container-spec.md` ("MCP Tools (Event-Driven Model)"), plus a 14th
+> `phase-2/container-spec.md` ("MCP Tools (Event-Driven Model)"), plus a 14th
 > `requestEscalation` tool, adopted early so agents don't need rewriting when
-> Step 2's transport changes. See `autocatalysis-container/README.md`
+> Phase 2's transport changes. See `autocatalysis-container/README.md`
 > ("Deliberate deviations", #2) for the full rationale. Treat
-> `step-2/container-spec.md` as the authoritative tool list; the names below
+> `phase-2/container-spec.md` as the authoritative tool list; the names below
 > (`reportSuccess`, `reportFailure`, `logEvent`) are superseded by
 > `agentCompleted`, `agentFailed`, and `eventLogged` respectively.
 
@@ -83,7 +83,7 @@ With MCP, agents have **structured tools** for all communication needs.
 
 ## Local Implementation
 
-For Step 1, the MCP server runs **inside the container** as a simple process.
+For Phase 1, the MCP server runs **inside the container** as a simple process.
 
 ### Architecture
 
@@ -101,7 +101,7 @@ Container
 **Communication:** Claude Code connects to MCP server via:
 - **stdio** (standard input/output) - simplest for local testing
 - **Unix socket** (e.g., `/tmp/mcp.sock`) - alternative
-- **NOT network port** in Step 1 - all communication is local within container
+- **NOT network port** in Phase 1 - all communication is local within container
 
 ### What it Does
 1. Starts when container starts
@@ -114,7 +114,7 @@ Container
 6. Everything stays inside the container boundary
 
 ### What it Doesn't Do (Yet)
-- Connect to databases (no DB in Step 1)
+- Connect to databases (no DB in Phase 1)
 - Notify external systems
 - Spawn new containers
 - Handle multiple projects
@@ -122,9 +122,9 @@ Container
 
 It's a **local, single-project coordinator** for testing.
 
-### Network Access (Future - Step 2)
+### Network Access (Future - Phase 2)
 
-In Step 2 (cloud deployment), the MCP server moves **OUTSIDE the container** as a separate cloud service.
+In Phase 2 (cloud deployment), the MCP server moves **OUTSIDE the container** as a separate cloud service.
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -157,16 +157,16 @@ In Step 2 (cloud deployment), the MCP server moves **OUTSIDE the container** as 
 └─────────────────────────────────────────────────────────┘
 ```
 
-**Why outside the container in Step 2:**
+**Why outside the container in Phase 2:**
 - **Centralized state** - One database tracks all projects
 - **Multi-container coordination** - One server handles many containers
 - **Persistent state** - Survives container restarts/failures
 - **External integration** - Can send webhooks, emails, notifications
 - **Efficiency** - One service vs. duplicating in every container
 
-**Step 1 vs Step 2:**
-- **Step 1:** MCP server **inside container**, stdio/socket, local files, single project
-- **Step 2:** MCP server **outside container** (separate service), HTTP/WebSocket, PostgreSQL, handles multiple projects
+**Phase 1 vs Phase 2:**
+- **Phase 1:** MCP server **inside container**, stdio/socket, local files, single project
+- **Phase 2:** MCP server **outside container** (separate service), HTTP/WebSocket, PostgreSQL, handles multiple projects
 
 **But agents don't change** - they use the same MCP tools regardless of where the server runs. The connection method (stdio vs HTTP) is just a configuration detail.
 
@@ -177,7 +177,7 @@ In Step 2 (cloud deployment), the MCP server moves **OUTSIDE the container** as 
 From an agent definition:
 
 ```markdown
-## Step 1: Get Design System
+## Phase 1: Get Design System
 
 Use MCP to retrieve design tokens from previous agent:
 
@@ -253,7 +253,7 @@ Next: Workflow should call Test Failure Debugger
 
 ## Future (Cloud Phase)
 
-In Step 2, the same MCP tools will:
+In Phase 2, the same MCP tools will:
 - Write to PostgreSQL instead of local files
 - Notify external systems (webhook, email)
 - Trigger next container spawn

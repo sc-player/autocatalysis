@@ -193,4 +193,4 @@
 - All agents use MCP tools for communication
 - All agents reference BASE-AGENT.md for common logic
 - Agents are markdown files, human-readable
-- Agent count may adjust during Step 1b execution based on actual needs
+- Agent count may adjust during Phase 1b execution based on actual needs

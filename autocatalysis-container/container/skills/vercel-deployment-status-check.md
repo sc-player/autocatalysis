@@ -13,7 +13,7 @@ different, independent ways.
 
 The Vercel-specific implementation of a conceptual "verify a deployment
 actually succeeded" operation — a future non-Vercel platform (see
-`implementation-status/BACKLOG.md`'s "Deployment verification is
+`plans/phase-1/BACKLOG.md`'s "Deployment verification is
 Vercel-specific with no hedge") would get its own parallel skill
 (`skills/<platform>-deployment-status-check.md`) rather than this one
 growing branches for multiple platforms internally.

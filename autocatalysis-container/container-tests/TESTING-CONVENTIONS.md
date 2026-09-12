@@ -35,7 +35,7 @@ All current and future test specs under `../../specs/` should include this.
 ## Spec variety within a test tier
 
 **Every test tier gets 3 distinct spec variants, not just 3 identical
-reruns.** `plans/step-1/testing-plan.md`'s Phase C calls for running each
+reruns.** `plans/phase-1/testing-plan.md`'s Phase C calls for running each
 test project 3 times "for consistency" — but running the exact same spec
 3 times only proves the pipeline is *repeatable*, not that it *generalizes*.
 A pipeline can look perfectly consistent while actually being overfit to
@@ -90,7 +90,7 @@ don't treat 3 runs of one variant as equivalent to testing 3 variants.
 
 ## Track cost, run time, and quality for every run
 
-**Three axes to optimize together** (see `plans/step-1/testing-plan.md`'s
+**Three axes to optimize together** (see `plans/phase-1/testing-plan.md`'s
 Metrics to track) — a change that improves one while quietly regressing
 another (e.g. a cheaper model that saves cost but tanks quality, or a
 "faster" restructuring that actually just moves cost around) should be
@@ -156,7 +156,7 @@ path) in the spec's own `customer_assets` entries, since that's the path
 Image Curator will actually read at runtime.
 
 This is deliberately Phase 1's stand-in for Phase 2's real upload path —
-see `implementation-status/BACKLOG.md`'s resolved "Spec canonicalization"
+see `plans/phase-1/BACKLOG.md`'s resolved "Spec canonicalization"
 entry for why a bind-mounted file and a future S3/Blob-materialized one are
 the same shape from the agent's own perspective, just seeded differently.
 

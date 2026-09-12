@@ -1,12 +1,12 @@
-# Container Specification (Step 2 Additions)
+# Container Specification (Phase 2 Additions)
 
 **Purpose:** Document changes to container configuration for cloud deployment
 
 ---
 
-## From Step 1
+## From Phase 1
 
-Step 1 established the base container with:
+Phase 1 established the base container with:
 - Ubuntu 22.04 LTS, Node.js 22.x
 - Development tools (Git, GitHub CLI, Vercel CLI, Playwright, Chromium)
 - Claude Code CLI for autonomous execution
@@ -14,20 +14,20 @@ Step 1 established the base container with:
 - Agent and workflow definitions baked into image
 - Local file storage for project state
 
-See `step-1/container-spec.md` for complete Step 1 specification.
+See `phase-1/container-spec.md` for complete Phase 1 specification.
 
-**Step 2 is configuration changes, not a ground-up rebuild.** The base container, tools, and execution model remain the same. Changes are focused on how the container connects to external services and reports state.
+**Phase 2 is configuration changes, not a ground-up rebuild.** The base container, tools, and execution model remain the same. Changes are focused on how the container connects to external services and reports state.
 
 ---
 
-## Step 2: Two Container Images
+## Phase 2: Two Container Images
 
-Step 2 introduces separate images for different deployment contexts:
+Phase 2 introduces separate images for different deployment contexts:
 
 ### autonomous-dev:local
 - **Purpose:** Local testing and development
 - **MCP Server:** Included inside container
-- **Communication:** stdio (same as Step 1)
+- **Communication:** stdio (same as Phase 1)
 - **State storage:** Local files only
 - **Use case:** Validate container changes without cloud infrastructure
 
@@ -47,7 +47,7 @@ Step 2 introduces separate images for different deployment contexts:
 
 ## MCP Connection Changes
 
-### Step 1 (Local Image)
+### Phase 1 (Local Image)
 ```
 Container
   ├─ Claude Code
@@ -55,7 +55,7 @@ Container
   └─ Local files
 ```
 
-### Step 2 (Cloud Image)
+### Phase 2 (Cloud Image)
 ```
 Container
   └─ Claude Code
@@ -76,12 +76,12 @@ PostgreSQL
 
 ## Environment Variables
 
-### Step 1 Variables (Both Images)
+### Phase 1 Variables (Both Images)
 - `ANTHROPIC_API_KEY` - Required
 - `GITHUB_TOKEN` - Optional, for GitHub operations
 - `VERCEL_TOKEN` - Optional, for Vercel deployment
 
-### Step 2 Additional Variables (Cloud Image Only)
+### Phase 2 Additional Variables (Cloud Image Only)
 - `PROJECT_ID` - Required (e.g., "proj_abc123")
 - `MCP_SERVER_URL` - Required (e.g., "http://mcp-server.local:3000")
 - `WORKFLOW_NAME` - Required (e.g., "website-workflow")
@@ -95,7 +95,7 @@ PostgreSQL
 
 ## MCP Tools (Event-Driven Model)
 
-Step 2 introduces event-driven reporting where AI emits events as execution progresses.
+Phase 2 introduces event-driven reporting where AI emits events as execution progresses.
 
 ### Event Tools (Database Sync in Cloud Image)
 
@@ -211,7 +211,7 @@ Event tools write to local files AND call MCP Server API:
 - Same for both local and cloud images
 
 **Workflows:**
-- **Step 1 & Step 2:** Static markdown files from repo
+- **Phase 1 & Phase 2:** Static markdown files from repo
 - **Future:** Generated from database schema
 - Copied into image during build: `COPY workflows/ /workflows/`
 - Same for both local and cloud images
@@ -287,15 +287,15 @@ Single compose file builds both images:
 
 ### Workflow Generation (Future)
 
-**Step 1 & Step 2:** Static workflow markdown files in repo
+**Phase 1 & Phase 2:** Static workflow markdown files in repo
 
-**Step 3+:** Generate workflows from database
+**Phase 3+:** Generate workflows from database
 - Database migration updates workflows/workflow_steps tables
 - Generator script reads tables
-- Creates markdown files matching Step 1 format
+- Creates markdown files matching Phase 1 format
 - Markdown files copied into image during build
 
-**Validation:** Step 1 validates workflow format works, Step 2+ generates matching format.
+**Validation:** Phase 1 validates workflow format works, Phase 2+ generates matching format.
 
 ---
 
@@ -305,7 +305,7 @@ Single compose file builds both images:
 - Local development and testing
 - Validate container changes without deploying cloud infrastructure
 - Debug workflow and agent logic
-- Step 1 validation
+- Phase 1 validation
 
 ### Cloud Image Use Cases
 - Production autonomous project builds
@@ -317,7 +317,7 @@ Single compose file builds both images:
 
 ---
 
-## What's NOT in Step 2
+## What's NOT in Phase 2
 
 Deferred to implementation or later steps:
 
@@ -345,13 +345,13 @@ Deferred to implementation or later steps:
 - Hot-reload of agent definitions
 - Real-time log streaming
 
-Keep Step 2 focused on proving autonomous execution works in cloud. Optimize and enhance in later steps.
+Keep Phase 2 focused on proving autonomous execution works in cloud. Optimize and enhance in later steps.
 
 ---
 
 ## Summary
 
-**Core changes for Step 2:**
+**Core changes for Phase 2:**
 - Two images (local testing + cloud production)
 - Cloud image connects to external MCP service
 - Event-driven state reporting (13 MCP tools)
@@ -359,7 +359,7 @@ Keep Step 2 focused on proving autonomous execution works in cloud. Optimize and
 - Agents and workflows baked into image from same repo
 - Docker Compose builds both images together
 
-**Unchanged from Step 1:**
+**Unchanged from Phase 1:**
 - Base OS, Node.js, development tools
 - Claude Code CLI and execution model
 - Agent and workflow markdown format

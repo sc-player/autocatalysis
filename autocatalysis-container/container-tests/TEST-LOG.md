@@ -3,7 +3,7 @@
 Chained Phase A/B testing of the 6-agent `website-workflow.md` sequence,
 run manually one agent at a time (separate `claude -p` invocations per
 agent, state bridged via the MCP server's persisted `.project-state.json` —
-see `../../plans/step-1/testing-plan.md` and the architecture discussion in
+see `../../plans/phase-1/testing-plan.md` and the architecture discussion in
 project notes for why this is a stricter test than the real continuous-session
 autonomous run).
 
@@ -310,7 +310,7 @@ trusted from self-reports.
 `test-failure-debugger`, `deployment-agent`. `project-manager`'s role is
 implicit (whole-session coordination) — not separately tested here.
 
-**Per `../../plans/step-1/testing-plan.md`'s Phase C**, this should be run
+**Per `../../plans/phase-1/testing-plan.md`'s Phase C**, this should be run
 2 more times for consistency before test project #1 is considered fully
 validated. Next: test project #2 (multi-page marketing site), or the
 consistency reruns — user's call.

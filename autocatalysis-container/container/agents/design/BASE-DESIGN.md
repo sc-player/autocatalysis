@@ -6,7 +6,7 @@ of repeating this content. Parallel to `BASE-VALIDATION.md`/`BASE-DEVELOP.md`/
 `BASE-ADVISOR.md`/`BASE-DEBUG.md` — what's specifically shared within the
 Design category.
 
-Swept 2026-08-31 (see `implementation-status/BACKLOG.md`), same discipline
+Swept 2026-08-31 (see `plans/phase-1/BACKLOG.md`), same discipline
 as the other four. This is the thinnest of the five category files —
 `design/` shares much less across its 5 files than the other categories
 did, and most of what looked similar on a skim turned out, on direct

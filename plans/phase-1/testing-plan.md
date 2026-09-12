@@ -262,7 +262,7 @@ For each completed project:
 
 ## Exit Criteria
 
-**Step 1 is complete when:**
+**Phase 1 is complete when:**
 
 ✅ All core agents written and tested  
 ✅ Website workflow complete  
@@ -270,15 +270,15 @@ For each completed project:
 ✅ Code quality meets standards  
 ✅ Average completion time acceptable (<3 hours)  
 ✅ Confident system works reliably  
-✅ Ready to move to cloud automation (Step 2)
+✅ Ready to move to cloud automation (Phase 2)
 
-**Do not proceed to Step 2 until Step 1 validates!**
+**Do not proceed to Phase 2 until Phase 1 validates!**
 
 ---
 
 ## What We Learn
 
-By the end of Step 1 testing, we'll know:
+By the end of Phase 1 testing, we'll know:
 - Which agents work well vs. struggle
 - Common failure modes
 - How long projects actually take
@@ -287,4 +287,4 @@ By the end of Step 1 testing, we'll know:
 - Where human intervention is required
 - What makes agents successful
 
-These learnings directly inform Step 2 design.
+These learnings directly inform Phase 2 design.

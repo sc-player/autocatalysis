@@ -8,8 +8,10 @@ moment something gets deferred; delete it the moment it's actually resolved
 leave it stale here).
 
 Moved into `implementation-status/` (2026-08-30) alongside `STATUS.md`,
-`AGENT-STATUS.md`, and `CHANGELOG.md` — see `STATUS.md` for how the four
-files relate.
+`AGENT-STATUS.md`, and `CHANGELOG.md` — see `STATUS.md` for how those
+files relate. Moved again (2026-09-12) to `plans/phase-1/`, next to the
+rest of Phase 1's own planning docs, since this file tracks Phase 1's open
+work specifically rather than cross-phase build/session history.
 
 This is a first pass swept from all project documentation on 2026-08-23 —
 not yet reviewed/prioritized with the user. Leaned inclusive: some of these
@@ -129,7 +131,7 @@ step: work through these as a batch.
     per user request beyond just `package.json`/npm — distinguishes
     `runtime`/`test`/`build` dependency placement, and explicitly flags
     that a non-Node stack needs its own manifest/package-manager mapping
-    in Step 1, not designed speculatively now) and made it a **required**
+    in Phase 1, not designed speculatively now) and made it a **required**
     step — not a discretionary consult. **Went one step further than a
     single-category fix, then simplified once more** (user's own framing,
     2026-09-02: "any agent may need to install dependencies... we can't
@@ -144,7 +146,7 @@ step: work through these as a batch.
     catalog entry already says "required" and a scattered copy adds
     bookkeeping, not additional signal (each agent still keeps its own
     Skills Used entries for the genuinely step-specific skills, e.g.
-    `nextauth-credentials-setup` at `backend-developer.md`'s Step 3 —
+    `nextauth-credentials-setup` at `backend-developer.md`'s Phase 3 —
     just not this one, which applies universally rather than at one known
     point). `dependency-resolver.md` (the agent) stays, rewritten to be
     the escalation path for the genuinely hard case (a non-trivial
@@ -297,7 +299,7 @@ step: work through these as a batch.
   conditionals work where pure in-the-moment discretion doesn't
   (`architecture-designer`: 0 uses as purely discretionary → 8 real runs
   once judged upfront) — applied the same lever to skills and advisors.
-  `workflow-planner.md` gained a new Step 3a: while composing the Agent
+  `workflow-planner.md` gained a new Phase 3a: while composing the Agent
   Roster (already reading the full spec for that), also note a
   non-binding `watchlist` of plausibly-relevant skills/advisor domains
   from the same read, recorded in `agentCompleted`'s new `watchlist`
@@ -435,9 +437,9 @@ step: work through these as a batch.
   (2026-09-02): flagged this directly as "a non-generic series of
   instructions... something to look at when we get to more kinds of tech
   stacks and projects." Concretely present in 3 files edited this same
-  session: `test-writer.md` (Step 2/3: "If the spec has pages: ... If the
+  session: `test-writer.md` (Phase 2/3: "If the spec has pages: ... If the
   spec is backend-only: ..."), `e2e-testing.md` (Step 4/5/6, same shape),
-  `performance-testing.md` (Step 2/3, same shape). Works fine for exactly
+  `performance-testing.md` (Phase 2/3, same shape). Works fine for exactly
   2 categories (website / backend-only), but the pattern doesn't extend
   cleanly — a future mobile app, CLI tool, or desktop app spec would mean
   either a 3rd/4th branch bolted onto each of these same files (growing
@@ -671,6 +673,70 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   3-service spec. This is the spec the multi-service mechanism design above
   should be built and verified against, per this project's own "don't
   design in the abstract, work it out against a real spec" discipline.
+
+## Surfaced by the T7/subagent-dispatch work (2026-09-08→12)
+
+- **Container-per-service architecture — proposed 2026-09-11, not yet
+  designed.** Real, measured evidence now exists *twice* that a supervisor
+  session coordinating worker siblings costs more than a single continuous
+  session doing the same work, and gets worse under interruption rather than
+  just costing more on average. This branch's own live test
+  (`t7-multi-service-subagent-dispatch`, quickdesk) cost $31.74 and hit 2
+  rate limits without even finishing Validate, against the singular-pipeline
+  design's $29.61 for a fully completed, deployed 3-service build with only
+  1 interruption — and surfaced a real bug along the way: `dispatch_group`'s
+  whole-pipeline `resolveMember` treats any `status: "escalated"` as
+  permanently unresumable, even when the escalation was Project Manager
+  narrating an infrastructure death (a dead sibling process) rather than a
+  genuine business-logic dead end from inside `WORKFLOW.md` itself — so a
+  second interruption after an escalation would loop forever rather than
+  resume. This mirrors the dual-pipeline branch's own earlier finding
+  (2026-09-07 cost comparison): its main-pipeline coordinator alone cost more
+  than every actual unit of distributed work combined.
+
+  **The proposed alternative removes the supervisor entirely rather than
+  trying to make it cheaper.** Instead of one container running a supervisor
+  session that dispatches sibling processes per service, run N independent
+  containers — one per service — each executing the plain singular-pipeline
+  design (`WORKFLOW.md` read directly, no Project Manager, no
+  `dispatch_group`: the architecture that's actually won both empirical
+  comparisons so far). Dependency ordering (a frontend needs its backend's
+  real deployed URL) becomes a host-level sequencing concern — start the
+  depended-on service's container, wait for it to actually finish and
+  deploy, then start whatever depends on it — not a live session babysitting
+  concurrent work. This should remove the coordinator-overhead cost category
+  altogether (nothing plays that role anymore) and the interruption-
+  compounding effect with it: an interrupted container resumes exactly the
+  way a single-service project already does today, since there's no second
+  process that also has to re-diagnose what happened.
+
+  **Prerequisite: a frontloaded spec-decomposition step, not yet built.**
+  Every multi-service spec today (`quickdesk.json` above included) is
+  hand-authored — a person writes the full `services[]` array, including
+  each service's own `depends_on`, before any container ever starts. For
+  this architecture to work from a customer's raw description rather than a
+  human pre-decomposing it into JSON, something needs to read that
+  description and produce the spec(s) a container run actually consumes,
+  up front. **Scoped down deliberately, per this project's own "step one
+  toward a larger goal" discipline** (see "Management pipeline / main
+  pipeline split" above for the precedent): build the single-spec case
+  first — a process that takes a raw customer description and produces the
+  one `spec.json` a single-service project already needs today, replacing
+  what's currently a manual authoring step. The harder N-way decomposition
+  (splitting one description into several services' worth of specs,
+  inferring `depends_on` between them) is real future work this doesn't
+  attempt yet.
+
+  **Genuinely open, not just undetailed**: where this decomposition step
+  actually runs (a lightweight container of its own? a plain host script?
+  one non-agentic model call vs. a full agent pass?); what triggers moving
+  from "one spec" to "N specs" for a request that actually describes several
+  services — the same judgment `workflow-coordinator`/`workflow-planner`
+  already make today, just needed earlier, before any container exists to
+  run either of them; and how a host-level sequencer decides a depended-on
+  service's container is actually done and deployed (poll its own
+  `.project-state.json`? its own live URL?) rather than assuming the
+  container process exiting means success.
 
 ## Near-term (surfaced by live T2/T3 testing)
 
@@ -1288,6 +1354,23 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   concrete candidate for this backlog, now that it's been shown to
   actually occur in practice, not just reasoned about in advance.
 
+  **Superseded, 2026-09-07→12 — reverted, not just deprioritized.** The
+  T7 multi-service work put this design under real cost measurement for
+  the first time (see "Surfaced by the T7/subagent-dispatch work," earlier
+  in this file) and found the opposite of what this entry assumed: the
+  management-pipeline session's own coordinator overhead cost more than
+  every actual unit of distributed work combined, on more than one
+  comparable run. `MANAGE-PIPELINE.md` and `project-manager.md` are
+  deleted; `WORKFLOW.md` is back to one continuous session with no
+  separate supervisor, per the singular-pipeline design that won the
+  comparison. `stuck-detector.md` is self-invoked again rather than run on
+  an external cadence — see "Stuck Detector gap on the singular-pipeline
+  branch," at the end of this file, for the real capability that reverting
+  this split gave up (detecting a genuinely dead/frozen session, not just
+  an in-progress stuck pattern). Kept here rather than deleted as the
+  accurate record of why this was tried and what it cost — the container-
+  per-service proposal is the current direction, not this.
+
 - **Parallel validation batch — Built 2026-09-03, same session, direct
   follow-up to the management-pipeline split above.** The deferred "we'll
   do that in a minute" item from the pipeline-classification discussion,
@@ -1394,7 +1477,7 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   pipeline from `requirements-tracer` onward) — the resilience design
   working correctly for the third distinct real failure mode tonight.
 
-  **Fixed**: `skills/parallel-agent-dispatch.md`'s Step 3 and
+  **Fixed**: `skills/parallel-agent-dispatch.md`'s Phase 3 and
   `WORKFLOW.md`'s own reference to it now state explicitly and forcefully
   that a `-p` process has no "later" — producing a final response before
   the whole group resolves exits the process with nothing left to act on
@@ -1428,7 +1511,7 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   behavior — 100% Pexels-sourced, same as before this change.
 
   **Why this is a real Phase 2 analog, not a Phase 1 hack**: checked
-  `plans/step-2/project-api-spec.md` directly — zero mentions of
+  `plans/phase-2/project-api-spec.md` directly — zero mentions of
   file/image/upload today, so there's no existing Phase 2 design to mirror
   literally. But `mcp-server-spec.md`'s dual `MCP_MODE=local`/`external`
   design already establishes the right shape: an agent shouldn't need to
@@ -1489,7 +1572,7 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   originally named) stays untracked/unbuilt — genuinely a separate concern
   from customer-supplied assets, not folded in here after all.
 
-## From original planning docs (plans/step-1, plans/step-2)
+## From original planning docs (plans/phase-1, plans/phase-2)
 
 - **"Skills vs Agents" concept — built 2026-08-31.** New
   `container/skills/` directory (mounted at `/skills`, `--add-dir /skills`
@@ -1519,9 +1602,9 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   `vercel-deployment-status-check`** — a project's real technology choices
   (ORM, auth library, image-sourcing provider) each get their own skill
   instead of the agent that uses them hardcoding one option inline:
-  - `prisma-schema-setup` (from `data-model-designer.md` Step 3, including
+  - `prisma-schema-setup` (from `data-model-designer.md` Phase 3, including
     the real `prisma@^6` vs. unversioned-resolves-to-v7 gotcha)
-  - `nextauth-credentials-setup` (from `backend-developer.md` Step 3,
+  - `nextauth-credentials-setup` (from `backend-developer.md` Phase 3,
     including the `NEXTAUTH_SECRET`/production-URL-derivation gotchas —
     notably still couples to Vercel internally for the URL-derivation
     step, flagged explicitly in the skill file rather than pretending it's
@@ -1530,7 +1613,7 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
     support removed entirely, not just left un-extracted (2026-08-31,
     explicit user call)** — `UNSPLASH_TOKEN` dropped from `.env.example`
     and `environment-validator.md`'s presence check, and
-    `image-curator.md`'s Step 3-4 branch between the two providers is
+    `image-curator.md`'s Phase 3-4 branch between the two providers is
     gone; Pexels is now the only path, hard-blocking if `PEXELS_TOKEN` is
     absent. Reinstating Unsplash later means restoring the branch in
     `image-curator.md` (or building a parallel `unsplash-image-sourcing`
@@ -1545,13 +1628,13 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   the deployment agents, Process Manager, Data Model Designer, Backend
   Developer, or Image Curator is the first real test that dispatching to a
   skill file actually works inside the container.
-- **Post-launch monitoring/observability has no owner.** `plans/step-1/container-spec.md`'s
+- **Post-launch monitoring/observability has no owner.** `plans/phase-1/container-spec.md`'s
   "What's NOT Included" names "monitoring/observability agents" and nothing
   since has picked this up — every agent built so far is about the *build*
   pipeline (design → dev → validate → deploy), nothing about watching a
   site after it's live. Distinct from `Deployment Validator`'s one-time
   post-deploy check.
-- **`plans/step-1/workflow-spec.md`'s "Future Workflows" section is stale,
+- **`plans/phase-1/workflow-spec.md`'s "Future Workflows" section is stale,
   not a live item** — it describes one-workflow-file-per-project-type
   (`crud-app-workflow.md`, `e-commerce-workflow.md`, `mobile-app-workflow.md`),
   superseded twice over: first by the T3 decision (2026-08-23) that one
@@ -1562,7 +1645,7 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   real backlog item if re-read later — genuinely new project types
   (mobile/desktop, brownfield) remain unbuilt and unrepresented, which is
   the live version of this thought, not the stale per-type-file idea.
-- **`plans/step-2/` is a complete, ready-to-build plan for the next major
+- **`plans/phase-2/` is a complete, ready-to-build plan for the next major
   phase** (cloud infra: ECS Fargate, RDS Postgres, an external MCP service,
   a full DB schema, a REST API, its own testing strategy) — treat the whole
   directory as one standing backlog pointer rather than re-enumerating it
@@ -1597,7 +1680,7 @@ Product-level findings from `../autocatalysis-runs/run-2026-09-02_160334-backsto
   - **Worth flagging positively, not just as an open question**:
     `mcp-server-spec.md`'s "Dual Mode Support" (`MCP_MODE=local` vs.
     `external`) is already a concrete, well-thought-out design — it's the
-    specific mechanism meant to let Step 1's container become Step 2's
+    specific mechanism meant to let Phase 1's container become Phase 2's
     without a rewrite. Worth keeping in mind as the bridge design once
     Phase 2 actually starts, not just another TBD.
 
@@ -1652,7 +1735,7 @@ an actual gap they'd close.
   watchlist doesn't exist in its final, relayed form until Deployment
   Planner runs, which is after Workflow Planner has already composed the
   whole plan, so gating inclusion on it wasn't workable; real work happens
-  only when the watchlist it reads at its own Step 1 is non-empty, same
+  only when the watchlist it reads at its own Phase 1 is non-empty, same
   "always run, depth scales" shape as Security Audit. **One invocation per
   watchlist entry**, not one covering all entries. **Sequential, not
   parallel** — this project has no mechanism yet for concurrent agent

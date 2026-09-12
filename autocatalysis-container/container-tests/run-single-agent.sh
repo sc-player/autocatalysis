@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run one agent in isolation inside the local container (Phase A testing —
-# see plans/step-1/testing-plan.md's "Phase A: Individual Agent Testing").
+# see plans/phase-1/testing-plan.md's "Phase A: Individual Agent Testing").
 #
 # Usage (from autocatalysis-container/):
 #   ./container-tests/run-single-agent.sh infrastructure/environment-validator

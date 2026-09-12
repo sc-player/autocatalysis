@@ -5,7 +5,7 @@ says "See BASE-AGENT.md and BASE-ADVISOR.md for common instructions" instead
 of repeating this content. Parallel to `BASE-VALIDATION.md`/`BASE-DEVELOP.md`
 — what's specifically shared within the Advisor category.
 
-Swept 2026-08-31 (see `implementation-status/BACKLOG.md`), same discipline
+Swept 2026-08-31 (see `plans/phase-1/BACKLOG.md`), same discipline
 as the other two: confirmed by direct text comparison, not assumed. This
 category had the strongest case of the three swept that day — two passages
 below were **byte-identical across all 9 files**, not just near-verbatim.

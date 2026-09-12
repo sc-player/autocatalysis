@@ -28,14 +28,14 @@
  * Phase 1 ever read (no consumer exists until Phase 3's customer-facing
  * UI), while agents were already using `eventLogged`/`git_commit` for the
  * live-monitoring need it was mistaken for. See
- * `implementation-status/BACKLOG.md` for the full reasoning.
+ * `plans/phase-1/BACKLOG.md` for the full reasoning.
  *
  * State files (both under WORKSPACE_DIR, default /workspace):
  *   .spec.json            - project specification (written before container start)
  *   .project-state.json   - status and execution history
  *   .session-log.jsonl     - append-only event log, one JSON object per line
  *
- * Multi-service builds (2026-09-03, see implementation-status/BACKLOG.md's
+ * Multi-service builds (2026-09-03, see plans/phase-1/BACKLOG.md's
  * "True concurrent multi-deployment/microservices support"): a per-service
  * sibling `claude` session gets its own copy of this server launched with
  * a SERVICE_ID env var (see the "Multi-service scoping" section below).
@@ -106,7 +106,7 @@ const BUILD_DIR = SERVICE_ID ? path.join(WORKSPACE_DIR, "services", SERVICE_ID) 
 // dispatched sibling's own tokens were unrecoverable, and the top-level
 // session's own unrelated coordination turns got misattributed to whichever
 // sibling execution happened to be open at the time -- see
-// implementation-status/BACKLOG.md.
+// plans/phase-1/BACKLOG.md.
 //
 // USAGE_LOG_PATH, set via the same per-dispatch temp mcp-config mechanism as
 // SERVICE_ID, is stamped onto every execution this server process ever
@@ -138,7 +138,7 @@ const USAGE_LOG_PATH = process.env.USAGE_LOG_PATH || null;
 // so the last writer to save simply clobbered the other 49's work) and
 // occasionally dropped .session-log.jsonl lines too, per this project's own
 // "wait for the real case, then fix it with evidence" discipline
-// (implementation-status/BACKLOG.md, "Management thread/session
+// (plans/phase-1/BACKLOG.md, "Management thread/session
 // separation").
 //
 // Every handler below that does a read-modify-write on .project-state.json,
@@ -323,7 +323,7 @@ function findExecution(state, executionId) {
 const server = new McpServer({ name: "project-state-server", version: "0.1.0" });
 
 // Naming convention, audited and kept deliberately 2026-08-31 (see
-// implementation-status/BACKLOG.md's MCP-server-standardization item):
+// plans/phase-1/BACKLOG.md's MCP-server-standardization item):
 // Context/Reporting tools below (getProjectSpec, agentStarted, eventLogged,
 // requestEscalation, etc.) use camelCase, matching MCP's own verb-phrase
 // tool-naming style. File operation tools (execute_command, read_file,

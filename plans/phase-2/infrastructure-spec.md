@@ -1,12 +1,12 @@
 # Infrastructure Specification
 
-**Purpose:** Minimal AWS infrastructure to run Step 2 cloud deployment
+**Purpose:** Minimal AWS infrastructure to run Phase 2 cloud deployment
 
 ---
 
 ## Overview
 
-Step 2 deploys the proven Step 1 container to AWS cloud infrastructure.
+Phase 2 deploys the proven Phase 1 container to AWS cloud infrastructure.
 
 **Goals:**
 - Deploy proven container to cloud
@@ -223,9 +223,9 @@ Provides outbound internet access for private subnets.
 
 ---
 
-## What's NOT in Step 2
+## What's NOT in Phase 2
 
-Deferred to later steps to keep Step 2 focused on proving autonomous execution in cloud:
+Deferred to later steps to keep Phase 2 focused on proving autonomous execution in cloud:
 
 ### Multi-region deployment
 - Single region only
@@ -245,15 +245,15 @@ Deferred to later steps to keep Step 2 focused on proving autonomous execution i
 
 ### API Gateway
 - Direct ALB → Project Service routing
-- API Gateway added in Step 3 with customer authentication
+- API Gateway added in Phase 3 with customer authentication
 - No API versioning, rate limiting per user, or request transformation yet
 
 ### Customer-facing features
-- Authentication/authorization (Step 3)
-- Customer portal (Step 3)
-- Payment processing (Step 3)
-- Webhooks for status updates (Step 3)
-- Email notifications (Step 3)
+- Authentication/authorization (Phase 3)
+- Customer portal (Phase 3)
+- Payment processing (Phase 3)
+- Webhooks for status updates (Phase 3)
+- Email notifications (Phase 3)
 
 ### Advanced infrastructure
 - CDN (CloudFront)
@@ -270,13 +270,13 @@ Deferred to later steps to keep Step 2 focused on proving autonomous execution i
 - No automated restore testing
 
 ### Deployment automation
-**Step 2 approach:**
+**Phase 2 approach:**
 - Manual deployment using Infrastructure as Code
 - Deployment script orchestrates: build images → push to ECR → update services → run migrations
 - Docker images built locally via Docker Compose
 - Iterate quickly, validate system works
 
-**Step 3+ approach:**
+**Phase 3+ approach:**
 - Automated CI/CD pipelines (GitHub Actions, GitLab CI, etc.)
 - Git push triggers automated build, test, deploy
 - Blue/green deployments
@@ -284,7 +284,7 @@ Deferred to later steps to keep Step 2 focused on proving autonomous execution i
 - Multiple environments (dev, staging, prod)
 
 ### Cost optimization
-- Basic configuration for Step 2
+- Basic configuration for Phase 2
 - No reserved instances or savings plans
 - No Spot instances for cost reduction
 - Optimize after establishing usage patterns
@@ -326,12 +326,12 @@ Orchestrates manual deployment steps:
 
 ### Environments
 
-**Step 2: Single environment**
+**Phase 2: Single environment**
 - Production-like configuration
 - Used for validation testing
 - Not customer-facing yet
 
-**Step 3+: Multiple environments**
+**Phase 3+: Multiple environments**
 - Development (rapid iteration)
 - Staging (pre-production validation)
 - Production (customer-facing)
@@ -340,7 +340,7 @@ Orchestrates manual deployment steps:
 
 ## Summary
 
-**Step 2 infrastructure provides:**
+**Phase 2 infrastructure provides:**
 - Minimal but functional AWS environment
 - Container orchestration via ECS Fargate
 - Database-backed state tracking
@@ -364,8 +364,8 @@ After infrastructure deployed:
 1. Validate basic connectivity (ALB → Project Service → RDS)
 2. Deploy MCP Server and verify Service Discovery
 3. Test container spawn and execution
-4. Run Step 1 test projects in cloud
+4. Run Phase 1 test projects in cloud
 5. Validate 80%+ success rate
 6. Document any infrastructure adjustments needed
 
-Infrastructure is ready when the same projects that succeed in Step 1 succeed in Step 2 cloud deployment.
+Infrastructure is ready when the same projects that succeed in Phase 1 succeed in Phase 2 cloud deployment.

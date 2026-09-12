@@ -1,7 +1,7 @@
 # Autocatalysis — Project Overview
 
 *The original vision/roadmap doc — for current progress against it (Phase 1
-is nearly complete as of 2026-08-30), see
+is complete as of 2026-09-12), see
 `autocatalysis-container/implementation-status/STATUS.md`.*
 
 **Vision:** AI agents autonomously build software from customer descriptions
@@ -276,8 +276,11 @@ Clean interface between agents and infrastructure. Agents don't need to know if 
 
 ## Current Status
 
-**Phase:** Phase 1 (Local Validation) — container, agent library, and local MCP
-server are built and verified; individual and full-workflow agent testing is next.
+**Phase:** Phase 1 (Local Validation) — complete as of 2026-09-12. All 7
+project tiers proven live, including a genuine multi-service build (3
+real, independently deployed services with a live cross-service
+dependency). Refining Phase 1's own execution-model architecture while
+waiting on the infrastructure Phase 2 needs — see `STATUS.md` for detail.
 
 ---
 

@@ -1,4 +1,4 @@
-# Autocatalysis — Step 1: Local Autonomous Development Testing
+# Autocatalysis — Phase 1: Local Autonomous Development Testing
 
 *This is the original design plan, written before any of it was built —
 frozen historical intent, not kept in sync with what actually happened. For
@@ -76,7 +76,7 @@ How we validate that autonomous development actually works before investing in a
 
 ## What Success Looks Like
 
-After Step 1, you can:
+After Phase 1, you can:
 - Give container a project spec
 - Walk away
 - Come back hours later
@@ -87,6 +87,6 @@ After Step 1, you can:
 
 ## Next Phase
 
-Once Step 1 proves autonomous development works locally, Step 2 will take the exact same container and agent library and run it in the cloud with API access.
+Once Phase 1 proves autonomous development works locally, Phase 2 will take the exact same container and agent library and run it in the cloud with API access.
 
 **The execution model stays the same - just cloud-hosted instead of local.**

@@ -11,7 +11,7 @@ advisor for real, one more time, against the real, finished code — not the
 spec. Directly motivated by two confirmed live findings (`backstop`,
 2026-09-02, and `roundhouse`, 2026-09-03) where a watchlisted advisor was
 never actually consulted despite the build agent writing exactly the code
-the watchlist named it for (see `implementation-status/BACKLOG.md`'s "Pure-
+the watchlist named it for (see `plans/phase-1/BACKLOG.md`'s "Pure-
 discretion mechanisms don't work"). `BASE-AGENT.md`'s advisor-consideration
 moment during development stays in place — this is a second, structural
 check that doesn't depend on the building agent's own in-the-moment
@@ -57,7 +57,7 @@ actual complexity" in BASE-VALIDATION.md and Step 2 below.
   can check whether the actual implementation lives up to it.
 - One invocation per watchlist entry, run sequentially — this project has
   no mechanism yet for true concurrent agent execution within one session
-  (see `implementation-status/BACKLOG.md`'s "management thread/session
+  (see `plans/phase-1/BACKLOG.md`'s "management thread/session
   separation" item, not built). Don't attempt to parallelize until that
   exists.
 - Don't duplicate Security Audit's or E2E Testing's own fixed baseline

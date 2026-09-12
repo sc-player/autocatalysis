@@ -143,7 +143,7 @@ N, acceptance_criteria_total: M, per_agent_table_included: true|false }`.
 
 ## Error Handling
 - `.claude-usage.json` missing or looks corrupted/overwritten (see
-  implementation-status/BACKLOG.md's marlowe-finch incident) → first check
+  plans/phase-1/BACKLOG.md's marlowe-finch incident) → first check
   for a timestamped `.claude-usage.<timestamp>.json` snapshot in the
   workspace (`list_files`) — every `run_claude`/`run_full_workflow_resumable`
   invocation writes one immediately after completing, specifically as a

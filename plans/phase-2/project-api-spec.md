@@ -4,15 +4,15 @@
 
 ---
 
-## From Step 1
+## From Phase 1
 
-Nothing - this is a new component for Step 2.
+Nothing - this is a new component for Phase 2.
 
 The Project Service is the core orchestration service that manages project lifecycle and ECS containers. It provides REST API for creating/monitoring projects and handles all project-related database operations.
 
 ---
 
-## Step 2: API Endpoints
+## Phase 2: API Endpoints
 
 ### Overview
 
@@ -25,7 +25,7 @@ The Project Service exposes a minimal REST API with 4 endpoints:
 **Base URL:** `https://api.autonomous-dev.com` (or similar)
 
 **Authentication:** 
-- None for Step 2
+- None for Phase 2
 - Locked down at AWS network level (private VPC, security groups)
 - Only accessible from within AWS infrastructure
 
@@ -48,7 +48,7 @@ The Project Service exposes a minimal REST API with 4 endpoints:
 - **spec** - Complete project specification
   - requirements (pages, features, design preferences)
   - acceptance_criteria (testable conditions)
-  - customer info (optional for Step 2)
+  - customer info (optional for Phase 2)
 
 **Response provides:**
 - **project_id** - Unique identifier for this project
@@ -150,20 +150,20 @@ The Project Service exposes a minimal REST API with 4 endpoints:
 - **message** - Confirmation message
 
 **Notes:**
-- Optional for Step 2 (nice to have, not critical)
+- Optional for Phase 2 (nice to have, not critical)
 - Only works on queued/running projects
 - Completed projects cannot be cancelled
 
 ---
 
-### Future Admin Endpoints (Not in Step 2)
+### Future Admin Endpoints (Not in Phase 2)
 
 **Note:** Additional endpoints may be needed for admin dashboard and monitoring:
 - **GET /projects/stats** - Aggregate statistics (count by status, total projects, etc.)
 - **GET /admin/projects** - Admin-specific search without customer_id filtering
 - Other admin/monitoring endpoints as needed
 
-These will be designed when building admin tooling (post-Step 2).
+These will be designed when building admin tooling (post-Phase 2).
 
 ---
 
@@ -243,7 +243,7 @@ See `database-spec.md` for schema details.
 
 ---
 
-## Step 3 Additions
+## Phase 3 Additions
 
 Later phases will add:
 - User authentication (OAuth, JWT)
@@ -253,20 +253,20 @@ Later phases will add:
 - Revision requests (trigger changes to completed projects)
 - Payment integration (charge before spawning)
 
-For Step 2, keep it minimal - just enough to spawn and monitor.
+For Phase 2, keep it minimal - just enough to spawn and monitor.
 
 ---
 
 ## Security Considerations
 
-**For Step 2:**
+**For Phase 2:**
 - No authentication - locked down at network level
 - Deploy in private VPC with security groups
 - Only accessible from within AWS infrastructure
 - Input validation on project specs
 - Rate limiting by IP to prevent abuse
 
-**For Step 3:**
+**For Phase 3:**
 - Add authentication/authorization (OAuth, JWT)
 - Rate limiting per user account
 - Project ownership checks
