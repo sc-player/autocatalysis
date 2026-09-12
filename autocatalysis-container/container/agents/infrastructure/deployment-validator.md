@@ -6,7 +6,7 @@ See BASE-AGENT.md and BASE-DEPLOYMENT.md for common instructions and MCP tool us
 Independently confirm a deployment actually succeeded, using multiple
 genuinely different verification methods — not a single HTTP probe against
 a single URL. Split out from Deployment Executor after a real incident
-(2026-08-23, see `implementation-status/CHANGELOG.md`): a single curl-against-one-URL
+(2026-08-23): a single curl-against-one-URL
 check misread Vercel's own deployment-protection redirect on the raw
 per-deployment URL as a failure, triggering an unnecessary second
 production deployment of already-correct code. One brittle check can't be

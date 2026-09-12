@@ -7,8 +7,7 @@ this session (a provisioned database branch's `DATABASE_URL`, a generated
 variables, before deploying. `set_env_var` is session-scoped — it lives
 only in this container's MCP server process — so without this step, the
 deployed app would have none of it and break in production the same way
-local testing briefly did before the value was set (2026-08-24, see
-`implementation-status/CHANGELOG.md`).
+local testing briefly did before the value was set (2026-08-24).
 
 ## Parameters
 - `excluded_vars` — variable names to discover but deliberately not push. `["NEXTAUTH_URL"]` for the only caller so far — pushing a session-local value like `http://localhost:3000` as the real production `NEXTAUTH_URL` would override the correct Vercel-derived one in code and break auth in production, the exact opposite of what this skill is for (see `backend-developer.md`'s "Deriving the production URL" callout for why the app derives it instead).

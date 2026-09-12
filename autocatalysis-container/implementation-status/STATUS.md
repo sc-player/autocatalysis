@@ -2,32 +2,24 @@
 
 **Last updated:** 2026-09-12 (dead-architecture cleanup, post Phase-1-complete)
 
-Current-state snapshot, kept short and edited in place (never appended to —
-that's what `CHANGELOG.md` is for). Start here.
+Current-state snapshot, kept short and edited in place (never appended
+to). Start here.
 
 ## This folder
 
 Split out of a single 1300+ line `IMPLEMENTATION-STATUS.md` (2026-08-30),
 once it had grown into a tangle of living reference and dated journal in
-one file:
+one file. Now down to one file: **`STATUS.md`** (this file) — current
+snapshot, what's true right now.
 
-- **`STATUS.md`** (this file) — current snapshot, what's true right now.
-- **`AGENT-STATUS.md`** — the 42-agent build/tier-validation table and the
-  reasoning behind each tier assignment. Not to be confused with
-  `container/workflows/WORKFLOW.md`'s own "Agent Roster" section, which is
-  about runtime execution order, not build status.
-- **`CHANGELOG.md`** — the dated, append-only history: what got built,
-  found, and fixed, session by session, 2026-08-21 onward.
-- **`PRIORITIES.md`** (added 2026-09-03) — a short, ranked pointer list into
-  `BACKLOG.md` for which open item to reach for next. Not a duplicate of
-  `BACKLOG.md`'s content, and not a full re-ranking of everything in it —
-  see its own opening note for scope.
-
-**`BACKLOG.md`** (open items, deferred decisions, follow-up work; add on
-defer, delete on resolve) moved to `plans/phase-1/BACKLOG.md` (2026-09-12)
-— it tracks Phase 1's own open work specifically, so it now lives
-alongside Phase 1's planning docs rather than this folder's build/session
-history.
+`AGENT-STATUS.md` (the agent build/tier-validation table) and
+`PRIORITIES.md`/`BACKLOG.md` (open items and their ranking) moved to
+`plans/phase-1/` (2026-09-12) — they track Phase 1's own roster and open
+work specifically, so they now live alongside Phase 1's planning docs
+instead of here. `CHANGELOG.md` (the dated, append-only session history)
+was removed the same day (2026-09-12) — git commit history is detailed
+enough in this repo to serve as the changelog going forward; see
+`git log` for the dated build/fix narrative that file used to hold.
 
 ## Where things stand
 
@@ -79,7 +71,7 @@ diffing). `WORKFLOW.md`, `stuck-detector.md`, `workflow-planner.md`,
 `parallel-agent-dispatch.md`, and `BASE-AGENT.md` are rewritten to
 describe only the one-session architecture — no dual-pipeline/management-
 pipeline comparisons or dated incident narrative left in agent-facing
-prompt/skill files (that history stays in `BACKLOG.md`/`CHANGELOG.md`
+prompt/skill files (that history stays in `BACKLOG.md`/git history
 instead). One real bug found and fixed along the way: `stuck-detector.md`'s
 body still described being invoked by the now-dead management pipeline
 even though its own header already said "self-invoked." `master` is fast-

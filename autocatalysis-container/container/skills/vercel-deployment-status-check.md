@@ -3,8 +3,8 @@
 ## Purpose
 Independently confirm a Vercel deployment actually succeeded, using
 multiple genuinely different verification methods — not a single HTTP
-probe against a single URL. Exists because of a real incident (2026-08-23,
-see `implementation-status/CHANGELOG.md`): a single curl-against-one-URL
+probe against a single URL. Exists because of a real incident (2026-08-23):
+a single curl-against-one-URL
 check misread Vercel's own deployment-protection redirect on the raw
 per-deployment URL as a failure, triggering an unnecessary second
 production deployment of already-correct code. One brittle check can't be

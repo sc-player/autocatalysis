@@ -475,8 +475,7 @@ re-deciding anything, just re-applying a decision that didn't survive the
 interruption. Skipping this reproduces the exact bug this mechanism was
 built to catch (auth/DB config silently missing) — see the
 `deployment-planner` Step 4a / `backend-developer` NEXTAUTH_SECRET incident
-in `implementation-status/CHANGELOG.md` for what it looks like when this goes
-unnoticed.
+for what it looks like when this goes unnoticed.
 
 ---
 
@@ -707,8 +706,8 @@ ambiguity you can reasonably resolve yourself.
   *same* database that then became production — and nothing deleted what
   each run created. The result: 4 duplicate attorneys and 3 duplicate
   practice areas, all `published: true`, visible on the live deployed site
-  (found by the user, 2026-08-24, not caught by any validation gate — see
-  `implementation-status/CHANGELOG.md`). Fixed-name determinism is still the right
+  (found by the user, 2026-08-24, not caught by any validation gate).
+  Fixed-name determinism is still the right
   call for readable, reproducible tests; pair it with an `afterEach`/
   `afterAll` teardown that deletes what the test created via the same
   admin API being tested, so reruns don't accumulate. A test that only
@@ -719,7 +718,7 @@ ambiguity you can reasonably resolve yourself.
   workspace-local `npx playwright install chromium` is enough — never add
   `--with-deps`. That flag re-triggers a system-level `apt-get install`,
   which is both unnecessary here and a known source of indefinite hangs in
-  this container (see `implementation-status/CHANGELOG.md`).
+  this container.
 - **Starting and stopping a Next.js server manually (outside Playwright's
   own `webServer`-managed lifecycle, e.g. to check something by hand):**
   follow `skills/pid-file-backgrounding.md` with `start_command="./node_modules/.bin/next start"`,

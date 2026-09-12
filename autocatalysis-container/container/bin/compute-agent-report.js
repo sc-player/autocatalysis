@@ -120,8 +120,8 @@ const DEFAULT_USAGE_PATH = process.argv[3] || "/workspace/.claude-usage.json";
 // module docstring point 3). Cache-write/cache-read multipliers (2x base
 // input for a 1h cache write, 1.25x for 5m, 0.1x for a cache read) were
 // verified against a real run's authoritative totals for claude-sonnet-5
-// (see implementation-status/CHANGELOG.md, 2026-08-24/25) and match Anthropic's
-// documented pricing structure -- applied here to other models as the same
+// (2026-08-24/25) and match Anthropic's documented pricing structure --
+// applied here to other models as the same
 // documented ratio, not independently re-verified per model. Keep the base
 // input/output rates in sync with the claude-api skill's pricing table.
 const MODEL_RATES = {

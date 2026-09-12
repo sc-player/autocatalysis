@@ -10,9 +10,8 @@ screen-reader semantics, not just an aggregate number. Performance
 Testing's Lighthouse a11y score can pass comfortably (>90) while individual
 findings underneath it — e.g. a specific color pairing at 3.5:1 against a
 4.5:1 body-text requirement — go unflagged as non-blocking, exactly as
-happened on the `aperture-photography-studio` run (see
-`implementation-status/CHANGELOG.md`). This agent is where those specific findings
-become real, actionable failures instead of notes.
+happened on the `aperture-photography-studio` run. This agent is where
+those specific findings become real, actionable failures instead of notes.
 
 ## When Called
 After E2E Testing passes, as part of the parallel validation batch

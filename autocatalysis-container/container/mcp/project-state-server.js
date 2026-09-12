@@ -47,7 +47,7 @@
  * before this existed.
  *
  * Runtime-verified against @modelcontextprotocol/sdk 1.30.0 — see
- * ../container-tests/mcp/smoke-test.mjs and ../implementation-status/CHANGELOG.md.
+ * ../container-tests/mcp/smoke-test.mjs.
  */
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -634,11 +634,11 @@ function capOutput(text, maxChars = MAX_COMMAND_OUTPUT_CHARS) {
 // Framework can actually run -- retry, call a debugger, escalate. A hung
 // command never returns at all, so none of that machinery ever gets a
 // chance to fire; the whole session just goes silent until a human notices
-// and manually intervenes (see implementation-status/CHANGELOG.md's 2026-08-23
-// Backend Developer incident -- a manually-started `next start` server,
-// run without backgrounding it, froze the entire session for 20+ minutes
-// with zero recovery possible, and the transcript up to that point was
-// unrecoverable once the container was stopped). This was deliberately left
+// and manually intervenes (this happened for real, 2026-08-23: a
+// manually-started `next start` server, run without backgrounding it,
+// froze the entire session for 20+ minutes with zero recovery possible,
+// and the transcript up to that point was unrecoverable once the
+// container was stopped). This was deliberately left
 // unfixed the first time this class of problem came up (the apt-get/
 // needrestart hang) -- "revisit if this recurs with a different underlying
 // cause" was the explicit call at the time. It has now recurred, so: cap
@@ -1070,9 +1070,8 @@ server.tool(
 //
 // A manually-started `next start`, run in the foreground with no
 // backgrounding, froze an entire session for 20+ minutes with zero recovery
-// possible (2026-08-23 Backend Developer incident -- see
-// implementation-status/CHANGELOG.md). BASE-AGENT.md's "Avoiding
-// Unrecoverable Hangs" documents the correct hand-rolled pattern
+// possible (2026-08-23 Backend Developer incident). BASE-AGENT.md's
+// "Avoiding Unrecoverable Hangs" documents the correct hand-rolled pattern
 // (`cmd & echo $! > pid; sleep N && curl ...`), but that's still a
 // convention an agent has to get right every time, not something structural
 // preventing the mistake. start_server can't be called wrong this way: it

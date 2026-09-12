@@ -35,9 +35,9 @@ always run regardless.
   for something the customer already provided.
 - For every image need `customer_assets` doesn't cover, query a stock photo
   API for real, relevant, properly licensed photography — never generate a
-  placeholder graphic standing in for a photo. That gap (see
-  `implementation-status/CHANGELOG.md`'s T1 findings on `photography-studio`)
-  is the entire reason this agent exists.
+  placeholder graphic standing in for a photo. That gap (T1's
+  `photography-studio` shipped with none, visibly the weakest spot across
+  every T1 run) is the entire reason this agent exists.
 - Either way, the actual image files end up in the workspace at the same
   `public/images/{section-slug}/{n}.jpg` convention — copied for a
   customer-supplied file, downloaded for a stock one — sized reasonably for

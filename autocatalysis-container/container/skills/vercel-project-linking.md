@@ -7,8 +7,7 @@ to. Without an explicit link, `vercel deploy` names the project after the
 current working directory — always `/workspace` in this bind-mounted
 container setup — so every run would silently reuse the same shared
 "workspace" project instead of getting its own isolated deployment history
-(this happened for real, 2026-08-23 — see
-`implementation-status/CHANGELOG.md`).
+(this happened for real, 2026-08-23).
 
 ## Parameters
 - `project_id` — this run's project id (from `getProjectSpec()`), used as the Vercel project name.

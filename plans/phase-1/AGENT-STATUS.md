@@ -8,8 +8,8 @@ counts/prose below)
 Current build/tier-validation reference for all 44 agents in
 `container/agents/`. Split out from the old monolithic
 `IMPLEMENTATION-STATUS.md` (2026-08-30). For the dated history behind these
-numbers, see `CHANGELOG.md` in this same folder; for open items, see
-`BACKLOG.md`.
+numbers, see `git log`; for open items, see `BACKLOG.md` in this same
+folder.
 
 **This is a different "roster" from `container/workflows/WORKFLOW.md`'s
 Agent Roster** — that one describes runtime execution composition (which
@@ -31,25 +31,24 @@ same thing as `specs/tier-0-smoke-test/` vs. `specs/tier-1-simple-static-page/`
 meant to actually exercise T1's agent roster), not a 6th entry in this
 5-tier ladder.
 
-Tier assignments were revised more than once as understanding improved (see
-`CHANGELOG.md`, "2026-08-22: tier assignment revisions") — what's below is
-the current, settled assignment, not the original guess.
+Tier assignments were revised more than once as understanding improved
+(see `git log` around 2026-08-22) — what's below is the current, settled
+assignment, not the original guess.
 
 **Build methodology, standing since 2026-08-23**: build the planned roster
 for a tier up front, wire it into the workflow, and let real runs (which
 candidates actually get invoked, which stay permanently skipped) tell you
 whether the planning judgment was right — rather than waiting for
-encountered need agent-by-agent. See `CHANGELOG.md`, "T3, 2026-08-23," for
-the reasoning behind adopting this.
+encountered need agent-by-agent.
 
 ---
 
-## Roster (44 of 42 planned agents built)
+## Roster (44 of 40 planned agents built)
 
 44, not the original 40 — `Deployment Validator`, `Workflow Planner`,
 `Code Review`, and `Customer Report` are additions beyond
 `plans/phase-1/AGENT-LIST.md`'s original roster, built against real,
-encountered need (see `CHANGELOG.md`). ✅ = built
+encountered need. ✅ = built
 (`container/agents/{path}.md` exists). Update this table whenever an agent
 is added.
 

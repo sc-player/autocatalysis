@@ -72,9 +72,9 @@ ensure_env_file() {
 # so a hung/killed run still leaves a real, inspectable transcript up to the
 # point of the hang, instead of nothing. Plain `json` mode buffers the
 # entire session into one object printed only at clean completion (see
-# REPORT.md process notes); a run killed before then (see
-# implementation-status/CHANGELOG.md's Backend Developer hang incident) leaves a
-# 0-byte file and an unrecoverable transcript. `stream-json` instead emits
+# REPORT.md process notes); a run killed before then (see the 2026-08-23
+# Backend Developer hang incident) leaves a 0-byte file and an
+# unrecoverable transcript. `stream-json` instead emits
 # one JSON object per line as events actually happen, redirected straight to
 # /workspace/.claude-usage.json as it's produced, so even a killed run
 # leaves everything up to and including whatever command hung. The

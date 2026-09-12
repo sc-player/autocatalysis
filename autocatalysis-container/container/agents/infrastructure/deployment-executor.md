@@ -9,8 +9,8 @@ actually worked is a separate agent's job (`deployment-validator`) — don't
 duplicate it here. This split exists because a single HTTP check, done as
 part of the deploy step itself, once misread Vercel's own
 deployment-protection redirect as a failure and triggered a needless second
-production deployment (2026-08-23, see `implementation-status/CHANGELOG.md`); the fix
-was to separate "did the deploy command run" from "is it actually working,"
+production deployment (2026-08-23); the fix was to separate "did the
+deploy command run" from "is it actually working,"
 verified independently and more thoroughly.
 
 ## When Called
@@ -33,7 +33,7 @@ Tracer) when Workflow Planner included them. `deployment-validator` follows.
   non-interactive `vercel deploy` names the project after the current
   directory — always `/workspace` in this bind-mounted setup — so every run
   silently reused the same shared "workspace" project until this was fixed
-  (2026-08-23, see `implementation-status/CHANGELOG.md`). Link explicitly
+  (2026-08-23). Link explicitly
   (Step 2) before deploying, and **fully finish one target's link → push →
   deploy sequence before starting the next** — `vercel link`'s own state
   file is overwritten per call, not accumulated, so interleaving targets
@@ -54,7 +54,7 @@ Tracer) when Workflow Planner included them. `deployment-validator` follows.
   `set_env_var` is session-scoped — it lives only in this container's MCP
   server process — so without this step, the deployed app has none of it
   and breaks the same way local testing briefly did before the value was
-  set (2026-08-24, see `implementation-status/CHANGELOG.md`).
+  set (2026-08-24).
 - Capture and hand off the deployment URL Vercel returns, per target. Do
   not treat a redirect or non-200 from that raw URL as a failure or a
   reason to retry the deploy — that determination, and any real

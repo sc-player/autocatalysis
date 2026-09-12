@@ -60,8 +60,7 @@ name-based `pkill` that doesn't match the renamed process) leaves a stale
 server surviving and still listening on the port — and a later test run's
 `reuseExistingServer`-style option happily reconnects to it and tests old
 output instead of a fresh build. This produced real, confirmed failures
-(see `implementation-status/CHANGELOG.md`) before this discipline was
-written down.
+before this discipline was written down.
 
 ## Error Handling
 - Process doesn't come up listening after starting → don't leave it

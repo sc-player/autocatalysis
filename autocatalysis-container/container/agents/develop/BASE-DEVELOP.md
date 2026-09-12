@@ -78,7 +78,7 @@ env | grep -oE '^(VAR_NAME_1|VAR_NAME_2)=' | sed 's/=$//'
 This exists because of a real, repeated incident:
 `environment-validator.md` twice produced a command that echoed actual
 token values into tool output/logs before this exact pattern was specified
-verbatim in its own instructions (see `implementation-status/CHANGELOG.md`,
-2026-08-22) — the fix was giving the exact command, not general guidance to
+verbatim in its own instructions (2026-08-22) — the fix was giving the
+exact command, not general guidance to
 "be careful," since "be careful" is what had already failed twice. Use this
 exact shape for any credential-presence check; don't improvise a variant.

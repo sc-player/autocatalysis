@@ -3,8 +3,8 @@
 ## Purpose
 Source real, relevant, properly licensed photography from Pexels for every
 identified image need — never a generated placeholder standing in for a
-photo (see `implementation-status/CHANGELOG.md`'s T1 findings on
-`photography-studio` — the entire reason `image-curator.md` exists).
+photo (T1's `photography-studio` shipped with none, visibly the weakest
+spot across every T1 run — the entire reason `image-curator.md` exists).
 Pexels keys issue instantly, with no review queue.
 
 The Pexels-specific implementation of a conceptual "source real stock

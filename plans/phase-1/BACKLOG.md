@@ -2,16 +2,21 @@
 
 Deferred decisions, open questions, and follow-up work surfaced across this
 project's documentation and live testing — collected here so they don't get
-lost in `CHANGELOG.md`'s session-by-session narrative. Add an item the
+lost in git history's own commit-by-commit narrative. Add an item the
 moment something gets deferred; delete it the moment it's actually resolved
-(move a one-line note to `CHANGELOG.md` if worth keeping a record, don't
-leave it stale here).
+(a good commit message covers the record from there, don't leave it stale
+here).
 
 Moved into `implementation-status/` (2026-08-30) alongside `STATUS.md`,
 `AGENT-STATUS.md`, and `CHANGELOG.md` — see `STATUS.md` for how those
-files relate. Moved again (2026-09-12) to `plans/phase-1/`, next to the
-rest of Phase 1's own planning docs, since this file tracks Phase 1's open
-work specifically rather than cross-phase build/session history.
+files related at the time. Moved again (2026-09-12) to `plans/phase-1/`,
+next to the rest of Phase 1's own planning docs and `AGENT-STATUS.md`
+(moved the same day), since this file tracks Phase 1's open work
+specifically rather than cross-phase build/session history.
+`CHANGELOG.md` itself was removed the same day — git commit history is
+detailed enough in this repo to serve as the changelog going forward, so
+any "see `CHANGELOG.md`'s X entry" pointer below is now a pointer to
+`git log` around the date named instead.
 
 This is a first pass swept from all project documentation on 2026-08-23 —
 not yet reviewed/prioritized with the user. Leaned inclusive: some of these
