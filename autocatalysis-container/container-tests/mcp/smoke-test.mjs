@@ -299,36 +299,6 @@ if (dispatchResult) {
   }
 }
 
-// Whole-pipeline member shape (2026-09-08, closes the gap where
-// MANAGE-PIPELINE.md's own top-level dispatch was left hand-rolled): this
-// shape resolves via the run's own overall `status`, not `.executions`.
-// This script's own earlier requestEscalation call already left status at
-// "escalated" (agentCompleted only ever promotes "running" -> "completed",
-// deliberately never overwrites an existing escalation -- see that
-// handler's own comment) -- so this exercises the OTHER resolved branch:
-// an escalated run correctly reported as a resolved ("failed") member
-// rather than left "pending" forever.
-const pipelineDispatchResult = await step("dispatch_group (whole-pipeline member, run already escalated -- reported as failed, no dispatch attempted)", () =>
-  client.callTool({
-    name: "dispatch_group",
-    arguments: {
-      caller_agent_slug: "project-manager",
-      members: [{ workflow_path: "/workflows/WORKFLOW.md" }],
-      max_wait_seconds: 2,
-    },
-  })
-);
-if (pipelineDispatchResult) {
-  const parsed = JSON.parse(pipelineDispatchResult.content[0].text);
-  const member = parsed.members?.[0];
-  if (!parsed.complete || member?.id !== "pipeline" || member?.status !== "failed") {
-    failures++;
-    console.log(`FAIL  dispatch_group whole-pipeline shape: expected a failed 'pipeline' member (run status is 'escalated'), got ${JSON.stringify(parsed)}`);
-  } else {
-    console.log(`PASS  dispatch_group whole-pipeline shape: escalated run correctly resolved as failed, no spawn attempted`);
-  }
-}
-
 await step("getProjectState (final)", () => client.callTool({ name: "getProjectState", arguments: {} }));
 
 const stateOnDisk = await fs.readFile(path.join(workspace, ".project-state.json"), "utf8");

@@ -19,9 +19,8 @@
 //     .claude-usage.json), plus, per `usage_log_path`, every OTHER file a
 //     dispatched sibling process wrote its own raw
 //     --output-format stream-json output to (see
-//     skills/parallel-agent-dispatch.md's Step 1 and
-//     project-manager.md's Step 3) -- every `assistant`-type line in any
-//     of these carries `timestamp` and `message.usage`.
+//     skills/parallel-agent-dispatch.md's Step 1) -- every `assistant`-type
+//     line in any of these carries `timestamp` and `message.usage`.
 //
 // Multi-process attribution (2026-09-06, replaces the single-file version):
 // a multi-service/dispatched run has SEVERAL genuinely separate `claude -p`

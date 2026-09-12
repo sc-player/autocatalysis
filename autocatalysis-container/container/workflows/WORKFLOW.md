@@ -3,26 +3,11 @@
 The whole build/validate/deploy roster, and how the session executing it
 decides what to do next.
 
-**Singular-pipeline branch (t7-multi-service-singular-pipeline, 2026-09-07)**
-— reverts the 2026-09-03 "management thread/session separation" for direct
-cost comparison against the dual-pipeline design on branch
-`t7-multi-service-dual-pipeline` (see that branch's own `WORKFLOW.md` and
-`MANAGE-PIPELINE.md` for the split version). One continuous session reads
-this file directly and plays every role itself, including the environment
-check (folded back into this file's own roster as its first step, the way
-it always worked before the split) and Stuck Detector (self-invoked at
-phase-transition checkpoints instead of externally — see that role's own
-file for the cadence and why this is a genuine revival of how it
-originally worked, not a downgrade) — no separate management-pipeline
-session, no dispatched main-pipeline sibling process. This branch uses
-every agent the dual-pipeline branch does, over the *same* quality bar
-(functional-testing's per-service isolation gate, e2e-testing's
-cross-service check, the 3-stage Validate phase, deployment-validator's
-cross-service smoke test — none of that reverts, only the dispatch/session
-shape does) — that's what makes the cost comparison meaningful rather than
-apples-to-oranges. This file, `project-manager.md`, and
-`MANAGE-PIPELINE.md` on the dual-pipeline branch describe the *other* of
-the two execution models being compared.
+One continuous session reads this file directly and plays every role
+itself, including the environment check (its own first step, before any
+build work begins) and Stuck Detector (self-invoked at phase-transition
+checkpoints — see that role's own file for the cadence) — no separate
+management-pipeline session, no dispatched main-pipeline sibling process.
 
 ---
 
@@ -46,9 +31,7 @@ before starting its steps, so the log reads as a clear sequence of
 specialist hand-offs even though it's one continuous session. Use
 `agent_slug: "project-manager"` for any coordinator-level narration
 (phase transitions, per-service sequencing decisions) that isn't inside
-any single named role's own execution — there's only one session on this
-branch, so there's no risk of that name colliding with a different
-process the way it could on the dual-pipeline branch.
+any single named role's own execution.
 
 **One real exception: a `parallel_groups` entry Plan's own Workflow
 Coordinator component hands back for the Validate phase's 5-agent batch is
@@ -68,9 +51,8 @@ own sections on both; a headless `claude -p` process has no "later" for a
 tool notification to reach, and no reliable way to tell its own process
 entry apart from a genuinely separate one.
 
-Everywhere else this file used to describe per-service *parallel*
-dispatch (Design when the spec calls for it, Develop, Deploy) is now
-sequential — see each phase's own entry below.
+Everywhere else, per-service work (Design when the spec calls for it,
+Develop, Deploy) is sequential — see each phase's own entry below.
 
 ---
 
@@ -124,10 +106,8 @@ project.
   transition, every 5 completed steps within a longer phase, and
   immediately if a single in-progress step is approaching `BASE-AGENT.md`'s
   30-minute escalation-ladder backstop without resolving. See that role's
-  own file for the full cadence reasoning and methodology — unchanged from
-  the dual-pipeline branch, just triggered by checkpoints instead of an
-  external time-based poll (there's no otherwise-idle process here to hang
-  one off). A `stuck: false` verdict just resumes normal work; `stuck:
+  own file for the full cadence reasoning and methodology. A `stuck: false`
+  verdict just resumes normal work; `stuck:
   true` means `requestEscalation`, same as this file's own Error Handling
   below.
 
@@ -151,10 +131,7 @@ address each service's own `services/{id}/` subtree explicitly by path.
 **Per-service work in Design/Develop/Deploy is sequential, not parallel**:
 finish everything for one service before moving to the next (respecting
 `depends_on` order for Deploy — a dependency deploys before anything that
-depends on it), rather than dispatching real sibling processes. This is
-the deliberate difference from the dual-pipeline branch — see that
-branch's own `WORKFLOW.md` for the per-service-parallel version of this
-same section.
+depends on it), rather than dispatching real sibling processes.
 
 ---
 
@@ -209,10 +186,7 @@ dispatch.
 ### Develop
 **Multi-service default: per-service, sequential** — finish one service's
 entire Develop phase (all its included steps below, in order) before
-starting the next service's, in this same session. This is the phase
-where the dual-pipeline branch dispatches real concurrent siblings; here
-it's the same work, just done one service at a time instead of all at
-once — the actual comparison point for this branch's own cost test.
+starting the next service's, in this same session.
 
 - **test-writer** — write tests for every acceptance criterion. Almost
   always relevant. First step of this phase.
@@ -268,10 +242,8 @@ testing`/`security-audit` are a parallel batch** — confirmed none reads
 another's own output via `getPreviousAgentOutput`, so once Plan's Workflow
 Coordinator component identifies 2+ of them as included, they run as real
 concurrent sibling processes via `skills/parallel-agent-dispatch.md`'s
-agent-role-member shape — the one dispatch mechanism this branch keeps,
-since it's a proven, independently-scoped optimization unrelated to the
-dual-pipeline question this branch is testing. Findings are collected
-across the whole batch and routed together. Fewer than 2 included: just
+agent-role-member shape. Findings are collected across the whole batch and
+routed together. Fewer than 2 included: just
 run whichever ran directly, no dispatch needed. For multi-service, this
 batch examines the whole project in one pass per check-type (one
 `security-audit` covering every service, not one per service).
@@ -334,18 +306,15 @@ one exists for the failure type), escalate via `requestEscalation` — see
 Domain-specific routing is documented in each agent's own file, not
 repeated here.
 
-Stuck detection is self-invoked on this branch (see Stuck Detector's own
-Base Agents entry above) rather than externally supervised — a real,
-checkpoint-triggered check using the same methodology as the dual-pipeline
-branch's version, just asked by the same session instead of a separate
-one watching from outside. The one thing this genuinely can't catch that
-external supervision could: this session's own process fully hanging
-(not a slow step, an actual unrecoverable freeze) between checkpoints,
-since a hung process can't self-invoke anything. `execute_command`'s own
-backstop timeout (see `BASE-AGENT.md`'s "Avoiding Unrecoverable Hangs")
-already bounds the most likely cause of that; the residual risk is a real,
-accepted difference between the two branches' architectures, not an
-oversight — part of what this comparison is meant to surface.
+Stuck detection is self-invoked (see Stuck Detector's own Base Agents entry
+above) — a checkpoint-triggered check, asked by the same session doing the
+work rather than a separate one watching from outside. The one thing this
+genuinely can't catch: this session's own process fully hanging (not a slow
+step, an actual unrecoverable freeze) between checkpoints, since a hung
+process can't self-invoke anything. `execute_command`'s own backstop
+timeout (see `BASE-AGENT.md`'s "Avoiding Unrecoverable Hangs") already
+bounds the most likely cause of that; the residual risk is accepted, not an
+oversight.
 
 ---
 
@@ -376,6 +345,6 @@ Every run should meet at least:
 
 Once this checklist is met, `eventLogged` a final summary and stop — don't
 call additional agents "just to be thorough." There's no separate
-supervising session to pick up resolution from here on this branch; this
-session's own process exiting cleanly (a normal final response, not a
-hang) is the signal that this run is done.
+supervising session to pick up resolution from here; this session's own
+process exiting cleanly (a normal final response, not a hang) is the
+signal that this run is done.

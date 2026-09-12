@@ -128,9 +128,8 @@ Backend layer with more Develop-phase work still to come for this service
 (e.g. Integration Developer, Frontend Developer): whichever of those is
 next. Backend layer as this service's last Develop-phase step, or frontend
 layer: this service's own Develop phase is complete — for multi-service,
-the session moves on to the next service's own Develop phase (dual-pipeline
-branch: this per-service sibling's work is done instead — see that
-branch's own `WORKFLOW.md` Develop entry); once every service has reached
-this point, the session continues into the unified Validate phase. On
+the session moves on to the next service's own Develop phase; once every
+service has reached this point, the session continues into the unified
+Validate phase. On
 failure: back to whichever developer owns the failing layer (or
 `logic-debugger` directly, per Error Handling above).

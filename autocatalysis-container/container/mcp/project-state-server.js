@@ -486,9 +486,10 @@ server.tool(
       // a run that completed Plan/Design/Develop/Validate/Deploy/Report in
       // full, with a verified real production deployment and a written
       // REPORT.md, still showed status: "running", completedAt: null --
-      // directly contradicting project-manager.md's own Step 5, which reads
-      // "status shows the run completed" as its own signal to trust a clean
-      // resolution. `reporting` is WORKFLOW.md's own documented last step
+      // directly contradicting the assumption, elsewhere in this project's
+      // own completion-checking logic, that `status` reflects a clean
+      // resolution once a run finishes. `reporting` is WORKFLOW.md's own
+      // documented last step
       // ("project is complete once this succeeds"), so its own
       // agentCompleted is the correct, single place to flip this.
       if (execution.agent_slug === "reporting" && state.status === "running") {
@@ -892,59 +893,26 @@ async function readLogTail(filePath, maxChars = MAX_COMMAND_OUTPUT_CHARS) {
 // per-member /tmp PID file (dispatched-and-still-running) plus
 // .project-state.json (already resolved) -- both already had to exist for
 // other reasons, so this needed no new "what belongs to this group" file
-// that a sibling could misread the same way a PID file already can. A
-// side effect of this: after a container restart wipes /tmp and kills every
+// that a sibling could misread the same way a PID file already can. A side
+// effect of this: after a container restart wipes /tmp and kills every
 // sibling process, calling this again with the same `members` re-dispatches
-// whatever never reached a resolved state -- an improvement on the
-// documented gap where a killed main-pipeline sibling had no resume
-// mechanism of its own (implementation-status/BACKLOG.md, "Management
-// pipeline / main pipeline split") and just died. This does not resume that
-// sibling's own mid-work state -- it starts that member over -- but starting
-// over beats never finishing at all, and any work it already committed to
-// git stays committed regardless.
+// whatever never reached a resolved state, rather than leaving it dead with
+// nothing to retry it.
+//
+// Single shape only (agent-role: {slug, path}, unscoped) -- WORKFLOW.md
+// dispatches only the Validate phase's 5-agent batch; Design/Develop/Deploy
+// run sequentially, not dispatched, so there's no other member shape to
+// support. See skills/parallel-agent-dispatch.md's own Purpose.
 
 function memberId(member) {
-  if (member.workflow_path) return "pipeline";
-  return member.service_id ?? member.slug;
+  return member.slug;
 }
 
 function pidFilePath(member) {
-  if (member.workflow_path) return path.join(TMP_DIR, ".parallel-pipeline.pid");
-  return member.service_id
-    ? path.join(TMP_DIR, `.parallel-service-${member.service_id}.pid`)
-    : path.join(TMP_DIR, `.parallel-${member.slug}.pid`);
+  return path.join(TMP_DIR, `.parallel-${member.slug}.pid`);
 }
 
 function buildMemberPrompt(member) {
-  // Whole-pipeline member (2026-09-08): the same top-level dispatch
-  // MANAGE-PIPELINE.md's Project Manager used to hand-roll as its own
-  // Step 2/3 -- one sibling running an entire workflow file end to end, not
-  // one agent or one service's step sequence. Prompt mirrors
-  // run-full-workflow.sh's own AGENT_PROMPT construction exactly.
-  if (member.workflow_path) {
-    return (
-      `Read ${member.workflow_path} and execute it end to end for the ` +
-      `project at /workspace/.spec.json. Follow BASE-AGENT.md's shared ` +
-      `framework and that file's own Prerequisites and Error Handling. ` +
-      `Proceed autonomously without stopping for confirmation, until the ` +
-      `project is complete or requestEscalation is genuinely needed.`
-    );
-  }
-  if (member.steps) {
-    const stepList = member.steps
-      .map((s, i) => `${i + 1}. ${s.slug} (/agents/${s.path}.md)`)
-      .join("; ");
-    return (
-      `You are building the \`${member.service_id}\` service (depends_on: ` +
-      `${JSON.stringify(member.depends_on ?? [])}). Read /agents/BASE-AGENT.md, ` +
-      `then execute the following agents in order, for this service only, ` +
-      `adopting each one the way WORKFLOW.md's own executing session would: ` +
-      `${stepList}. Confirm each step's own prerequisites before starting it, ` +
-      `track progress via eventLogged, and stop once the last step in this ` +
-      `list resolves -- or call requestEscalation if a genuine problem needs ` +
-      `one before that.`
-    );
-  }
   return (
     `Act as the \`${member.slug}\` agent ONLY. Read /agents/BASE-AGENT.md and ` +
     `/agents/${member.path}.md and follow their instructions exactly, ` +
@@ -956,11 +924,7 @@ function buildMemberPrompt(member) {
 
 async function writeMemberMcpConfig(member, usageLogFile) {
   const env = { WORKSPACE_DIR, USAGE_LOG_PATH: usageLogFile };
-  if (member.service_id) env.SERVICE_ID = member.service_id;
-  let configPath;
-  if (member.workflow_path) configPath = path.join(TMP_DIR, ".mcp-config-pipeline.json");
-  else if (member.service_id) configPath = path.join(TMP_DIR, `.mcp-config-${member.service_id}.json`);
-  else configPath = path.join(TMP_DIR, `.mcp-config-agent-${member.slug}.json`);
+  const configPath = path.join(TMP_DIR, `.mcp-config-agent-${member.slug}.json`);
   await writeJson(configPath, {
     mcpServers: { "project-state": { command: "node", args: ["/mcp/project-state-server.js"], env } },
   });
@@ -969,36 +933,15 @@ async function writeMemberMcpConfig(member, usageLogFile) {
 
 function memberUsageLogPath(member) {
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
-  if (member.workflow_path) return path.join(USAGE_LOG_DIR, `main-pipeline-${ts}.json`);
-  return member.service_id
-    ? path.join(USAGE_LOG_DIR, `service-${member.service_id}-${ts}.json`)
-    : path.join(USAGE_LOG_DIR, `agent-${member.slug}-${ts}.json`);
+  return path.join(USAGE_LOG_DIR, `agent-${member.slug}-${ts}.json`);
 }
 
-// Same "check the LAST step's own resolution" rule as
-// skills/parallel-agent-dispatch.md's Step 3 for a per-service-sequence
-// member -- that agent's own file is the one that actually cross-checks
-// prior steps within its own run, so only the tail resolution needs
-// checking from out here. A whole-pipeline member resolves differently --
-// there's no single execution to point at, only the run's own overall
-// `status` (set by WORKFLOW.md's `reporting` step on success, or
-// `requestEscalation` on failure) -- same signal Project Manager's own
-// Step 4 already reads to judge the dispatched pipeline's outcome.
 function resolveMember(member, state) {
-  if (member.workflow_path) {
-    if (state.status === "completed") return { status: "complete", result_or_error: null };
-    if (state.status === "escalated") {
-      return { status: "failed", result_or_error: "pipeline escalated -- see .session-log.jsonl for the reason" };
-    }
-    return null;
-  }
-  const wantSlug = member.steps ? member.steps[member.steps.length - 1].slug : member.slug;
-  const wantServiceId = member.service_id ?? null;
   const matches = state.executions
     .filter(
       (e) =>
-        e.agent_slug === wantSlug &&
-        e.service_id === wantServiceId &&
+        e.agent_slug === member.slug &&
+        e.service_id === null &&
         (e.status === "complete" || e.status === "failed")
     )
     .sort((a, b) => (a.completed_at < b.completed_at ? 1 : -1));
@@ -1007,19 +950,11 @@ function resolveMember(member, state) {
   return { status: e.status, result_or_error: e.status === "complete" ? e.result : e.error_message };
 }
 
-const memberShape = z.union([
-  z.object({ workflow_path: z.string() }),
-  z.object({ slug: z.string(), path: z.string() }),
-  z.object({
-    service_id: z.string(),
-    depends_on: z.array(z.string()).optional(),
-    steps: z.array(z.object({ slug: z.string(), path: z.string() })).min(1),
-  }),
-]);
+const memberShape = z.object({ slug: z.string(), path: z.string() });
 
 server.tool(
   "dispatch_group",
-  "Spawn a group of genuinely independent sibling `claude` processes and wait for them to resolve -- replaces skills/parallel-agent-dispatch.md's manual dispatch+poll pattern built from execute_command/write_file calls, AND MANAGE-PIPELINE.md's own hand-rolled single-sibling dispatch of the whole build pipeline. A group is always one shape (see parallel-agent-dispatch.md for the agent-role/per-service-sequence reasoning): whole-pipeline ({workflow_path}, unscoped -- Project Manager dispatching WORKFLOW.md itself; resolves via the run's own overall status, not a single execution), agent-role ({slug, path}, unscoped -- the Validate batch), or per-service-sequence ({service_id, depends_on, steps: [{slug,path},...]}, SERVICE_ID-scoped -- Design/Develop/Deploy). Blocks internally in this tool call (plain Node timers, not LLM turns) for up to max_wait_seconds, then returns whatever has resolved so far. Safe to call again with the SAME `members` array to keep waiting on anything still pending -- already-running members are just polled again, already-resolved ones are read straight from project state, nothing gets re-dispatched except a member that never reached a resolved state and no longer has a live process (including after a container restart).",
+  "Spawn a group of genuinely independent sibling `claude` processes (agent-role members, {slug, path}, unscoped -- the Validate phase's 5-agent batch) and wait for them to resolve -- replaces skills/parallel-agent-dispatch.md's manual dispatch+poll pattern built from execute_command/write_file calls. Blocks internally in this tool call (plain Node timers, not LLM turns) for up to max_wait_seconds, then returns whatever has resolved so far. Safe to call again with the SAME `members` array to keep waiting on anything still pending -- already-running members are just polled again, already-resolved ones are read straight from project state, nothing gets re-dispatched except a member that never reached a resolved state and no longer has a live process (including after a container restart).",
   {
     caller_agent_slug: z.string(),
     members: z.array(memberShape).min(1),
@@ -1049,8 +984,9 @@ server.tool(
       const usageLog = memberUsageLogPath(member);
       const mcpConfigPath = await writeMemberMcpConfig(member, usageLog);
       const prompt = buildMemberPrompt(member);
+      // No /workflows mount -- an agent-role member's own prompt explicitly
+      // says not to read the workflow file, so it never needs it.
       const addDirArgs = ["--add-dir", "/workspace", "--add-dir", "/agents", "--add-dir", "/skills"];
-      if (member.steps || member.workflow_path) addDirArgs.push("--add-dir", "/workflows");
 
       // Args passed as an array, not a shell string -- avoids the quoting
       // fragility of building one giant bash command line to hold an

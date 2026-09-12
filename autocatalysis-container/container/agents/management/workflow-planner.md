@@ -16,14 +16,11 @@ whole roster, happens once before any build work starts, and is recorded in
 one place instead of scattered across the run as individual skip events.
 
 ## When Called
-Once — the first of Plan's three components (2026-09-05: folded together
-with Deployment Planner and Workflow Coordinator into one continuous pass,
-see `WORKFLOW.md`'s own Base Agents entry), immediately after Environment
-Validator (this branch, t7-multi-service-singular-pipeline: the same
-session's own first step; branch t7-multi-service-dual-pipeline: a
-separate management-pipeline session's own act, before it dispatches the
-session that reads this file — see that branch's own `MANAGE-PIPELINE.md`)
-and before any build step begins. Not listed in the Agent Roster itself —
+Once — the first of Plan's three components (folded together with
+Deployment Planner and Workflow Coordinator into one continuous pass, see
+`WORKFLOW.md`'s own Base Agents entry), immediately after Environment
+Validator (the same session's own first step) and before any build step
+begins. Not listed in the Agent Roster itself —
 this role is declared in `WORKFLOW.md`'s Base Agents section, because
 judging the roster against a spec doesn't depend on what's being built.
 

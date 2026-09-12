@@ -62,25 +62,13 @@ files — use the tools below.
 
 **Always pass your own `agent_slug`** to `eventLogged`,
 `set_env_var`, `git_commit`, and `requestEscalation` — every log line needs
-to say who's speaking, and you're the only one who reliably knows
-(2026-08-24: an
+to say who's speaking, and you're the only one who reliably knows (an
 earlier design tried inferring "the current agent" server-side from
 `execution_id`, but that breaks the moment a debugger is called mid-workflow
 or a session resumes after an interruption — see "If This Conversation Was
 Resumed" below). For coordinator-level narration (step selection, phase
 transitions) that isn't inside any single agent's own execution, use
-whichever slug actually identifies *this session* — never a borrowed one.
-Project Manager's own management-pipeline session uses `"project-manager"`
-(that's genuinely its own identity); the session executing `WORKFLOW.md`
-uses `"main-pipeline"` for its own coordinator-level narration (dispatch
-decisions, phase transitions, anything before it's adopted its first named
-role) — these are two different, concurrently-running processes since the
-2026-09-03 management/pipeline split, and telling both to log under the
-same name (as this section used to, before 2026-09-06) makes it impossible
-to tell which one actually produced a given line, confirmed live
-(quickdesk v2 run, 2026-09-05) when the main-pipeline session's own
-pre-Plan environment note logged as `"project-manager"` and looked
-indistinguishable from Project Manager's own, separate session.
+`"project-manager"` — see `WORKFLOW.md`'s own "Your Role in the System."
 `agentStarted`/`agentCompleted`/`agentFailed` don't need this — the server
 already knows your `agent_slug` from `agentStarted` and stamps it
 automatically.
@@ -447,40 +435,23 @@ Before running any command, ask: **could this fail to return on its own?**
 **You have no reliable way to tell your own process apart from a genuinely
 separate one this way — don't run this check at all, on your own
 initiative, to see whether a sibling is "already running."** Nothing in
-`WORKFLOW.md` or any skill ever requires it; Project Manager's and
-`parallel-agent-dispatch.md`'s own dispatch discipline (one
-`execute_command` call, PID captured in that same call) already guarantees
-you're the only process doing your specific job — you can trust that
-without checking.
+`WORKFLOW.md` or any skill ever requires it; `dispatch_group`'s own PID
+tracking already guarantees you're the only process doing your specific
+job — you can trust that without checking.
 
-This already happened for real: on 2026-09-06, a freshly-dispatched
-main-pipeline session, before starting Plan, ran `ps aux | grep -i claude`
-unprompted, saw its own process entry (its own PID, running its own exact
-prompt verbatim — because it genuinely was itself, still alive and waiting
-on the very `execute_command` call that produced this output) alongside
-the container's own wrapper process and the management-pipeline session
-that dispatched it, and misread its own entry as a *separate* sibling
-already doing the same work. It then set up a wait loop watching that
-"other" process's PID for completion — which could never resolve, since
-the PID it was watching was its own, and it never proceeded to do any real
-work. Stuck Detector caught this correctly (`non_convergence`, ~3.5
-minutes, zero build-agent activity) and Project Manager escalated with a
-full, accurate diagnosis — the *response* to this failure worked exactly
-as designed; the failure itself is what this section exists to prevent
-happening again.
-
-The underlying problem isn't fixable by "being more careful reading `ps`
-output" — a `claude -p` session has no built-in notion of its own OS-level
-PID to compare against (each `execute_command` call is a fresh, disposable
-subshell; nothing exposes "you are PID N" to the model directly), so any
-process-listing self-check is structurally unreliable, not just
-error-prone. The fix is not doing the check: if you ever find yourself
+A `claude -p` session has no built-in notion of its own OS-level PID to
+compare against (each `execute_command` call is a fresh, disposable
+subshell; nothing exposes "you are PID N" to the model directly), so a
+process-listing self-check can misread your own process entry as a
+*separate* sibling already doing the same work and then wait indefinitely
+on a PID that was your own all along — this is structurally unreliable,
+not just error-prone, so it isn't fixable by reading `ps` output more
+carefully. The fix is not doing the check: if you ever find yourself
 wanting to confirm "is anything else already doing this," that's a sign to
 stop and rely on the existing PID-file/dispatch discipline instead (see
-`project-manager.md`'s and `skills/parallel-agent-dispatch.md`'s own notes
-on why PID files never live under `/workspace`) — never a general `ps
-aux`/process-listing scan for "other claude processes" as a way to decide
-whether to proceed.
+`skills/parallel-agent-dispatch.md`'s own notes on why PID files never live
+under `/workspace`) — never a general `ps aux`/process-listing scan for
+"other claude processes" as a way to decide whether to proceed.
 
 ---
 
@@ -559,12 +530,10 @@ ambiguity you can reasonably resolve yourself.
 
 - **Workspace root:** `/workspace`. Project spec at `/workspace/.spec.json`
   (read via `getProjectSpec`, not directly — the tool is the source of truth).
-  **Multi-service builds (2026-09-03, dispatch mechanism generalized
-  2026-09-05):** if this session is one service of a `project_type:
-  "multi-service"` spec (a per-service-sequence member dispatched via
-  `skills/parallel-agent-dispatch.md`, called from `WORKFLOW.md`'s own
-  executing session — not a separate whole-pipeline dispatcher anymore,
-  see that skill's own Purpose), every workspace-scoped tool —
+  **Multi-service builds:** for a `project_type: "multi-service"` spec, the
+  one session executing `WORKFLOW.md` works through each service's own
+  Design/Develop/Deploy sequentially (see that file's "Single-Service vs.
+  Multi-Service") — while doing so, every workspace-scoped tool —
   `getProjectSpec`, `getProjectState`, `getPreviousAgentOutput`,
   `execute_command`, `read_file`/`write_file`/`list_files`, `git_commit` —
   is already transparently scoped to this one service's own subtree by the
@@ -628,14 +597,10 @@ ambiguity you can reasonably resolve yourself.
     deployment actually succeeded via multiple genuinely different checks,
     not one HTTP probe.
   - `parallel-agent-dispatch` — run a genuinely independent group of agent
-    roles *or* per-service step sequences as real concurrent sibling
-    processes and collect every outcome before handing control back —
-    agent-role members for a `parallel_groups` entry Plan's own Workflow
-    Coordinator component hands back (the Validate phase's independent
-    batch), per-service-sequence members for Develop, Deploy, and
-    per-service Design on a `project_type: "multi-service"` spec (2026-09-05:
-    absorbed what `multi-service-dispatch` used to do as a separate
-    mechanism — see `WORKFLOW.md`).
+    roles as real concurrent sibling processes and collect every outcome
+    before handing control back — used for the `parallel_groups` entry
+    Plan's own Workflow Coordinator component hands back (the Validate
+    phase's independent 5-agent batch; see `WORKFLOW.md`).
   **Why this full list lives in `BASE-AGENT.md` (read by every agent),
   not only in each skill's specific known caller's own file** (2026-09-02,
   user's own framing: "any agent may need to install dependencies... we
@@ -699,13 +664,12 @@ ambiguity you can reasonably resolve yourself.
     "whenever this agent starts/restarts the app itself to verify a
     route").
 
-  **Current accounting (2026-09-05), so this doesn't silently drift back
-  to "just listed in the catalog" for the next skill added**: every skill
-  below now satisfies (A) or (B) — `dependency-resolution` was the sole
-  exception (catalog-only, no wiring anywhere) until a 2026-09-02 fix.
-  `parallel-agent-dispatch` (added 2026-09-03, generalized 2026-09-05 to
-  absorb `multi-service-dispatch`'s own job) is pattern A — one named
-  caller, any session executing `WORKFLOW.md`. Before adding a new skill
+  **Current accounting, so this doesn't silently drift back to "just
+  listed in the catalog" for the next skill added**: every skill below now
+  satisfies (A) or (B) — `dependency-resolution` was the sole exception
+  (catalog-only, no wiring anywhere) until a fix. `parallel-agent-dispatch`
+  is pattern A — one named caller, any session executing `WORKFLOW.md`,
+  for the Validate phase's independent batch. Before adding a new skill
   to this catalog, wire it via (A) or (B) in the same change that adds it —
   don't add the catalog entry first and defer the wiring "for later," which
   is exactly how `dependency-resolution` went unwired for two full sessions.

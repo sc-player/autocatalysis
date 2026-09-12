@@ -1754,3 +1754,51 @@ an actual gap they'd close.
   that item's own "Object/file storage — resolved, not deferred" for the
   full reasoning (real object storage is a Phase 2/3 concern once real
   customer upload volume exists, not something to build speculatively now).
+
+## Stuck Detector gap on the singular-pipeline branch (2026-09-12)
+
+Surfaced while stripping management/dual-pipeline references out of agent
+prompts on `t7-multi-service-singular-pipeline-v2` — checking whether
+`stuck-detector.md`'s self-invoked design is still coherent now that the
+separate management-pipeline session it was built to run inside (see
+"Management pipeline / main pipeline split," above) no longer exists on
+this branch.
+
+**Still works**: recurrence/oscillation/non-convergence scanning against
+full history. The checkpoint cadence (every phase transition, every 5
+completed steps) is mechanical, not a self-assessed "do I feel stuck" —
+a session quietly looping (retrying the same fix, oscillating on a
+symptom) still hits these checkpoints and still gets a fresh whole-history
+reread, the same value the role always had.
+
+**Doesn't work**: a genuinely dead or frozen session. That entry above
+built the management/main-pipeline split specifically for "a second,
+outside, periodic check catching a stall or a genuinely dead process the
+main pipeline can no longer self-report" — an OS-process-liveness check
+made by a real outside watcher, independent of whether the target can run
+anything at all. Self-invocation structurally can't do this: if the
+session hangs on a frozen tool call, it never reaches its next checkpoint,
+so the checkpoint mechanism that's supposed to catch this never fires.
+This is also the exact failure `BASE-AGENT.md`'s own "Avoiding
+Unrecoverable Hangs" section calls "the main failure condition to actually
+worry about... worse than any error you could hit and correctly handle."
+`execute_command`'s own backstop timeout bounds one specific version of
+this (a hung foreground command) to minutes instead of forever, but that's
+a tool-level safety net, not stuck detection, and doesn't cover every way
+a session could wedge.
+
+**Not fixed, deliberately** — same cost-vs-coverage tradeoff that led to
+reverting to this branch in the first place (the dual-pipeline/subagent-
+dispatch cost comparison: multi-process dispatch turned out too costly for
+what it bought). Two ways to close this gap without reintroducing
+per-poll LLM cost, neither built:
+- Accept it as a known limitation of the cheaper architecture.
+- A watchdog with zero LLM turns — a plain shell script (e.g. inside
+  `run-full-workflow.sh`) checking `.session-log.jsonl`'s mtime and the
+  container's own process liveness, restoring "is this actually still
+  alive" detection without a second Claude process polling for it.
+
+Genuinely open which (if either) is worth building — revisit if a real
+run actually hangs and this gap turns out to be what let it go unnoticed,
+rather than designing preemptively against a failure that hasn't happened
+on this branch yet.

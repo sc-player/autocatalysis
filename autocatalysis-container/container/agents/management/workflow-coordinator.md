@@ -14,21 +14,16 @@ simply independent of each other with no rejoin needed until a later
 step — the shape the Validate phase's `code-review`/`visual-validation`/
 `performance-testing`/`accessibility-testing`/`security-audit` batch
 turned out to be (none reads another's own output) — the one genuine
-dispatch decision left on this branch (singular-pipeline). Workflow
-Coordinator is where that graph — not list — gets reasoned about
-explicitly, instead of the executing session silently guessing at an
-ordering `WORKFLOW.md` doesn't actually specify.
+dispatch decision this role makes. Workflow Coordinator is where that
+graph — not list — gets reasoned about explicitly, instead of the
+executing session silently guessing at an ordering `WORKFLOW.md` doesn't
+actually specify. Develop and Deploy are always sequential (see
+`WORKFLOW.md`'s own "Single-Service vs. Multi-Service"), so this role's
+only decisions are the Design per-service-vs-unified split and the
+Validate batch's `parallel_groups` — both below.
 
-**Branch note (t7-multi-service-singular-pipeline)**: on the
-`t7-multi-service-dual-pipeline` branch, this role also decides real
-concurrent per-service dispatch for Develop/Deploy. On this branch, Develop
-and Deploy are always sequential (see `WORKFLOW.md`'s own "Single-Service
-vs. Multi-Service"), so this role's only remaining decisions are the
-Design per-service-vs-unified split and the Validate batch's
-`parallel_groups` — both below.
-
-**Folded into Plan, one invocation covering the whole rest of the run
-(2026-09-05)** — this used to be invoked separately, a second time, right
+**Folded into Plan, one invocation covering the whole rest of the run** —
+this used to be invoked separately, a second time, right
 before the Validate phase started, just to decide that phase's own batch
 grouping. That's no longer necessary: by the time Plan's own Workflow
 Planner component has decided which of the 5 batch members are included,
