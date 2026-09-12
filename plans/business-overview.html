@@ -243,8 +243,9 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1;
+    flex: 0 0 auto;
   }
-  .margin-note span { max-width: 44ch; }
+  .margin-note span { flex: 1 1 260px; max-width: none; }
 
   /* roadmap: real phases, real sequence */
   .roadmap { border-left: 2px solid var(--line); padding-left: 1.3rem; margin: 1.6rem 0 0; }
@@ -340,6 +341,33 @@
   }
 
   ::selection { background: var(--copper-soft); color: var(--ink); }
+
+  /* Print/PDF: keep each section's own content together, never split a
+     card, table, or box across a page boundary, and never strand a
+     heading at the bottom of a page separated from what follows it. */
+  @media print {
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    section,
+    .thesis-pair,
+    .steps li,
+    .stats,
+    .stat,
+    .callout,
+    .compare-wrap,
+    .margin-note,
+    .roadmap,
+    .phase {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    h1, h2, .section-eyebrow, .masthead {
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+  }
 </style>
 
 <div class="page">
@@ -359,52 +387,53 @@
   </p>
 
   <section>
-    <p class="section-eyebrow">The gap</p>
     <div class="thesis-pair">
       <div class="problem">
-        <span class="tag">Today</span>
+        <span class="tag">Business as Usual</span>
         <p>A small business that wants a booking site, a support desk, or an
-        internal tool either learns to code, hires a developer at
-        $75–150/hr, or gives up. Existing AI coding tools help developers
+        internal tool either hires a consulting firm, or gives up. Existing AI coding tools help developers
         move faster — they don't help someone who isn't one.</p>
       </div>
       <div class="solution">
-        <span class="tag">Autocatalysis</span>
+        <span class="tag">Autocatalysis - A New Approach</span>
         <p>Describe what you need in plain language. A crew of specialized
-        AI agents plans, builds, tests, and deploys it — no developer
-        hired, no code reviewed, no project managed. You pay for the
+        AI agents plans, builds, tests, and deploys it — no consultant
+        necessary, no code reviewed, no project managed. You pay for the
         finished result, not the hours it took.</p>
       </div>
     </div>
   </section>
 
   <section>
-    <h2>How it gets built</h2>
-    <p>Not one AI doing everything — a coordinator plus specialists, the
-    same way a small studio splits design from engineering from testing.</p>
+    <h2>How Autocatalysis Builds Software</h2>
+    <p>
+        This approach is not one AI doing everything. Autocatalysis uses specialized agents for each role in a software development team. 
+        The categories of agents include designers, developers, testers and managers. 
+    </p>
     <ul class="steps">
-      <li><span class="num">01</span><span class="t">You talk, it listens</span><span class="d">A short conversation with an AI interviewer — what it should do, who uses it</span></li>
-      <li><span class="num">02</span><span class="t">Agents build it</span><span class="d">Design, code, and test it in an isolated environment, fully autonomously</span></li>
-      <li><span class="num">03</span><span class="t">You get it, live</span><span class="d">Deployed and working, with a plain-language report of what was built</span></li>
+      <li><span class="num">Step 1</span><span class="t">You talk, it listens</span><span class="d">A short conversation with an AI interviewer — what software should do, who uses it</span></li>
+      <li><span class="num">Step 2</span><span class="t">Agents build it</span><span class="d">Design, code, and test it in an isolated environment, fully autonomously</span></li>
+      <li><span class="num">Step 3</span><span class="t">You get it, live</span><span class="d">Deployed and working, with a plain-language report of what was built</span></li>
     </ul>
   </section>
 
   <section>
-    <p class="section-eyebrow">Proof, not projection</p>
-    <h2>This already works</h2>
-    <p>Phase 1 — proving autonomous builds work at all, before spending
-    anything on customer-facing infrastructure — is complete.</p>
+    <h2>What we've built so far</h2>
+    <p>
+        Phase 1 is complete — proving autonomous builds work at all, before spending
+        anything on customer-facing infrastructure.
+    </p>
     <div class="stats">
-      <div class="stat"><span class="n">44</span><span class="l">specialized AI agents built and working together</span></div>
-      <div class="stat"><span class="n">7</span><span class="l">project types proven, landing page through multi-part systems</span></div>
-      <div class="stat"><span class="n">15+</span><span class="l">real projects built and deployed autonomously</span></div>
+      <div class="stat"><span class="n">44+</span><span class="l">Specialized AI agents built and working together</span></div>
+      <div class="stat"><span class="n">7+</span><span class="l">Project types proven, landing page through multi-part systems</span></div>
+      <div class="stat"><span class="n">15+</span><span class="l">Real projects built and deployed autonomously</span></div>
     </div>
     <div class="callout">
       <p>
-        <strong>Real example:</strong> a support-ticket system — a public
+        <strong>Real example:</strong> a support-ticket system comprising three separate parts: a public
         site, a staff dashboard, and a backend with its own database and
         logins — three separate, real services, built and deployed
-        end to end without a person writing a line of it.
+        end to end without a person writing a line of it. View this example using the following links.
       </p>
       <ul class="live-links">
         <li><a href="https://test-multi-service-quickdesk-custom.vercel.app" target="_blank" rel="noopener">Public site ↗</a></li>
@@ -423,21 +452,20 @@
   </section>
 
   <section>
-    <p class="section-eyebrow">Where it fits</p>
-    <h2>Built like a truck, not a race car</h2>
+    <h2>Built like a truck, not a sports car</h2>
     <p>Most of the industry runs AI like a sports car — fast, flashy,
     built to show off. Nobody runs a business on a sports car.
-    Autocatalysis is built for the load: not the quickest way to do one
-    thing, but reliable enough to haul a full, real project every time.</p>
+    Autocatalysis is built for the load: reliable enough to haul a full, 
+    real project every time.</p>
     <div class="compare-wrap">
       <table class="compare">
         <thead>
-          <tr><th></th><th>Devin, Cursor, and similar</th><th>Autocatalysis</th></tr>
+          <tr><th></th><th>Existing AI Tools</th><th>Autocatalysis</th></tr>
         </thead>
         <tbody>
           <tr><td>Built for</td><td>Developers and dev teams</td><td class="us">Non-technical customers</td></tr>
           <tr><td>You pay for</td><td>A monthly seat</td><td class="us">A finished project</td></tr>
-          <tr><td>Your role</td><td>Review and steer the code</td><td class="us">Nothing, until it's done</td></tr>
+          <tr><td>Your role</td><td>Review and steer the code</td><td class="us">Provide the vision</td></tr>
           <tr><td>What it does</td><td>Makes developers faster</td><td class="us">Replaces needing one</td></tr>
         </tbody>
       </table>
@@ -445,28 +473,26 @@
   </section>
 
   <section>
-    <p class="section-eyebrow">Economics</p>
-    <h2>The cost side is already measured</h2>
+    <h2>The cost of AI</h2>
     <p>Pricing isn't set yet — but what it actually costs to build each
     project isn't a projection, it's measured, run over run.</p>
     <div class="margin-note">
-      <strong>$10–60</strong>
-      <span>in real compute cost to build and deploy a complete project,
-      measured across 15+ real runs — from a single landing page up through
-      a 3-service system with its own database and logins.</span>
+      <strong>$30–60</strong>
+      <span>in AI development costs to build and deploy the QuickDesk example system,
+      corroborated by building 15+ real projects — from a single landing page up through QuickDesk,
+      the 3-service system with its own database and logins.</span>
     </div>
   </section>
 
   <section>
-    <p class="section-eyebrow">Roadmap</p>
-    <h2>Where we are</h2>
+    <h2>Roadmap</h2>
     <div class="roadmap">
       <div class="phase done">
         <span class="ptag">Phase 1 — Prove it works · complete</span>
         <span class="pname">Local validation</span>
-        <span class="pdesc">Build the agent system, prove it builds real software autonomously.
-        44 agents, 7 project types, 15+ real builds — done. Now refining the
-        build architecture itself while waiting on the infrastructure Phase 2 needs.</span>
+        <span class="pdesc">Build the agent system and prove it builds real software autonomously.
+        44+ agents, 7+ project types, 15+ real builds are done. We are now refining the
+        build architecture itself while starting on the infrastructure Phase 2 needs.</span>
       </div>
       <div class="phase">
         <span class="ptag">Phase 2 — Next, pending cloud infrastructure</span>
@@ -476,12 +502,12 @@
       <div class="phase">
         <span class="ptag">Phase 3</span>
         <span class="pname">Customer experience</span>
-        <span class="pdesc">A real intake-to-delivery flow: an AI interviewer turns a conversation into a build spec, then pay, track progress, receive the result.</span>
+        <span class="pdesc">A real intake-to-delivery flow: an AI interviewer turns a conversation into a build spec, then pay, track progress and receive the result.</span>
       </div>
       <div class="phase">
         <span class="ptag">Phase 4</span>
         <span class="pname">Public launch</span>
-        <span class="pdesc">Open it up, with the reliability to run many projects at once.</span>
+        <span class="pdesc">Begin accepting customers, with the reliability to run many projects at once.</span>
       </div>
     </div>
   </section>
