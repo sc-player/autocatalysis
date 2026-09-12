@@ -424,10 +424,14 @@ not so the mistake is fine to make.
 Before running any command, ask: **could this fail to return on its own?**
 
 - **A long-running/foreground process** (a dev server, a watcher, anything
-  without a natural exit) must never be run as a plain blocking call —
-  background it explicitly and track its PID in a file so a later call can
-  actually stop it. See `skills/pid-file-backgrounding.md` for the full
-  procedure and the real gotchas it exists to avoid.
+  without a natural exit) must never be run as a plain blocking call. Use
+  `start_server`/`stop_server`/`check_server` (2026-09-07) instead of
+  `execute_command` for this — it structurally can't repeat this incident,
+  since it always spawns detached and any readiness check it does is itself
+  bounded. `skills/pid-file-backgrounding.md`'s hand-rolled `execute_command`
+  procedure is still there for a genuinely bespoke backgrounding need those
+  three tools don't cover, but it's no longer the default path for "start a
+  server and wait for it to be ready."
 - **A command that's usually fast but could occasionally hang** (a network
   call, a query against something that might be slow or unreachable) should
   get its own explicit timeout (`curl --max-time 10`, `timeout 30 <cmd>`)

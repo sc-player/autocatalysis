@@ -1,15 +1,22 @@
 # Skill: Parallel Agent Dispatch
 
-**Branch note (t7-multi-service-singular-pipeline, 2026-09-07)**: this
-branch's own `WORKFLOW.md` only ever produces the agent-role-member shape
-below (the Validate phase's 5-agent batch) — Develop, Deploy, and
-per-service Design are sequential on this branch, not dispatched, so the
-per-service-sequence member shape described throughout this file is never
-actually invoked here. Left fully documented anyway (not stripped down)
-so this file stays identical to the `t7-multi-service-dual-pipeline`
-branch's own copy wherever the underlying mechanism doesn't differ, and so
-a future run on this branch that *does* need real per-service concurrency
-for some other reason has a proven mechanism already written down.
+**Branch note (t7-multi-service-singular-pipeline, 2026-09-07; updated
+2026-09-12 to use `dispatch_group`)**: this branch's own `WORKFLOW.md` only
+ever produces the agent-role-member shape below (the Validate phase's
+5-agent batch) — Develop, Deploy, and per-service Design are sequential on
+this branch, not dispatched, so the per-service-sequence member shape
+described throughout this file is never actually invoked here. As of
+2026-09-12, that one shape dispatches via the `dispatch_group` MCP tool
+(ported from `t7-multi-service-subagent-dispatch`, where it replaced this
+same hand-rolled dispatch+poll pattern to fix a measured cost bug — one
+LLM turn per poll interval, not a bounded internal wait) instead of the
+manual Procedure below — see "Procedure (current — `dispatch_group`)"
+further down. The manual procedure stays fully documented anyway (not
+stripped down), same reasoning as before: this file stays close to the
+dual-pipeline branch's own copy wherever the underlying mechanism doesn't
+differ, and a future run on this branch that *does* need real per-service
+concurrency for some other reason has a proven mechanism already written
+down.
 
 ## Purpose
 Run a genuinely independent group of work as real concurrent sibling
@@ -77,9 +84,41 @@ no need to check whether the *caller* is service-scoped before choosing an
 mcp-config — only each dispatched *member* is, and only when it's a
 per-service-sequence member.
 
-## Procedure
+## Procedure (current — `dispatch_group`)
 
-### 1. Launch each instance
+Call `dispatch_group(caller_agent_slug, members, max_wait_seconds,
+poll_interval_seconds)`, where `members` is this skill's own `group`
+parameter above — on this branch, always the agent-role shape
+(`{slug, path}` entries; the per-service-sequence shape is never invoked
+here, per the branch note above). The tool constructs each member's
+isolated prompt and per-member mcp-config itself (the same "Act as the
+`{slug}` agent ONLY..." shape Step 1 below describes by hand), spawns each
+one detached, and waits — internally, in the tool call, not as repeated
+LLM turns — for up to `max_wait_seconds` before returning.
+
+It returns `{ complete: boolean, members: [{ id, status, result_or_error }] }`.
+If `complete` is `false`, some members are still `"pending"` — call
+`dispatch_group` again with the **exact same `members` array** to keep
+waiting; already-running members are just polled again, already-resolved
+ones are read back from `.project-state.json` directly, and nothing gets
+re-dispatched except a member that was never resolved and no longer has a
+live process (this also covers resuming after a container restart, since a
+fresh container has no PID files left in `/tmp` for anything that didn't
+finish — see the tool's own header comment in `project-state-server.js` for
+why this needed no new state file to get right).
+
+`eventLogged`-equivalent narration happens automatically
+(`parallel_dispatch_started` / `parallel_dispatch_resolved`) — no separate
+call needed for that.
+
+### Historical manual procedure (superseded, kept for the reasoning)
+
+The steps below describe what `dispatch_group` now does internally. Left
+here because the *why* behind each one is still worth knowing — this is the
+same set of hard-won constraints the tool was built to satisfy, not
+independent guidance to follow instead of it.
+
+#### 1. Launch each instance
 **Agent-role member**: construct that agent's isolated prompt — reuse
 `run-single-agent.sh`'s own `AGENT_PROMPT` construction exactly: "Act as
 the `{slug}` agent ONLY. Read `/agents/BASE-AGENT.md` and `/agents/{path}.md`
@@ -173,7 +212,7 @@ immediately-returning calls don't.
 `eventLogged(caller_agent_slug, event_type: "parallel_dispatch_started",
 message: "Dispatched N parallel instances: <slugs or service_ids>")`.
 
-### 2. Confirm each actually started
+#### 2. Confirm each actually started
 Same discipline `project-manager.md`'s own Step 3 already uses for its one
 sibling: after a short grace period, confirm each tracked PID is alive and
 its `agent_start` has landed in `.session-log.jsonl` (per-service-sequence
@@ -181,7 +220,7 @@ member: the *first* step's own `agent_start`, tagged with that service's
 `service_id`) — don't assume backgrounding worked from the command's exit
 code alone.
 
-### 3. Poll until every instance resolves — in this same turn, not "later"
+#### 3. Poll until every instance resolves — in this same turn, not "later"
 **This is not a real background task from your own perspective, and this
 is the single most important thing in this skill (confirmed live,
 2026-09-03, by this exact mistake stranding a real, genuine finding — see
@@ -250,7 +289,7 @@ same as it always has, without needing to duplicate stuck-condition
 judgment for the (potentially much longer-running) per-service-sequence
 case.
 
-### 4. Aggregate — don't stop at the first failure
+#### 4. Aggregate — don't stop at the first failure
 Wait for *every* instance to resolve before acting on any single one's
 result, even if an early instance fails while others are still running —
 each one already did real, independent work worth collecting, and a

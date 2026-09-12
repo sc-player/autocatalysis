@@ -2,7 +2,11 @@
 # Shared setup for container-tests/run-*.sh launcher scripts. Source this,
 # don't execute it directly: `source "$(dirname "$0")/lib/common.sh"`.
 
-export ALLOWED_TOOLS="mcp__project-state__agentStarted,mcp__project-state__getProjectSpec,mcp__project-state__getProjectState,mcp__project-state__getPreviousAgentOutput,mcp__project-state__execute_command,mcp__project-state__set_env_var,mcp__project-state__read_file,mcp__project-state__write_file,mcp__project-state__git_commit,mcp__project-state__list_files,mcp__project-state__eventLogged,mcp__project-state__agentCompleted,mcp__project-state__agentFailed,mcp__project-state__requestEscalation"
+# dispatch_group/start_server/stop_server/check_server/run_tests/run_build
+# (subagent-dispatch branch, 2026-09-07) added alongside execute_command, not
+# instead of it -- see project-state-server.js's own "Process orchestration
+# tools" section header for why these exist and what stays on execute_command.
+export ALLOWED_TOOLS="mcp__project-state__agentStarted,mcp__project-state__getProjectSpec,mcp__project-state__getProjectState,mcp__project-state__getPreviousAgentOutput,mcp__project-state__execute_command,mcp__project-state__set_env_var,mcp__project-state__read_file,mcp__project-state__write_file,mcp__project-state__git_commit,mcp__project-state__list_files,mcp__project-state__eventLogged,mcp__project-state__agentCompleted,mcp__project-state__agentFailed,mcp__project-state__requestEscalation,mcp__project-state__dispatch_group,mcp__project-state__start_server,mcp__project-state__stop_server,mcp__project-state__check_server,mcp__project-state__run_tests,mcp__project-state__run_build"
 
 # container/mcp/ is bind-mounted from the host (docker-compose.yml), not baked
 # into the image, so its node_modules must exist on the host filesystem. It's

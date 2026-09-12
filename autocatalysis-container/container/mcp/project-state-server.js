@@ -2,12 +2,26 @@
 /**
  * Autocatalysis — local MCP server (stdio transport, local-file state).
  *
- * Implements a 14-tool event-driven surface (4 event tools, 3 context tools,
- * 6 file/process-op tools, plus `requestEscalation`) against local JSON
- * files. A
- * future cloud deployment can keep the same tool contract and swap only what
- * each event-tool handler does internally (e.g. also call a remote API),
- * without agents needing to change. See ../README.md ("Design notes").
+ * Implements a 20-tool event-driven surface (4 event tools, 3 context tools,
+ * 6 file/process-op tools, 6 process-orchestration tools, plus
+ * `requestEscalation`) against local JSON files. A future cloud deployment
+ * can keep the same tool contract and swap only what each event-tool handler
+ * does internally (e.g. also call a remote API), without agents needing to
+ * change. See ../README.md ("Design notes").
+ *
+ * Process-orchestration tools (dispatch_group, start_server/stop_server/
+ * check_server, run_tests, run_build -- added on the subagent-dispatch
+ * branch, 2026-09-07) exist because `execute_command` alone made every one
+ * of these operations semantically opaque: a bash string gives no tool the
+ * calling agent used any structure to log automatically, no operation-
+ * specific timeout, and no shared safety property across every call site
+ * that does the same kind of thing (every dispatch site had to
+ * hand-construct its own polling loop; every server-start site had to
+ * remember to background correctly by hand). Each new tool below owns one
+ * recurring operation's safety property once, in code, instead of relying on
+ * every agent file's own prose getting it right independently. See each
+ * tool's own docstring for the specific incident or measured cost that
+ * motivated it.
  *
  * `progressUpdated` (a "customer-visible progress" snapshot tool) was
  * removed 2026-09-02 -- it wrote to a `state.progress` field nothing in
@@ -41,7 +55,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { exec } from "node:child_process";
+import os from "node:os";
+import { exec, spawn } from "node:child_process";
 import { promisify } from "node:util";
 
 const execAsync = promisify(exec);
@@ -803,6 +818,609 @@ server.tool(
     } catch (err) {
       return errorResult(`Failed to list ${directory ?? "."}: ${err.message}`);
     }
+  }
+);
+
+// --- Process orchestration tools (subagent-dispatch branch, 2026-09-07) ------
+//
+// PID/tracking files for everything below go under /tmp, never under
+// WORKSPACE_DIR -- same reasoning skills/parallel-agent-dispatch.md already
+// documents for the pre-existing hand-rolled version of this pattern: /tmp
+// isn't part of any --add-dir grant a dispatched sibling receives, so it's
+// structurally outside what any of them could ever legitimately stumble on
+// while exploring its own workspace. Confirmed live 2026-09-03 that this
+// exact mistake (a PID file placed under /workspace) made a dispatched
+// sibling find another instance's tracking file, conclude a sibling must
+// already be running its own work, and exit having done nothing.
+
+// os.tmpdir() rather than a literal "/tmp" -- resolves to the real /tmp on
+// the actual Linux container (its own TMPDIR is unset there, same result
+// either way), but also resolves correctly on a non-Linux dev host running
+// this server directly for local testing (Node's own path resolution
+// otherwise treats a literal "/tmp" as drive-relative on Windows, not the
+// same directory a container path expects). Same directory in production,
+// portable everywhere else.
+const TMP_DIR = os.tmpdir();
+const USAGE_LOG_DIR = path.join(WORKSPACE_DIR, ".usage-logs");
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readPidFile(pidPath) {
+  try {
+    const raw = await fs.readFile(pidPath, "utf8");
+    const pid = parseInt(raw.trim(), 10);
+    return Number.isFinite(pid) ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readLogTail(filePath, maxChars = MAX_COMMAND_OUTPUT_CHARS) {
+  try {
+    const content = await fs.readFile(filePath, "utf8");
+    return content.length > maxChars ? content.slice(-maxChars) : content;
+  } catch {
+    return "";
+  }
+}
+
+// --- dispatch_group ----------------------------------------------------------
+//
+// Replaces skills/parallel-agent-dispatch.md's manual pattern: an agent
+// hand-constructing prompts/mcp-configs via write_file, backgrounding via a
+// raw execute_command, then polling with a NEW execute_command call (a full
+// LLM turn, resending this session's whole accumulated context) every
+// interval until every member resolves. Measured live, 2026-09-07 (T7
+// dual-pipeline run): dispatch+poll calls alone were ~20% of all
+// execute_command volume during a Develop-phase dispatch, and the
+// coordinator session's own polling overhead across a full run cost more
+// than every actual unit of dispatched work combined ($23.53 of $44.96
+// total). The wait below still happens -- there is still no way for a
+// headless `claude -p` process to be notified later, see that skill file's
+// own extensive reasoning on why a fire-and-forget monitor tool doesn't
+// work here -- it just happens inside this one tool call, in plain Node
+// `setTimeout`, instead of as N separate billed LLM turns.
+//
+// No new durable state file: idempotency comes entirely from the existing
+// per-member /tmp PID file (dispatched-and-still-running) plus
+// .project-state.json (already resolved) -- both already had to exist for
+// other reasons, so this needed no new "what belongs to this group" file
+// that a sibling could misread the same way a PID file already can. A
+// side effect of this: after a container restart wipes /tmp and kills every
+// sibling process, calling this again with the same `members` re-dispatches
+// whatever never reached a resolved state -- an improvement on the
+// documented gap where a killed main-pipeline sibling had no resume
+// mechanism of its own (implementation-status/BACKLOG.md, "Management
+// pipeline / main pipeline split") and just died. This does not resume that
+// sibling's own mid-work state -- it starts that member over -- but starting
+// over beats never finishing at all, and any work it already committed to
+// git stays committed regardless.
+
+function memberId(member) {
+  if (member.workflow_path) return "pipeline";
+  return member.service_id ?? member.slug;
+}
+
+function pidFilePath(member) {
+  if (member.workflow_path) return path.join(TMP_DIR, ".parallel-pipeline.pid");
+  return member.service_id
+    ? path.join(TMP_DIR, `.parallel-service-${member.service_id}.pid`)
+    : path.join(TMP_DIR, `.parallel-${member.slug}.pid`);
+}
+
+function buildMemberPrompt(member) {
+  // Whole-pipeline member (2026-09-08): the same top-level dispatch
+  // MANAGE-PIPELINE.md's Project Manager used to hand-roll as its own
+  // Step 2/3 -- one sibling running an entire workflow file end to end, not
+  // one agent or one service's step sequence. Prompt mirrors
+  // run-full-workflow.sh's own AGENT_PROMPT construction exactly.
+  if (member.workflow_path) {
+    return (
+      `Read ${member.workflow_path} and execute it end to end for the ` +
+      `project at /workspace/.spec.json. Follow BASE-AGENT.md's shared ` +
+      `framework and that file's own Prerequisites and Error Handling. ` +
+      `Proceed autonomously without stopping for confirmation, until the ` +
+      `project is complete or requestEscalation is genuinely needed.`
+    );
+  }
+  if (member.steps) {
+    const stepList = member.steps
+      .map((s, i) => `${i + 1}. ${s.slug} (/agents/${s.path}.md)`)
+      .join("; ");
+    return (
+      `You are building the \`${member.service_id}\` service (depends_on: ` +
+      `${JSON.stringify(member.depends_on ?? [])}). Read /agents/BASE-AGENT.md, ` +
+      `then execute the following agents in order, for this service only, ` +
+      `adopting each one the way WORKFLOW.md's own executing session would: ` +
+      `${stepList}. Confirm each step's own prerequisites before starting it, ` +
+      `track progress via eventLogged, and stop once the last step in this ` +
+      `list resolves -- or call requestEscalation if a genuine problem needs ` +
+      `one before that.`
+    );
+  }
+  return (
+    `Act as the \`${member.slug}\` agent ONLY. Read /agents/BASE-AGENT.md and ` +
+    `/agents/${member.path}.md and follow their instructions exactly, ` +
+    `including calling the MCP tools they specify. Do not proceed to any ` +
+    `other agent, and do not read the workflow file. Stop after this agent's ` +
+    `final report step and summarize what you found.`
+  );
+}
+
+async function writeMemberMcpConfig(member, usageLogFile) {
+  const env = { WORKSPACE_DIR, USAGE_LOG_PATH: usageLogFile };
+  if (member.service_id) env.SERVICE_ID = member.service_id;
+  let configPath;
+  if (member.workflow_path) configPath = path.join(TMP_DIR, ".mcp-config-pipeline.json");
+  else if (member.service_id) configPath = path.join(TMP_DIR, `.mcp-config-${member.service_id}.json`);
+  else configPath = path.join(TMP_DIR, `.mcp-config-agent-${member.slug}.json`);
+  await writeJson(configPath, {
+    mcpServers: { "project-state": { command: "node", args: ["/mcp/project-state-server.js"], env } },
+  });
+  return configPath;
+}
+
+function memberUsageLogPath(member) {
+  const ts = new Date().toISOString().replace(/[:.]/g, "-");
+  if (member.workflow_path) return path.join(USAGE_LOG_DIR, `main-pipeline-${ts}.json`);
+  return member.service_id
+    ? path.join(USAGE_LOG_DIR, `service-${member.service_id}-${ts}.json`)
+    : path.join(USAGE_LOG_DIR, `agent-${member.slug}-${ts}.json`);
+}
+
+// Same "check the LAST step's own resolution" rule as
+// skills/parallel-agent-dispatch.md's Step 3 for a per-service-sequence
+// member -- that agent's own file is the one that actually cross-checks
+// prior steps within its own run, so only the tail resolution needs
+// checking from out here. A whole-pipeline member resolves differently --
+// there's no single execution to point at, only the run's own overall
+// `status` (set by WORKFLOW.md's `reporting` step on success, or
+// `requestEscalation` on failure) -- same signal Project Manager's own
+// Step 4 already reads to judge the dispatched pipeline's outcome.
+function resolveMember(member, state) {
+  if (member.workflow_path) {
+    if (state.status === "completed") return { status: "complete", result_or_error: null };
+    if (state.status === "escalated") {
+      return { status: "failed", result_or_error: "pipeline escalated -- see .session-log.jsonl for the reason" };
+    }
+    return null;
+  }
+  const wantSlug = member.steps ? member.steps[member.steps.length - 1].slug : member.slug;
+  const wantServiceId = member.service_id ?? null;
+  const matches = state.executions
+    .filter(
+      (e) =>
+        e.agent_slug === wantSlug &&
+        e.service_id === wantServiceId &&
+        (e.status === "complete" || e.status === "failed")
+    )
+    .sort((a, b) => (a.completed_at < b.completed_at ? 1 : -1));
+  if (matches.length === 0) return null;
+  const e = matches[0];
+  return { status: e.status, result_or_error: e.status === "complete" ? e.result : e.error_message };
+}
+
+const memberShape = z.union([
+  z.object({ workflow_path: z.string() }),
+  z.object({ slug: z.string(), path: z.string() }),
+  z.object({
+    service_id: z.string(),
+    depends_on: z.array(z.string()).optional(),
+    steps: z.array(z.object({ slug: z.string(), path: z.string() })).min(1),
+  }),
+]);
+
+server.tool(
+  "dispatch_group",
+  "Spawn a group of genuinely independent sibling `claude` processes and wait for them to resolve -- replaces skills/parallel-agent-dispatch.md's manual dispatch+poll pattern built from execute_command/write_file calls, AND MANAGE-PIPELINE.md's own hand-rolled single-sibling dispatch of the whole build pipeline. A group is always one shape (see parallel-agent-dispatch.md for the agent-role/per-service-sequence reasoning): whole-pipeline ({workflow_path}, unscoped -- Project Manager dispatching WORKFLOW.md itself; resolves via the run's own overall status, not a single execution), agent-role ({slug, path}, unscoped -- the Validate batch), or per-service-sequence ({service_id, depends_on, steps: [{slug,path},...]}, SERVICE_ID-scoped -- Design/Develop/Deploy). Blocks internally in this tool call (plain Node timers, not LLM turns) for up to max_wait_seconds, then returns whatever has resolved so far. Safe to call again with the SAME `members` array to keep waiting on anything still pending -- already-running members are just polled again, already-resolved ones are read straight from project state, nothing gets re-dispatched except a member that never reached a resolved state and no longer has a live process (including after a container restart).",
+  {
+    caller_agent_slug: z.string(),
+    members: z.array(memberShape).min(1),
+    max_wait_seconds: z
+      .number()
+      .int()
+      .positive()
+      .max(1800)
+      .default(240)
+      .describe("Bounded at 30 minutes per call so one call can't itself hang indefinitely -- call again to keep waiting on a longer-running group (e.g. a whole per-service Develop phase) instead of raising this without limit."),
+    poll_interval_seconds: z.number().int().positive().max(60).default(5),
+  },
+  async ({ caller_agent_slug, members, max_wait_seconds, poll_interval_seconds }) => {
+    await fs.mkdir(USAGE_LOG_DIR, { recursive: true });
+
+    // Pass 1: dispatch exactly the members that are neither resolved nor
+    // already running -- see this section's own header for why this needs
+    // no separate "have I started this group before" state.
+    const justStarted = [];
+    for (const member of members) {
+      const state = await loadState();
+      if (resolveMember(member, state)) continue;
+      const pidPath = pidFilePath(member);
+      const existingPid = await readPidFile(pidPath);
+      if (existingPid && isAlive(existingPid)) continue;
+
+      const usageLog = memberUsageLogPath(member);
+      const mcpConfigPath = await writeMemberMcpConfig(member, usageLog);
+      const prompt = buildMemberPrompt(member);
+      const addDirArgs = ["--add-dir", "/workspace", "--add-dir", "/agents", "--add-dir", "/skills"];
+      if (member.steps || member.workflow_path) addDirArgs.push("--add-dir", "/workflows");
+
+      // Args passed as an array, not a shell string -- avoids the quoting
+      // fragility of building one giant bash command line to hold an
+      // arbitrary agent prompt (which can itself contain quotes/newlines).
+      const logHandle = await fs.open(usageLog, "a");
+      const child = spawn(
+        "claude-run",
+        [
+          "-p",
+          prompt,
+          "--mcp-config",
+          mcpConfigPath,
+          ...addDirArgs,
+          "--allowedTools",
+          process.env.ALLOWED_TOOLS ?? "",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+        ],
+        // windowsHide: true -- a no-op on the real Linux container, but on a
+        // Windows dev host a detached spawn otherwise pops a real, visible
+        // console window for the child (cmd.exe's own default), stealing
+        // focus from whatever the user is doing every time this fires.
+        { cwd: WORKSPACE_DIR, detached: true, windowsHide: true, stdio: ["ignore", logHandle.fd, logHandle.fd] }
+      );
+      child.unref();
+      await logHandle.close();
+      await fs.writeFile(pidPath, String(child.pid), "utf8");
+      justStarted.push(memberId(member));
+    }
+    if (justStarted.length > 0) {
+      await appendLog({
+        agent_slug: caller_agent_slug,
+        event_type: "parallel_dispatch_started",
+        message: `Dispatched ${justStarted.length} instance(s): ${justStarted.join(", ")}`,
+      });
+    }
+
+    // Pass 2: wait, bounded, for everything to resolve.
+    const deadline = Date.now() + max_wait_seconds * 1000;
+    let results;
+    for (;;) {
+      const state = await loadState();
+      results = members.map((member) => {
+        const resolved = resolveMember(member, state);
+        return resolved
+          ? { id: memberId(member), status: resolved.status, result_or_error: resolved.result_or_error }
+          : { id: memberId(member), status: "pending" };
+      });
+      for (const r of results) {
+        if (r.status !== "pending") continue;
+        const member = members.find((m) => memberId(m) === r.id);
+        const pid = await readPidFile(pidFilePath(member));
+        // Died without ever reaching a resolved state -- per that skill's own
+        // Error Handling, treat as died and stop; don't retry it silently
+        // within this same wait.
+        if (pid !== null && !isAlive(pid)) {
+          r.status = "died";
+          r.result_or_error = "process exited without reaching a resolved state";
+        }
+      }
+      const allDone = results.every((r) => r.status !== "pending");
+      if (allDone || Date.now() >= deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, poll_interval_seconds * 1000));
+    }
+
+    const allDone = results.every((r) => r.status !== "pending");
+    if (allDone) {
+      await appendLog({
+        agent_slug: caller_agent_slug,
+        event_type: "parallel_dispatch_resolved",
+        message: `Group resolved -- ${results.map((r) => `${r.id}: ${r.status}`).join(", ")}`,
+        metadata: { results },
+      });
+    }
+    return textResult({ complete: allDone, members: results });
+  }
+);
+
+// --- start_server / stop_server / check_server --------------------------------
+//
+// A manually-started `next start`, run in the foreground with no
+// backgrounding, froze an entire session for 20+ minutes with zero recovery
+// possible (2026-08-23 Backend Developer incident -- see
+// implementation-status/CHANGELOG.md). BASE-AGENT.md's "Avoiding
+// Unrecoverable Hangs" documents the correct hand-rolled pattern
+// (`cmd & echo $! > pid; sleep N && curl ...`), but that's still a
+// convention an agent has to get right every time, not something structural
+// preventing the mistake. start_server can't be called wrong this way: it
+// always spawns detached, and the optional readiness probe is itself bounded
+// by ready_timeout_seconds -- there is no code path here that blocks forever.
+
+function serverPidPath(name) {
+  return path.join(TMP_DIR, `.server-${name}.pid`);
+}
+function serverLogPath(name) {
+  return path.join(TMP_DIR, `.server-${name}.log`);
+}
+
+server.tool(
+  "start_server",
+  "Start a long-running process (a dev/prod server for a test or E2E check), always correctly backgrounded, with an optional readiness check -- see this section's own header for the hang incident this replaces. Track it by `name` for later stop_server/check_server calls; starting a name that's already running is an error, not a silent restart.",
+  {
+    agent_slug: z.string(),
+    name: z.string().describe("Short identifier, e.g. 'backend' or 'e2e-staff-frontend'."),
+    command: z.string().describe("The command to run, e.g. './node_modules/.bin/next start -p 3001'."),
+    cwd: z.string().optional().describe("Relative to this session's own BUILD_DIR. Defaults to BUILD_DIR."),
+    port: z.number().int().optional().describe("If given, wait (up to ready_timeout_seconds) for a real HTTP response at health_path on this port before returning, instead of returning the instant the process is spawned."),
+    health_path: z.string().optional().describe("Path to probe once `port` is given. Defaults to '/'."),
+    ready_timeout_seconds: z.number().int().positive().max(120).default(30),
+    execution_id: z.number().int().optional(),
+  },
+  async ({ agent_slug, name, command, cwd, port, health_path, ready_timeout_seconds, execution_id }) => {
+    const existingPid = await readPidFile(serverPidPath(name));
+    if (existingPid && isAlive(existingPid)) {
+      return errorResult(
+        `A server named '${name}' is already running (pid ${existingPid}) -- stop_server it first, or check_server to see its current status.`
+      );
+    }
+
+    const logPath = serverLogPath(name);
+    const logHandle = await fs.open(logPath, "w");
+    const child = spawn(command, {
+      shell: true,
+      cwd: resolveWorkspacePath(cwd),
+      detached: true,
+      windowsHide: true, // see dispatch_group's own spawn call for why
+      stdio: ["ignore", logHandle.fd, logHandle.fd],
+    });
+    child.unref();
+    await logHandle.close();
+    await fs.writeFile(serverPidPath(name), String(child.pid), "utf8");
+
+    let ready = null;
+    let httpStatus = null;
+    if (port) {
+      const url = `http://127.0.0.1:${port}${health_path ?? "/"}`;
+      const deadline = Date.now() + ready_timeout_seconds * 1000;
+      while (Date.now() < deadline) {
+        if (!isAlive(child.pid)) break; // died before ever becoming ready
+        try {
+          const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
+          httpStatus = res.status;
+          ready = true;
+          break;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+      }
+      if (ready === null) ready = false;
+    }
+
+    await appendLog({
+      execution_id: execution_id ?? null,
+      agent_slug,
+      event_type: "server_started",
+      message: `${name} started (pid ${child.pid})${port ? `, ready=${ready}${httpStatus ? ` (http ${httpStatus})` : ""}` : ""}`,
+    });
+
+    return textResult({ pid: child.pid, ready, http_status: httpStatus, log_tail: await readLogTail(logPath) });
+  }
+);
+
+server.tool(
+  "stop_server",
+  "Stop a server previously started with start_server. Kills the whole process group (a dev server often has its own child workers), not just the tracked pid, since start_server's detached spawn makes that pid a process group leader.",
+  { agent_slug: z.string(), name: z.string(), execution_id: z.number().int().optional() },
+  async ({ agent_slug, name, execution_id }) => {
+    const pid = await readPidFile(serverPidPath(name));
+    if (pid === null) return errorResult(`No tracked server named '${name}'.`);
+    let wasRunning = false;
+    if (isAlive(pid)) {
+      wasRunning = true;
+      try {
+        process.kill(-pid, "SIGTERM");
+      } catch {
+        try {
+          process.kill(pid, "SIGTERM");
+        } catch {
+          // already gone between the isAlive check and here -- fine.
+        }
+      }
+    }
+    await retryTransientFsOp(() => fs.unlink(serverPidPath(name))).catch(() => {});
+    await appendLog({
+      execution_id: execution_id ?? null,
+      agent_slug,
+      event_type: "server_stopped",
+      message: `${name} stopped${wasRunning ? "" : " (was already dead)"}`,
+    });
+    return textResult({ ok: true, was_running: wasRunning });
+  }
+);
+
+server.tool(
+  "check_server",
+  "Check a server previously started with start_server: is its process still alive, and (if port is given) does it currently respond. Does not log every call -- routine/frequent, same reasoning as execute_command (see this file's file-operation-tools note on which tools log by default).",
+  { name: z.string(), port: z.number().int().optional(), health_path: z.string().optional() },
+  async ({ name, port, health_path }) => {
+    const pid = await readPidFile(serverPidPath(name));
+    if (pid === null) return textResult({ tracked: false });
+    const alive = isAlive(pid);
+    let httpStatus = null;
+    if (alive && port) {
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}${health_path ?? "/"}`, {
+          signal: AbortSignal.timeout(2000),
+        });
+        httpStatus = res.status;
+      } catch {
+        httpStatus = null;
+      }
+    }
+    return textResult({ tracked: true, pid, alive, http_status: httpStatus, log_tail: await readLogTail(serverLogPath(name)) });
+  }
+);
+
+// --- run_tests / run_build -----------------------------------------------------
+//
+// The highest-volume execute_command categories after dev-server management
+// (measured across real runs, 2026-09-07: tests ~9-15%, build ~6-11% of all
+// execute_command calls) were also the ones returning raw stdout for the
+// calling agent to re-read and interpret every single time. Structured
+// output here means a caller can branch on `passed`/`failed`/`success`
+// directly, and `tests_run`/`build_run` log automatically -- unlike
+// execute_command, these are meaningful, non-noisy events by construction
+// (one per real test/build run, not one per arbitrary shell command).
+
+server.tool(
+  "run_tests",
+  "Run this service's test suite and return a structured pass/fail summary. Auto-detects Playwright (parsed via its own JSON reporter, not regex) vs falls back to running `command` (or `npm test`) with a best-effort text-based summary, clearly marked `parsed: false` when a confident count can't be extracted -- never fabricates a count it doesn't actually have. Always logs a `tests_run` event.",
+  {
+    agent_slug: z.string(),
+    cwd: z.string().optional().describe("Relative to BUILD_DIR. Defaults to BUILD_DIR."),
+    command: z.string().optional().describe("Override the auto-detected test command entirely."),
+    timeout_seconds: z.number().int().positive().max(1800).default(300),
+    execution_id: z.number().int().optional(),
+  },
+  async ({ agent_slug, cwd, command, timeout_seconds, execution_id }) => {
+    const dir = resolveWorkspacePath(cwd);
+    let usedPlaywright = false;
+    let runCommand = command;
+    if (!runCommand) {
+      const hasConfig = await fs
+        .access(path.join(dir, "playwright.config.ts"))
+        .then(() => true)
+        .catch(() =>
+          fs
+            .access(path.join(dir, "playwright.config.js"))
+            .then(() => true)
+            .catch(() => false)
+        );
+      usedPlaywright = hasConfig;
+      runCommand = hasConfig ? "npx playwright test --reporter=json" : "npm test";
+    }
+
+    let stdout = "";
+    let stderr = "";
+    let exitCode = 0;
+    try {
+      const res = await execAsync(runCommand, { cwd: dir, maxBuffer: 10 * 1024 * 1024, timeout: timeout_seconds * 1000 });
+      stdout = res.stdout;
+      stderr = res.stderr;
+    } catch (err) {
+      exitCode = err.code ?? 1;
+      stdout = err.stdout ?? "";
+      stderr = err.stderr ?? String(err.message ?? err);
+    }
+
+    let summary = { parsed: false, passed: null, failed: null, failures: [] };
+    if (usedPlaywright) {
+      try {
+        const report = JSON.parse(stdout);
+        const stats = report.stats ?? {};
+        const failures = [];
+        const walk = (suites) => {
+          for (const suite of suites ?? []) {
+            for (const spec of suite.specs ?? []) {
+              for (const test of spec.tests ?? []) {
+                for (const result of test.results ?? []) {
+                  if (result.status === "failed" || result.status === "timedOut") {
+                    failures.push({ title: spec.title, error: result.error?.message ?? result.status });
+                  }
+                }
+              }
+            }
+            walk(suite.suites);
+          }
+        };
+        walk(report.suites);
+        summary = {
+          parsed: true,
+          passed: stats.expected ?? null,
+          failed: (stats.unexpected ?? 0) + (stats.flaky ?? 0),
+          failures,
+        };
+      } catch {
+        // Malformed/unexpected reporter output -- fall through with
+        // parsed: false rather than guessing at a count.
+      }
+    } else {
+      const combined = `${stdout}\n${stderr}`;
+      const passedMatch = combined.match(/(\d+)\s+passed/i);
+      const failedMatch = combined.match(/(\d+)\s+failed/i);
+      if (passedMatch || failedMatch) {
+        summary = {
+          parsed: true,
+          passed: passedMatch ? Number(passedMatch[1]) : 0,
+          failed: failedMatch ? Number(failedMatch[1]) : 0,
+          failures: [],
+        };
+      }
+    }
+
+    await appendLog({
+      execution_id: execution_id ?? null,
+      agent_slug,
+      event_type: "tests_run",
+      message: summary.parsed
+        ? `${summary.passed} passed, ${summary.failed} failed`
+        : `tests ran (exit ${exitCode}) -- could not confidently parse a pass/fail count, see raw output`,
+      metadata: summary,
+    });
+
+    return textResult({ exitCode, ...summary, raw: capOutput(`${stdout}\n${stderr}`) });
+  }
+);
+
+server.tool(
+  "run_build",
+  "Run this service's build and return a structured result -- `{success, errors}` instead of raw stdout to re-scan by hand. Defaults to `npm run build`. Always logs a `build_run` event.",
+  {
+    agent_slug: z.string(),
+    cwd: z.string().optional(),
+    command: z.string().optional(),
+    timeout_seconds: z.number().int().positive().max(900).default(300),
+    execution_id: z.number().int().optional(),
+  },
+  async ({ agent_slug, cwd, command, timeout_seconds, execution_id }) => {
+    const dir = resolveWorkspacePath(cwd);
+    const runCommand = command ?? "npm run build";
+    let stdout = "";
+    let stderr = "";
+    let exitCode = 0;
+    try {
+      const res = await execAsync(runCommand, { cwd: dir, maxBuffer: 10 * 1024 * 1024, timeout: timeout_seconds * 1000 });
+      stdout = res.stdout;
+      stderr = res.stderr;
+    } catch (err) {
+      exitCode = err.code ?? 1;
+      stdout = err.stdout ?? "";
+      stderr = err.stderr ?? String(err.message ?? err);
+    }
+    const combined = `${stdout}\n${stderr}`;
+    // Best-effort, not a real compiler-error parser -- deliberately excludes
+    // a summary line like "0 errors" via the negative lookahead, so a
+    // successful build's own report of zero errors doesn't get flagged as
+    // an error line itself.
+    const errorLines = combined.split("\n").filter((l) => /error(?!s?:?\s*0\b)/i.test(l)).slice(0, 20);
+    const success = exitCode === 0;
+
+    await appendLog({
+      execution_id: execution_id ?? null,
+      agent_slug,
+      event_type: "build_run",
+      message: success ? "build succeeded" : `build failed (${errorLines.length} error line(s) detected)`,
+      metadata: { success, error_count: errorLines.length },
+    });
+
+    return textResult({ success, exitCode, errors: errorLines, raw: capOutput(combined) });
   }
 );
 
