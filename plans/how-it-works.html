@@ -1,0 +1,385 @@
+<title>How Autocatalysis Builds</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+  :root {
+    --paper: #eff1ec;
+    --paper-raised: #f8f9f6;
+    --ink: #1a2420;
+    --ink-soft: #4b544e;
+    --line: #c9ccc3;
+    --copper: #a94e1c;
+    --copper-soft: #f0ded2;
+    --teal: #2a6459;
+    --teal-soft: #dbe9e5;
+    --font-display: "Fraunces", Georgia, serif;
+    --font-body: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #14201c;
+      --paper-raised: #1b2a24;
+      --ink: #e8ece7;
+      --ink-soft: #a8b3ac;
+      --line: #37453e;
+      --copper: #e2895a;
+      --copper-soft: #3a2a20;
+      --teal: #7dbaab;
+      --teal-soft: #1f332e;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #14201c;
+    --paper-raised: #1b2a24;
+    --ink: #e8ece7;
+    --ink-soft: #a8b3ac;
+    --line: #37453e;
+    --copper: #e2895a;
+    --copper-soft: #3a2a20;
+    --teal: #7dbaab;
+    --teal-soft: #1f332e;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 4rem 1.5rem 6rem;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--teal);
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    margin-bottom: 1.1rem;
+  }
+  .eyebrow::before {
+    content: "";
+    display: inline-block;
+    width: 1.5rem;
+    height: 1px;
+    background: var(--teal);
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 5vw, 2.9rem);
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    margin: 0 0 1.4rem;
+    text-wrap: balance;
+    max-width: 15ch;
+  }
+
+  .lede {
+    font-size: 1.14rem;
+    color: var(--ink-soft);
+    max-width: 56ch;
+    margin: 0 0 3.2rem;
+  }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.5rem;
+    letter-spacing: -0.005em;
+    margin: 0 0 0.9rem;
+    text-wrap: balance;
+  }
+
+  section { margin-bottom: 3.4rem; }
+  section > p { max-width: 62ch; margin: 0 0 1rem; }
+  section > p:last-child { margin-bottom: 0; }
+
+  .callout {
+    background: var(--copper-soft);
+    border-left: 3px solid var(--copper);
+    padding: 1.1rem 1.3rem;
+    border-radius: 0 4px 4px 0;
+    font-size: 0.97rem;
+    max-width: 62ch;
+    margin: 1.4rem 0;
+  }
+  .callout p { margin: 0; max-width: none; }
+  .callout .label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--copper);
+    display: block;
+    margin-bottom: 0.45rem;
+  }
+
+  /* pipeline diagram: a real sequence, so numbering earns its place.
+     Two groups of 3 (Build / Deploy) -- a helpful reading grouping, not a
+     literal phase boundary in the pipeline itself, so it gets a plain
+     label, not a claim of structural significance. Each .pipeline is a
+     fixed 3-column grid (not flex-wrap) so it's always exactly one row.
+     Arrows are ::after pseudo-elements on every card except the last --
+     nothing to point to at the row's end -- so there's no separate arrow
+     element to fight the grid's own column count. */
+  .pipeline-group + .pipeline-group { margin-top: 1.3rem; }
+  .pipeline-group-label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin: 0 0 0.6rem;
+  }
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.3rem 1.7rem;
+    margin: 0 0 0.6rem;
+    padding: 0;
+    list-style: none;
+  }
+  .pipeline li {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.9rem 1rem;
+    position: relative;
+  }
+  .pipeline li:not(:last-child)::after {
+    content: "→";
+    position: absolute;
+    top: 50%;
+    right: -1.15rem;
+    transform: translateY(-50%);
+    color: var(--ink-soft);
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
+  .pipeline .num {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--teal);
+    display: block;
+    margin-bottom: 0.35rem;
+  }
+  .pipeline .name {
+    font-weight: 600;
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+  .pipeline .desc {
+    font-size: 0.86rem;
+    color: var(--ink-soft);
+    line-height: 1.45;
+  }
+  @media (max-width: 640px) {
+    .pipeline { grid-template-columns: 1fr; }
+    .pipeline li::after { display: none; }
+  }
+
+  .roles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 1.6rem 0;
+  }
+  .role {
+    background: var(--paper-raised);
+    padding: 1.2rem 1.3rem;
+  }
+  .role .tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--teal);
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+  .role p { margin: 0; font-size: 0.93rem; color: var(--ink-soft); max-width: none; }
+  @media (max-width: 560px) {
+    .roles { grid-template-columns: 1fr; }
+  }
+
+  .beforeafter {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1.6rem 0;
+  }
+  .beforeafter > div {
+    border-radius: 6px;
+    padding: 1.1rem 1.2rem;
+    font-size: 0.93rem;
+  }
+  .beforeafter .before {
+    background: var(--paper-raised);
+    border: 1px dashed var(--line);
+    color: var(--ink-soft);
+  }
+  .beforeafter .after {
+    background: var(--teal-soft);
+    border: 1px solid var(--teal);
+  }
+  .beforeafter .tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+  .beforeafter .before .tag { color: var(--ink-soft); }
+  .beforeafter .after .tag { color: var(--teal); }
+  .beforeafter p { margin: 0; max-width: none; }
+  @media (max-width: 560px) {
+    .beforeafter { grid-template-columns: 1fr; }
+  }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding-top: 1.4rem;
+    margin-top: 3.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  ::selection { background: var(--copper-soft); color: var(--ink); }
+</style>
+
+<div class="page">
+
+  <p class="eyebrow">Autocatalysis — plain-language overview</p>
+
+  <h1>A reaction that speeds itself up</h1>
+
+  <p class="lede">
+    <strong>Autocatalysis</strong> is a real chemistry term: a reaction that
+    produces its own catalyst, so it goes faster the longer it runs. That's
+    also the idea behind this project's name — a system where each finished
+    piece of work becomes fuel for the next one, and the whole process
+    accelerates as it goes.
+  </p>
+
+  <section>
+    <h2>What it does</h2>
+    <p>
+      A customer describes the software they want in plain language — a
+      support desk, a booking site, whatever it is. From there, the system
+      builds it, tests it, and puts it online on its own. Nobody is billing
+      by the hour: the customer pays for a finished, working result.
+    </p>
+    <p>
+      The point isn't to replace the judgment a good developer brings — it's
+      to make that judgment available without someone having to hire, brief,
+      and manage a team just to get a small piece of software built.
+    </p>
+  </section>
+
+  <section>
+    <h2>Who's actually doing the work</h2>
+    <p>
+      Not one AI doing everything at once — a small crew of specialists, each
+      given one job and the instructions to do it well, the same way a real
+      studio splits design from engineering from testing.
+    </p>
+    <div class="roles">
+      <div class="role">
+        <span class="tag">The coordinator</span>
+        <p>Watches the whole project, checks in on progress, and calls in
+        help the moment something looks stuck — never touches the actual
+        build itself.</p>
+      </div>
+      <div class="role">
+        <span class="tag">The specialists</span>
+        <p>Separate roles for design, engineering, testing, and shipping —
+        each one only picks up its own piece, in the order the project
+        actually needs it.</p>
+      </div>
+    </div>
+    <p>
+      Here's the sequence a typical project moves through:
+    </p>
+    <div class="pipeline-group">
+      <p class="pipeline-group-label">Build</p>
+      <ul class="pipeline">
+        <li><span class="num">01</span><span class="name">Plan</span><span class="desc">Read the request, decide what's actually needed</span></li>
+        <li><span class="num">02</span><span class="name">Design</span><span class="desc">Lay out how it should look and fit together</span></li>
+        <li><span class="num">03</span><span class="name">Build</span><span class="desc">Write and test the real, working code</span></li>
+      </ul>
+    </div>
+    <div class="pipeline-group">
+      <p class="pipeline-group-label">Deploy</p>
+      <ul class="pipeline">
+        <li><span class="num">04</span><span class="name">Check</span><span class="desc">Independently verify it actually works</span></li>
+        <li><span class="num">05</span><span class="name">Ship</span><span class="desc">Put it online for real</span></li>
+        <li><span class="num">06</span><span class="name">Report</span><span class="desc">Hand the customer a plain account of what was built</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>It doesn't forget</h2>
+    <p>
+      Building software the normal way means staying involved for the whole
+      thing — answering questions, reviewing progress, chasing down whoever's
+      building it when something stalls. This is built to run the entire way
+      through without that.
+    </p>
+    <div class="beforeafter">
+      <div class="before">
+        <span class="tag">The normal way</span>
+        <p>You're on call for the whole build. Every question, every
+        stall, every setback waits on you to notice and respond.</p>
+      </div>
+      <div class="after">
+        <span class="tag">This way</span>
+        <p>It runs unattended, start to finish. Every finished step is saved
+        as it happens, so if something goes wrong along the way, it picks
+        itself back up and keeps going — nothing lost, no one needed.</p>
+      </div>
+    </div>
+    <div class="callout">
+      <span class="label">While writing this document</span>
+      <p>
+        A real test project was running in the background — a small support-
+        ticket system, built from scratch. It hit an interruption partway
+        through. The system noticed on its own, picked up exactly where the
+        unfinished piece had stopped, and kept going — no one had to touch
+        it.
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    <span>Autocatalysis</span>
+    <span>a self-accelerating build process</span>
+  </footer>
+
+</div>

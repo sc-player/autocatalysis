@@ -1,0 +1,494 @@
+<title>Autocatalysis Overview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  :root {
+    --paper: #eff1ec;
+    --paper-raised: #f8f9f6;
+    --ink: #1a2420;
+    --ink-soft: #4b544e;
+    --line: #c9ccc3;
+    --copper: #a94e1c;
+    --copper-soft: #f0ded2;
+    --teal: #2a6459;
+    --teal-soft: #dbe9e5;
+    --font-display: "Fraunces", Georgia, serif;
+    --font-body: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #14201c;
+      --paper-raised: #1b2a24;
+      --ink: #e8ece7;
+      --ink-soft: #a8b3ac;
+      --line: #37453e;
+      --copper: #e2895a;
+      --copper-soft: #3a2a20;
+      --teal: #7dbaab;
+      --teal-soft: #1f332e;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #14201c;
+    --paper-raised: #1b2a24;
+    --ink: #e8ece7;
+    --ink-soft: #a8b3ac;
+    --line: #37453e;
+    --copper: #e2895a;
+    --copper-soft: #3a2a20;
+    --teal: #7dbaab;
+    --teal-soft: #1f332e;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 3.6rem 1.5rem 5rem;
+  }
+
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-bottom: 1.6rem;
+    margin-bottom: 2.4rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .masthead .name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.15rem;
+  }
+  .masthead .doctype {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--teal);
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2.2rem, 5.4vw, 3.1rem);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    margin: 0 0 1.3rem;
+    text-wrap: balance;
+    max-width: 17ch;
+  }
+
+  .lede {
+    font-size: 1.16rem;
+    color: var(--ink-soft);
+    max-width: 58ch;
+    margin: 0 0 3rem;
+  }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.4rem;
+    letter-spacing: -0.005em;
+    margin: 0 0 0.9rem;
+    text-wrap: balance;
+  }
+
+  .section-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin: 0 0 0.5rem;
+  }
+
+  section { margin-bottom: 3.2rem; }
+  section > p { max-width: 62ch; margin: 0 0 1rem; }
+  section > p:last-child { margin-bottom: 0; }
+
+  /* problem/solution pair */
+  .thesis-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .thesis-pair > div { background: var(--paper-raised); padding: 1.3rem 1.4rem; }
+  .thesis-pair .tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 0.6rem;
+  }
+  .thesis-pair .problem .tag { color: var(--copper); }
+  .thesis-pair .solution .tag { color: var(--teal); }
+  .thesis-pair p { margin: 0; max-width: none; font-size: 0.96rem; }
+  @media (max-width: 600px) { .thesis-pair { grid-template-columns: 1fr; } }
+
+  /* how it works: real 3-step sequence */
+  .steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+    padding: 0;
+    margin: 1.5rem 0 0;
+  }
+  .steps li {
+    flex: 1 1 200px;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 1rem 1.15rem;
+  }
+  .steps .num {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--teal);
+    display: block;
+    margin-bottom: 0.4rem;
+  }
+  .steps .t { font-weight: 600; display: block; margin-bottom: 0.3rem; }
+  .steps .d { font-size: 0.87rem; color: var(--ink-soft); line-height: 1.45; }
+
+  /* stat tiles: the numbers are the point here */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 1.6rem 0;
+  }
+  .stat { background: var(--paper-raised); padding: 1.3rem 1.1rem; }
+  .stat .n {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 1.7rem;
+    color: var(--copper);
+    display: block;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .l {
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+    margin-top: 0.35rem;
+    line-height: 1.4;
+  }
+  @media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 400px) { .stats { grid-template-columns: 1fr; } }
+
+  /* comparison table */
+  .compare-wrap { overflow-x: auto; margin: 1.6rem 0; border: 1px solid var(--line); border-radius: 6px; }
+  table.compare { width: 100%; border-collapse: collapse; font-size: 0.9rem; background: var(--paper-raised); }
+  table.compare th, table.compare td {
+    padding: 0.75rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  table.compare th {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    font-weight: 500;
+  }
+  table.compare th:first-child, table.compare td:first-child { color: var(--ink-soft); }
+  table.compare tr:last-child td { border-bottom: none; }
+  table.compare td.us { color: var(--teal); font-weight: 600; }
+
+  .margin-note {
+    display: flex;
+    align-items: baseline;
+    gap: 0.9rem;
+    margin-top: 1.2rem;
+    padding: 1.2rem 1.4rem;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+    flex-wrap: wrap;
+  }
+  .margin-note strong {
+    font-family: var(--font-mono);
+    color: var(--copper);
+    font-size: 1.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .margin-note span { max-width: 44ch; }
+
+  /* roadmap: real phases, real sequence */
+  .roadmap { border-left: 2px solid var(--line); padding-left: 1.3rem; margin: 1.6rem 0 0; }
+  .phase { position: relative; padding-bottom: 1.5rem; }
+  .phase:last-child { padding-bottom: 0; }
+  .phase::before {
+    content: "";
+    position: absolute;
+    left: -1.65rem;
+    top: 0.3rem;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 2px solid var(--line);
+  }
+  .phase.done::before { background: var(--teal); border-color: var(--teal); }
+  .phase .ptag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    display: block;
+    margin-bottom: 0.25rem;
+  }
+  .phase.done .ptag { color: var(--teal); }
+  .phase .pname { font-weight: 600; display: block; margin-bottom: 0.2rem; }
+  .phase .pdesc { font-size: 0.9rem; color: var(--ink-soft); max-width: 56ch; }
+
+  .callout {
+    background: var(--copper-soft);
+    border-left: 3px solid var(--copper);
+    padding: 1.1rem 1.3rem;
+    border-radius: 0 4px 4px 0;
+    font-size: 0.95rem;
+    margin: 1.4rem 0 0;
+  }
+  .callout p { margin: 0; max-width: none; }
+
+  a { color: var(--teal); text-decoration-color: var(--line); text-underline-offset: 0.15em; }
+  a:hover { text-decoration-color: currentColor; }
+  a:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 2px; }
+
+  .live-links {
+    list-style: none;
+    padding: 0;
+    margin: 0.9rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.3rem;
+  }
+  .live-links a {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--copper);
+    text-decoration-color: var(--copper-soft);
+  }
+
+  .demo-login {
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+    margin: 0.7rem 0 0;
+  }
+  .demo-login code {
+    font-family: var(--font-mono);
+    background: var(--teal-soft);
+    color: var(--teal);
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.8rem;
+  }
+
+  .more-examples {
+    font-size: 0.86rem;
+    color: var(--ink-soft);
+    margin: 0.9rem 0 0;
+    max-width: 62ch;
+  }
+  .more-examples a { color: var(--ink); font-weight: 500; }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding-top: 1.4rem;
+    margin-top: 3.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  ::selection { background: var(--copper-soft); color: var(--ink); }
+</style>
+
+<div class="page">
+
+  <div class="masthead">
+    <span class="name">Autocatalysis</span>
+    <span class="doctype">Overview — Sep 2026</span>
+  </div>
+
+  <h1>Describe it. Walk away. Come back to a finished product.</h1>
+
+  <p class="lede">
+    Custom software costs tens of thousands of dollars and takes months —
+    unless you already know how to build it yourself. Autocatalysis is an
+    AI system that builds real, working software autonomously from a plain
+    description, and only asks for you again once it's done.
+  </p>
+
+  <section>
+    <p class="section-eyebrow">The gap</p>
+    <div class="thesis-pair">
+      <div class="problem">
+        <span class="tag">Today</span>
+        <p>A small business that wants a booking site, a support desk, or an
+        internal tool either learns to code, hires a developer at
+        $75–150/hr, or gives up. Existing AI coding tools help developers
+        move faster — they don't help someone who isn't one.</p>
+      </div>
+      <div class="solution">
+        <span class="tag">Autocatalysis</span>
+        <p>Describe what you need in plain language. A crew of specialized
+        AI agents plans, builds, tests, and deploys it — no developer
+        hired, no code reviewed, no project managed. You pay for the
+        finished result, not the hours it took.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it gets built</h2>
+    <p>Not one AI doing everything — a coordinator plus specialists, the
+    same way a small studio splits design from engineering from testing.</p>
+    <ul class="steps">
+      <li><span class="num">01</span><span class="t">You talk, it listens</span><span class="d">A short conversation with an AI interviewer — what it should do, who uses it</span></li>
+      <li><span class="num">02</span><span class="t">Agents build it</span><span class="d">Design, code, and test it in an isolated environment, fully autonomously</span></li>
+      <li><span class="num">03</span><span class="t">You get it, live</span><span class="d">Deployed and working, with a plain-language report of what was built</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <p class="section-eyebrow">Proof, not projection</p>
+    <h2>This already works</h2>
+    <p>Phase 1 — proving autonomous builds work at all, before spending
+    anything on customer-facing infrastructure — is complete.</p>
+    <div class="stats">
+      <div class="stat"><span class="n">44</span><span class="l">specialized AI agents built and working together</span></div>
+      <div class="stat"><span class="n">7</span><span class="l">project types proven, landing page through multi-part systems</span></div>
+      <div class="stat"><span class="n">15+</span><span class="l">real projects built and deployed autonomously</span></div>
+    </div>
+    <div class="callout">
+      <p>
+        <strong>Real example:</strong> a support-ticket system — a public
+        site, a staff dashboard, and a backend with its own database and
+        logins — three separate, real services, built and deployed
+        end to end without a person writing a line of it.
+      </p>
+      <ul class="live-links">
+        <li><a href="https://test-multi-service-quickdesk-custom.vercel.app" target="_blank" rel="noopener">Public site ↗</a></li>
+        <li><a href="https://test-multi-service-quickdesk-staff.vercel.app" target="_blank" rel="noopener">Staff dashboard ↗</a></li>
+      </ul>
+      <p class="demo-login">
+        Staff dashboard is login-gated — use the seeded demo account:
+        <code>alex.chen@quickdesk.test</code> / <code>Password123!</code>
+      </p>
+    </div>
+    <p class="more-examples">
+      More live builds:
+      <a href="https://test-community-forum-switchback.vercel.app" target="_blank" rel="noopener">a community forum</a> and
+      <a href="https://test-simple-saas-app-basecairn.vercel.app" target="_blank" rel="noopener">a SaaS app</a>.
+    </p>
+  </section>
+
+  <section>
+    <p class="section-eyebrow">Where it fits</p>
+    <h2>Built like a truck, not a race car</h2>
+    <p>Most of the industry runs AI like a sports car — fast, flashy,
+    built to show off. Nobody runs a business on a sports car.
+    Autocatalysis is built for the load: not the quickest way to do one
+    thing, but reliable enough to haul a full, real project every time.</p>
+    <div class="compare-wrap">
+      <table class="compare">
+        <thead>
+          <tr><th></th><th>Devin, Cursor, and similar</th><th>Autocatalysis</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Built for</td><td>Developers and dev teams</td><td class="us">Non-technical customers</td></tr>
+          <tr><td>You pay for</td><td>A monthly seat</td><td class="us">A finished project</td></tr>
+          <tr><td>Your role</td><td>Review and steer the code</td><td class="us">Nothing, until it's done</td></tr>
+          <tr><td>What it does</td><td>Makes developers faster</td><td class="us">Replaces needing one</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <p class="section-eyebrow">Economics</p>
+    <h2>The cost side is already measured</h2>
+    <p>Pricing isn't set yet — but what it actually costs to build each
+    project isn't a projection, it's measured, run over run.</p>
+    <div class="margin-note">
+      <strong>$10–60</strong>
+      <span>in real compute cost to build and deploy a complete project,
+      measured across 15+ real runs — from a single landing page up through
+      a 3-service system with its own database and logins.</span>
+    </div>
+  </section>
+
+  <section>
+    <p class="section-eyebrow">Roadmap</p>
+    <h2>Where we are</h2>
+    <div class="roadmap">
+      <div class="phase done">
+        <span class="ptag">Phase 1 — Prove it works · complete</span>
+        <span class="pname">Local validation</span>
+        <span class="pdesc">Build the agent system, prove it builds real software autonomously.
+        44 agents, 7 project types, 15+ real builds — done. Now refining the
+        build architecture itself while waiting on the infrastructure Phase 2 needs.</span>
+      </div>
+      <div class="phase">
+        <span class="ptag">Phase 2 — Next, pending cloud infrastructure</span>
+        <span class="pname">Cloud automation</span>
+        <span class="pdesc">Take the proven system off a single machine and run it as a real, multi-project service.</span>
+      </div>
+      <div class="phase">
+        <span class="ptag">Phase 3</span>
+        <span class="pname">Customer experience</span>
+        <span class="pdesc">A real intake-to-delivery flow: an AI interviewer turns a conversation into a build spec, then pay, track progress, receive the result.</span>
+      </div>
+      <div class="phase">
+        <span class="ptag">Phase 4</span>
+        <span class="pname">Public launch</span>
+        <span class="pdesc">Open it up, with the reliability to run many projects at once.</span>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Autocatalysis</span>
+    <span>a self-accelerating build process</span>
+  </footer>
+
+</div>
